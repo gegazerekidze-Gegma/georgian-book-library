@@ -38,3 +38,17 @@
 .publish-label input{width:auto!important;accent-color:var(--lime)}
 .notice.error{border-color:#8f4545;color:#ffb0b0}
 .admin-book-row small{display:block}
+
+/* Book edit dialog */
+.edit-book-dialog{max-width:620px}
+.edit-current-assets{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 0}
+.edit-current-cover{display:grid;gap:7px}
+.edit-current-cover img{width:88px;height:118px;object-fit:contain;background:#111318;border:1px solid var(--line);border-radius:5px;padding:4px}
+.edit-current-file{font-size:11px;color:var(--muted)}
+.edit-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:18px}
+.edit-actions .primary-btn{border:0}
+.edit-actions .secondary-btn{cursor:pointer}
+#editBookForm{display:grid;gap:12px}
+#editBookForm label{display:grid;gap:7px}
+#editBookForm input:not([type="file"]):not([type="checkbox"]),#editBookForm select,#editBookForm textarea{width:100%}
+@media(max-width:560px){.edit-book-dialog{width:94vw;max-height:90vh;overflow:auto}.edit-actions>*{flex:1;justify-content:center}}
