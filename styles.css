@@ -31,3 +31,10 @@
 .status-on{font-size:10px;color:var(--lime)}
 .book-detail-cover{width:100%;height:100%;object-fit:contain;background:#111318;padding:6px}
 @media(max-width:760px){.book-card .cover{height:245px}.admin-book-row{grid-template-columns:40px 1fr}.admin-book-row .mini-cover{width:40px;height:54px}.admin-actions{grid-column:2;justify-content:flex-start}}
+
+/* Supabase-backed admin login and status */
+.admin-auth-form{display:grid;gap:13px}
+.publish-label{display:flex!important;align-items:center;gap:9px;font-size:12px;color:var(--text)}
+.publish-label input{width:auto!important;accent-color:var(--lime)}
+.notice.error{border-color:#8f4545;color:#ffb0b0}
+.admin-book-row small{display:block}
