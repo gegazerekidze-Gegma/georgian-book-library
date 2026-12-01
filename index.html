@@ -42,7 +42,7 @@
         <button class="filter" data-genre="დრამა">დრამა</button>
         <button class="filter" data-genre="სამეცნიერო ფანტასტიკა">სამეცნიერო ფანტასტიკა</button>
       </div>
-      <div class="catalog-meta"><span id="count">6 წიგნი</span><span>დალაგებულია: <b>ახლად დამატებული</b></span></div>
+      <div class="catalog-meta"><span id="count">იტვირთება...</span><span>დალაგებულია: <b>ახლად დამატებული</b></span></div>
       <div class="book-grid" id="bookGrid"></div>
       <div class="empty hidden" id="empty">ამ ძიებით წიგნი ვერ მოიძებნა.</div>
     </section>
@@ -64,40 +64,56 @@
   <dialog id="adminDialog" class="dialog admin-dialog">
     <button class="close" data-close="adminDialog">×</button>
     <div class="eyebrow">ადმინისტრატორის ხელსაწყო</div>
-    <h2>დაამატე წიგნი<span class="accent">.</span></h2>
-    <p class="muted">ეს არის დიზაინის პროტოტიპი. ატვირთული ფაილი ამ ეტაპზე მხოლოდ ამ ბრაუზერის სესიაში გამოჩნდება.</p>
-    <div class="admin-tabs">
-      <button type="button" class="admin-tab active" data-tab="manage">წიგნების მართვა</button>
-      <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
-      <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
-    </div>
-    <section id="adminManage" class="admin-pane">
-      <div id="adminBookList" class="admin-book-list"></div>
+    <h2>ბიბლიოთეკის მართვა<span class="accent">.</span></h2>
+
+    <section id="adminLogin">
+      <p class="muted">შედი ადმინისტრატორის ანგარიშით წიგნების სამართავად.</p>
+      <form id="adminLoginForm">
+        <label>ელფოსტა<input id="adminEmail" name="email" type="email" autocomplete="username" required placeholder="ელფოსტა"></label>
+        <label>პაროლი<input id="adminPassword" name="password" type="password" autocomplete="current-password" required placeholder="პაროლი"></label>
+        <button class="primary-btn full" type="submit">შესვლა <span>↗</span></button>
+      </form>
+      <div id="adminAuthNotice" class="notice hidden" role="status"></div>
     </section>
-    <section id="adminAdd" class="admin-pane hidden">
-    <form id="uploadForm">
-      <label>წიგნის სათაური<input name="title" required placeholder="მაგ. დაკარგული დრო"></label>
-      <label>ავტორი<input name="author" required placeholder="ავტორის სახელი"></label>
-      <label>ჟანრი<select name="genre"><option>ფანტასტიკა</option><option>დეტექტივი</option><option>დრამა</option><option>სამეცნიერო ფანტასტიკა</option><option>სხვა</option></select></label>
-      <label>მოკლე აღწერა<textarea name="description" rows="3" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
-      <label>წიგნის ფაილი <small>(PDF ან EPUB)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
-      <label>ყდის სურათი <small>(არასავალდებულო)</small><input name="cover" type="file" accept="image/*"></label>
-      <button class="primary-btn full" type="submit">წიგნის დამატება <span>↗</span></button>
-    </form>
-    </section>
-    <section id="adminSettings" class="admin-pane hidden">
+
+    <section id="adminWorkspace" class="hidden">
       <div class="setting-row">
-        <div><b>ჩამოტვირთვის ფუნქცია</b><p class="muted">გამორთვისას მომხმარებლები ვეღარ ჩამოტვირთავენ წიგნებს.</p></div>
-        <label class="switch"><input id="downloadsToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+        <div><b>ადმინისტრატორის სესია</b><p class="muted" id="adminSignedInAs"></p></div>
+        <button class="secondary-btn" id="adminLogout" type="button">გასვლა</button>
       </div>
-      <div class="setting-row">
-        <div><b>ონლაინ კითხვა</b><p class="muted">წიგნის ონლაინ გახსნა საიტზე.</p></div>
-        <span class="status-on">ჩართულია</span>
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab active" data-tab="manage">წიგნების მართვა</button>
+        <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
+        <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
-      <p class="muted">პარამეტრი ამ პროტოტიპში ინახება ამ ბრაუზერში. საჯარო საიტზე მას მონაცემთა ბაზაში შევინახავთ.</p>
+      <section id="adminManage" class="admin-pane">
+        <div id="adminBookList" class="admin-book-list"></div>
+      </section>
+      <section id="adminAdd" class="admin-pane hidden">
+        <form id="uploadForm">
+          <label>წიგნის სათაური<input name="title" required placeholder="მაგ. დაკარგული დრო"></label>
+          <label>ავტორი<input name="author" required placeholder="ავტორის სახელი"></label>
+          <label>ჟანრი<select name="genre"><option>ფანტასტიკა</option><option>დეტექტივი</option><option>დრამა</option><option>სამეცნიერო ფანტასტიკა</option><option>სხვა</option></select></label>
+          <label>მოკლე აღწერა<textarea name="description" rows="3" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
+          <label>წიგნის ფაილი <small>(PDF ან EPUB)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
+          <label>ყდის სურათი <small>(არასავალდებულო)</small><input name="cover" type="file" accept="image/*"></label>
+          <label class="publish-label"><input name="isPublished" type="checkbox" checked> დაუყოვნებლივ გამოქვეყნება</label>
+          <button class="primary-btn full" type="submit">წიგნის დამატება <span>↗</span></button>
+        </form>
+      </section>
+      <section id="adminSettings" class="admin-pane hidden">
+        <div class="setting-row">
+          <div><b>ჩამოტვირთვის ფუნქცია</b><p class="muted">გამორთვისას მომხმარებლები ვეღარ ჩამოტვირთავენ წიგნებს.</p></div>
+          <label class="switch"><input id="downloadsToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+        </div>
+        <p class="muted">ეს პარამეტრი სერვერზე ინახება და ყველა ვიზიტორზე მოქმედებს.</p>
+      </section>
+      <div id="uploadNotice" class="notice hidden" role="status"></div>
     </section>
-    <div id="uploadNotice" class="notice hidden"></div>
   </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
