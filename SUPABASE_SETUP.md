@@ -1,40 +1,38 @@
 # Supabase setup — Georgian Book Library
 
-This work is being prepared on the `feature/supabase-integration` branch. The live `main` branch is intentionally unchanged while the integration is reviewed.
+The integration is being prepared on `feature/supabase-integration`. The live `main` branch remains unchanged until setup is complete and the pull request is reviewed and merged.
 
-## 1. Database and Storage policies
+## 1. Re-run the database and Storage policies
 
-1. Open the Supabase project → SQL Editor → New query.
-2. Copy the complete contents of [supabase/schema.sql](supabase/schema.sql) into the editor.
-3. Run it. It is designed to be re-runnable and configures:
-   - the books table and its published-books read rule;
-   - administrator-only book management;
-   - public read access for `book-covers`, with admin-only writes;
-   - admin-only writes for the private `book-files` bucket.
+The schema has since been extended with a global downloads setting. In Supabase → SQL Editor → New query, run the full latest [supabase/schema.sql](supabase/schema.sql) from this branch again. It is safe to re-run and keeps the existing administrator record.
 
-The existing administrator record remains in `public.admin_users`.
+It configures:
+- public read access only for published books;
+- admin-only create, update, publish and delete operations;
+- global download toggle in `site_settings`;
+- public cover reads with admin-only writes;
+- admin-only writes to the private `book-files` bucket.
 
-## 2. Private PDF/EPUB access
+## 2. Add browser configuration
 
-The `book-access` Edge Function signs a private Storage URL for 60 seconds only after it checks that a book is published. It refuses downloads when `download_enabled` is false. The service-role key is read only inside the Edge Function; never put it in browser JavaScript or GitHub.
+Edit `supabase-config.js` on this branch. Replace the two placeholder strings with:
+- `url`: the Project URL shown by Supabase → Connect;
+- `publishableKey`: the key beginning `sb_publishable_` from Project Settings → API Keys.
 
-Deploy it from the Supabase CLI after linking the project:
+These are deliberately public browser values. Do not use a Secret key (`sb_secret_`), legacy `service_role` key, or database password in this file or anywhere in browser code.
 
-```bash
-supabase link --project-ref YOUR_PROJECT_REF
-supabase functions deploy book-access --no-verify-jwt
-```
+## 3. Deploy the book-access Edge Function from the Dashboard
 
-Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the function runtime. If your project requires explicit secrets, set them with the Supabase secrets command and do not commit them.
+1. Supabase → Edge Functions → Deploy a new function → Via Editor.
+2. Name it exactly `book-access`.
+3. Replace the starter code with [supabase/functions/book-access/index.ts](supabase/functions/book-access/index.ts).
+4. Turn **Verify JWT OFF** for this function. Public visitors need to read already-published books without signing in; the function independently checks publication status and download permission before issuing a 60-second signed URL.
+5. Deploy the function.
 
-## 3. Browser configuration
+The function uses Supabase-injected secrets from the server runtime only. Never copy any Secret/service_role key into the function source or the browser.
 
-The browser should use only the Project URL and Publishable key (`sb_publishable_...`). These are public client settings, not secrets. The database and Storage RLS policies remain the security boundary.
+## 4. Hosting
 
-Do not use `sb_secret_...`, `service_role`, or the database password in frontend code, Vercel client-side variables, or GitHub.
+The current website is static HTML/CSS/JavaScript. In Vercel, keep Framework Preset set to **Other** and Root Directory `./`. No Next.js migration is involved.
 
-## 4. Current integration status
-
-The existing frontend is static HTML/CSS/JavaScript. It does not become a Next.js app simply by selecting Next.js in the Supabase Connect dialog. Keep Vercel configured as a static/Other project unless the code is deliberately migrated to a framework.
-
-The database and storage need the SQL policies above before connecting frontend CRUD. The admin UI must use Supabase Auth and verify membership in `admin_users`; hiding the admin button is not a security control.
+After the config file and function are ready, the branch can be deployed to a Vercel Preview URL for testing before merging to `main`.
