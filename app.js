@@ -249,21 +249,167 @@ function renderAdminBooks() {
 
 async function editBook(id) {
   const book = books.find(item => String(item.id) === String(id));
-  if (!book) return;
-  const title = prompt("წიგნის სათაური:", book.title);
-  if (title === null) return;
-  const author = prompt("ავტორი:", book.author);
-  if (author === null) return;
-  const description = prompt("აღწერა:", book.description || "");
-  if (description === null) return;
-  const genre = prompt("ჟანრი:", book.genre);
-  if (genre === null) return;
-  const {error} = await db.from("books").update({
-    title:title.trim() || book.title, author:author.trim() || book.author,
-    description, genre, updated_at:new Date().toISOString()
-  }).eq("id", id);
-  if (error) return alert("ცვლილება ვერ შეინახა: " + error.message);
-  await loadBooks();
+  if (!book || book.demo) return;
+
+  const form = document.querySelector("#editBookForm");
+  form.reset();
+  form.elements.id.value = String(book.id);
+  form.elements.title.value = book.title || "";
+  form.elements.author.value = book.author || "";
+  form.elements.genre.value = book.genre || "სხვა";
+  form.elements.description.value = book.description || "";
+  form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
+
+  const coverPreview = document.querySelector("#editCoverPreview");
+  const coverCurrent = document.querySelector("#editCoverCurrent");
+  if (book.coverUrl) {
+    coverPreview.src = book.coverUrl;
+    coverCurrent.classList.remove("hidden");
+  } else {
+    coverPreview.removeAttribute("src");
+    coverCurrent.classList.add("hidden");
+  }
+
+  document.querySelector("#editCurrentFile").textContent =
+    book.format ? `მიმდინარე ფაილი: ${book.format}` : "მიმდინარე ფაილი მითითებული არ არის";
+  document.querySelector("#editBookNotice").classList.add("hidden");
+  document.querySelector("#editBookDialog").showModal();
+}
+
+async function saveBookEdits(event) {
+  event.preventDefault();
+  if (!isAdmin || !adminUser || !db) {
+    return alert("რედაქტირებისთვის ადმინისტრატორად უნდა იყო შესული.");
+  }
+
+  const form = event.currentTarget;
+  const fd = new FormData(form);
+  const id = String(fd.get("id") || "");
+  const book = books.find(item => String(item.id) === id);
+  if (!book) return alert("წიგნი ვერ მოიძებნა. განაახლე კატალოგი.");
+
+  const title = String(fd.get("title") || "").trim();
+  const author = String(fd.get("author") || "").trim();
+  const description = String(fd.get("description") || "").trim();
+  const genre = String(fd.get("genre") || "სხვა");
+  const allowDownload = fd.get("downloadEnabled") === "on";
+  const newFile = fd.get("file");
+  const newCover = fd.get("cover");
+  const notice = document.querySelector("#editBookNotice");
+
+  if (!title || !author) {
+    return setNotice(notice, "სათაური და ავტორი სავალდებულოა.", true);
+  }
+
+  let fileExt = null;
+  if (newFile instanceof File && newFile.size) {
+    fileExt = newFile.name.toLowerCase().split(".").pop();
+    if (!["pdf", "epub"].includes(fileExt)) {
+      return setNotice(notice, "წიგნის ფაილი უნდა იყოს PDF ან EPUB.", true);
+    }
+    if (newFile.size > 50 * 1024 * 1024) {
+      return setNotice(notice, "ფაილი 50 MB-ზე დიდია. შეამცირე ზომა და სცადე თავიდან.", true);
+    }
+  }
+
+  if (newCover instanceof File && newCover.size) {
+    if (!newCover.type.startsWith("image/")) {
+      return setNotice(notice, "ყდის ფაილი უნდა იყოს სურათი.", true);
+    }
+    if (newCover.size > 10 * 1024 * 1024) {
+      return setNotice(notice, "ყდის სურათი 10 MB-ზე დიდი არ უნდა იყოს.", true);
+    }
+  }
+
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  const originalText = submit.textContent;
+  submit.textContent = "ინახება...";
+
+  let newFilePath = null;
+  let newCoverPath = null;
+  let databaseSaved = false;
+
+  try {
+    if (newFile instanceof File && newFile.size) {
+      newFilePath = `books/${id}/${Date.now()}-${crypto.randomUUID()}.${fileExt}`;
+      const {error} = await db.storage.from("book-files").upload(newFilePath, newFile, {
+        contentType: fileExt === "pdf" ? "application/pdf" : "application/epub+zip",
+        upsert: false
+      });
+      if (error) throw error;
+    }
+
+    if (newCover instanceof File && newCover.size) {
+      const coverExt = (newCover.name.toLowerCase().split(".").pop() || "img")
+        .replace(/[^a-z0-9]/g, "") || "img";
+      newCoverPath = `covers/${id}/${Date.now()}-${crypto.randomUUID()}.${coverExt}`;
+      const {error} = await db.storage.from("book-covers").upload(newCoverPath, newCover, {
+        contentType: newCover.type,
+        upsert: false
+      });
+      if (error) throw error;
+    }
+
+    const changes = {
+      title,
+      author,
+      genre,
+      description,
+      download_enabled: allowDownload,
+      updated_at: new Date().toISOString()
+    };
+    if (newFilePath) {
+      changes.file_path = newFilePath;
+      changes.file_format = fileExt.toUpperCase();
+    }
+    if (newCoverPath) changes.cover_path = newCoverPath;
+
+    // Select the updated row so an RLS mismatch or zero-row update is not reported as success.
+    const {data, error} = await db.from("books")
+      .update(changes)
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) {
+      throw new Error("ცვლილება არ შენახულა. გადაამოწმე ადმინისტრატორის უფლებები და სცადე თავიდან.");
+    }
+    databaseSaved = true;
+
+    // Remove replaced files only after the database points to the new files.
+    const cleanup = [];
+    if (newFilePath && book.filePath) {
+      cleanup.push(db.storage.from("book-files").remove([book.filePath]));
+    }
+    if (newCoverPath && book.coverPath) {
+      cleanup.push(db.storage.from("book-covers").remove([book.coverPath]));
+    }
+    const cleanupResults = await Promise.allSettled(cleanup);
+    cleanupResults.forEach(result => {
+      if (result.status === "rejected" || result.value?.error) {
+        console.warn("Could not remove replaced storage object:", result);
+      }
+    });
+
+    await loadBooks();
+    document.querySelector("#editBookDialog").close();
+    setNotice(document.querySelector("#uploadNotice"), "წიგნის ცვლილებები წარმატებით შეინახა.");
+    showAdminTab("manage");
+  } catch (error) {
+    console.error("Book edit failed:", error);
+    if (!databaseSaved) {
+      const rollback = [];
+      if (newFilePath) rollback.push(db.storage.from("book-files").remove([newFilePath]));
+      if (newCoverPath) rollback.push(db.storage.from("book-covers").remove([newCoverPath]));
+      await Promise.allSettled(rollback);
+    }
+    setNotice(notice, "შენახვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"), true);
+  } finally {
+    submit.disabled = false;
+    submit.textContent = originalText;
+  }
 }
 
 async function togglePublished(id) {
@@ -400,6 +546,7 @@ document.querySelectorAll(".admin-tab").forEach(button =>
 document.querySelector("#adminLoginForm").addEventListener("submit", submitAdminLogin);
 document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
 document.querySelector("#uploadForm").addEventListener("submit", uploadBook);
+document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#bookDetails").addEventListener("click", event => {
   const button = event.target.closest("[data-book-action]");
   if (button) handleBookAction(button);
