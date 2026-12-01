@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <title>წიგნის თარო — ქართული ელექტრონული ბიბლიოთეკა</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">წ</span><span>წიგნის <b>თარო</b></span></a>
+    <nav><a class="active" href="#catalog">ბიბლიოთეკა</a><a href="#about">ჩვენ შესახებ</a></nav>
+    <button class="outline-btn" id="adminOpen">⚙ ადმინ პანელი</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span></span> შენი ციფრული ბიბლიოთეკა</div>
+        <h1>იპოვე შენი<br><em>შემდეგი წიგნი.</em></h1>
+        <p>აღმოაჩინე საინტერესო ისტორიები, წაიკითხე ონლაინ ან შეინახე შენს მოწყობილობაზე.</p>
+        <a class="primary-btn" href="#catalog">ბიბლიოთეკის ნახვა <span>↘</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="glow"></div><div class="book book-back"></div><div class="book book-mid"></div>
+        <div class="book book-front"><span>READ<br>MORE</span><small>THE ART OF<br>GETTING LOST</small></div>
+        <div class="floating-note">✦ &nbsp; ათასობით ამბავი იწყება ერთი გვერდით</div>
+      </div>
+      <div class="hero-foot"><span>01 / 03</span><span>გადაახვიე და აღმოაჩინე</span><span>✳</span></div>
+    </section>
+
+    <section class="catalog section" id="catalog">
+      <div class="section-head">
+        <div><div class="eyebrow">აღმოაჩინე ახალი</div><h2>ბიბლიოთეკა<span class="accent">.</span></h2></div>
+        <div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
+      </div>
+      <div class="filters" id="filters">
+        <button class="filter active" data-genre="ყველა">ყველა წიგნი</button>
+        <button class="filter" data-genre="ფანტასტიკა">ფანტასტიკა</button>
+        <button class="filter" data-genre="დეტექტივი">დეტექტივი</button>
+        <button class="filter" data-genre="დრამა">დრამა</button>
+        <button class="filter" data-genre="სამეცნიერო ფანტასტიკა">სამეცნიერო ფანტასტიკა</button>
+      </div>
+      <div class="catalog-meta"><span id="count">6 წიგნი</span><span>დალაგებულია: <b>ახლად დამატებული</b></span></div>
+      <div class="book-grid" id="bookGrid"></div>
+      <div class="empty hidden" id="empty">ამ ძიებით წიგნი ვერ მოიძებნა.</div>
+    </section>
+
+    <section class="quote-band" id="about">
+      <span class="quote-mark">“</span>
+      <p>წიგნები არის თვითმფრინავი, მატარებელი და გზა.<br>ისინი დანიშნულების ადგილები და მოგზაურობებია.</p>
+      <small>— ANNA QUINDLEN</small>
+    </section>
+  </main>
+
+  <footer><a class="brand" href="#"><span class="brand-mark">წ</span><span>წიგნის <b>თარო</b></span></a><span>© 2026 · ქართული ელექტრონული ბიბლიოთეკა</span><a href="#catalog">ზემოთ ↑</a></footer>
+
+  <dialog id="bookDialog" class="dialog">
+    <button class="close" data-close="bookDialog">×</button>
+    <div id="bookDetails"></div>
+  </dialog>
+
+  <dialog id="adminDialog" class="dialog admin-dialog">
+    <button class="close" data-close="adminDialog">×</button>
+    <div class="eyebrow">ადმინისტრატორის ხელსაწყო</div>
+    <h2>დაამატე წიგნი<span class="accent">.</span></h2>
+    <p class="muted">ეს არის დიზაინის პროტოტიპი. ატვირთული ფაილი ამ ეტაპზე მხოლოდ ამ ბრაუზერის სესიაში გამოჩნდება.</p>
+    <div class="admin-tabs">
+      <button type="button" class="admin-tab active" data-tab="manage">წიგნების მართვა</button>
+      <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
+      <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
+    </div>
+    <section id="adminManage" class="admin-pane">
+      <div id="adminBookList" class="admin-book-list"></div>
+    </section>
+    <section id="adminAdd" class="admin-pane hidden">
+    <form id="uploadForm">
+      <label>წიგნის სათაური<input name="title" required placeholder="მაგ. დაკარგული დრო"></label>
+      <label>ავტორი<input name="author" required placeholder="ავტორის სახელი"></label>
+      <label>ჟანრი<select name="genre"><option>ფანტასტიკა</option><option>დეტექტივი</option><option>დრამა</option><option>სამეცნიერო ფანტასტიკა</option><option>სხვა</option></select></label>
+      <label>მოკლე აღწერა<textarea name="description" rows="3" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
+      <label>წიგნის ფაილი <small>(PDF ან EPUB)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
+      <label>ყდის სურათი <small>(არასავალდებულო)</small><input name="cover" type="file" accept="image/*"></label>
+      <button class="primary-btn full" type="submit">წიგნის დამატება <span>↗</span></button>
+    </form>
+    </section>
+    <section id="adminSettings" class="admin-pane hidden">
+      <div class="setting-row">
+        <div><b>ჩამოტვირთვის ფუნქცია</b><p class="muted">გამორთვისას მომხმარებლები ვეღარ ჩამოტვირთავენ წიგნებს.</p></div>
+        <label class="switch"><input id="downloadsToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div><b>ონლაინ კითხვა</b><p class="muted">წიგნის ონლაინ გახსნა საიტზე.</p></div>
+        <span class="status-on">ჩართულია</span>
+      </div>
+      <p class="muted">პარამეტრი ამ პროტოტიპში ინახება ამ ბრაუზერში. საჯარო საიტზე მას მონაცემთა ბაზაში შევინახავთ.</p>
+    </section>
+    <div id="uploadNotice" class="notice hidden"></div>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
