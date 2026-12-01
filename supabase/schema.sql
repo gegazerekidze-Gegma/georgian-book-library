@@ -1,5 +1,5 @@
--- Georgian Book Library: secure Supabase schema
--- Run this in Supabase SQL Editor. Safe to re-run.
+-- Georgian Book Library: database and Storage security
+-- Re-runnable migration. Run in Supabase SQL Editor.
 
 create extension if not exists pgcrypto;
 
@@ -14,19 +14,37 @@ create table if not exists public.books (
   author text not null,
   description text,
   genre text,
+  year text,
   cover_path text,
   file_path text,
   file_format text check (file_format in ('PDF', 'EPUB')),
-  download_enabled boolean not null default false,
+  download_enabled boolean not null default true,
   is_published boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
+alter table public.books add column if not exists year text;
+alter table public.books add column if not exists download_enabled boolean not null default true;
+alter table public.books add column if not exists is_published boolean not null default false;
+alter table public.books add column if not exists cover_path text;
+alter table public.books add column if not exists file_path text;
+alter table public.books add column if not exists file_format text;
+
+create table if not exists public.site_settings (
+  id boolean primary key default true check (id = true),
+  downloads_enabled boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.site_settings (id, downloads_enabled)
+values (true, true)
+on conflict (id) do nothing;
+
 alter table public.admin_users enable row level security;
 alter table public.books enable row level security;
+alter table public.site_settings enable row level security;
 
--- Remove older versions of these named policies before recreating.
 drop policy if exists "Admins can read own record" on public.admin_users;
 create policy "Admins can read own record"
 on public.admin_users for select to authenticated
@@ -47,14 +65,27 @@ with check (
   exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
 );
 
+drop policy if exists "Anyone can read site settings" on public.site_settings;
+create policy "Anyone can read site settings"
+on public.site_settings for select to anon, authenticated
+using (id = true);
+
+drop policy if exists "Admins can update site settings" on public.site_settings;
+create policy "Admins can update site settings"
+on public.site_settings for update to authenticated
+using (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())))
+with check (exists (select 1 from public.admin_users a where a.user_id = (select auth.uid())));
+
 grant select on public.books to anon, authenticated;
 grant insert, update, delete on public.books to authenticated;
 grant select on public.admin_users to authenticated;
+grant select on public.site_settings to anon, authenticated;
+grant update on public.site_settings to authenticated;
 
 create index if not exists books_published_idx on public.books (is_published);
 create index if not exists books_genre_idx on public.books (genre);
 
--- Storage access: book covers are public to read; only admins may upload/change/delete.
+-- Public visitors can read covers; only admins can create/update/delete them.
 drop policy if exists "Public can read book covers" on storage.objects;
 create policy "Public can read book covers"
 on storage.objects for select to anon, authenticated
@@ -63,60 +94,48 @@ using (bucket_id = 'book-covers');
 drop policy if exists "Admins can upload book covers" on storage.objects;
 create policy "Admins can upload book covers"
 on storage.objects for insert to authenticated
-with check (
-  bucket_id = 'book-covers'
-  and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
-);
+with check (bucket_id = 'book-covers' and exists (
+  select 1 from public.admin_users a where a.user_id = (select auth.uid())
+));
 
 drop policy if exists "Admins can update book covers" on storage.objects;
 create policy "Admins can update book covers"
 on storage.objects for update to authenticated
-using (
-  bucket_id = 'book-covers'
-  and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
-)
-with check (
-  bucket_id = 'book-covers'
-  and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
-);
+using (bucket_id = 'book-covers' and exists (
+  select 1 from public.admin_users a where a.user_id = (select auth.uid())
+))
+with check (bucket_id = 'book-covers' and exists (
+  select 1 from public.admin_users a where a.user_id = (select auth.uid())
+));
 
 drop policy if exists "Admins can delete book covers" on storage.objects;
 create policy "Admins can delete book covers"
 on storage.objects for delete to authenticated
-using (
-  bucket_id = 'book-covers'
-  and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
-);
+using (bucket_id = 'book-covers' and exists (
+  select 1 from public.admin_users a where a.user_id = (select auth.uid())
+));
 
--- Private book files: only admins can upload/change/delete.
+-- The book-files bucket must remain PRIVATE. Admins alone can write it.
 drop policy if exists "Admins can upload book files" on storage.objects;
 create policy "Admins can upload book files"
 on storage.objects for insert to authenticated
-with check (
-  bucket_id = 'book-files'
-  and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
-);
+with check (bucket_id = 'book-files' and exists (
+  select 1 from public.admin_users a where a.user_id = (select auth.uid())
+));
 
 drop policy if exists "Admins can update book files" on storage.objects;
 create policy "Admins can update book files"
 on storage.objects for update to authenticated
-using (
-  bucket_id = 'book-files'
-  and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
-)
-with check (
-  bucket_id = 'book-files'
-  and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
-);
+using (bucket_id = 'book-files' and exists (
+  select 1 from public.admin_users a where a.user_id = (select auth.uid())
+))
+with check (bucket_id = 'book-files' and exists (
+  select 1 from public.admin_users a where a.user_id = (select auth.uid())
+));
 
 drop policy if exists "Admins can delete book files" on storage.objects;
 create policy "Admins can delete book files"
 on storage.objects for delete to authenticated
-using (
-  bucket_id = 'book-files'
-  and exists (select 1 from public.admin_users a where a.user_id = (select auth.uid()))
-);
-
--- Note: Private file download/online reading should be provided by an authenticated
--- server endpoint that checks books.is_published and the relevant download setting,
--- then issues a short-lived signed URL. Never make book-files a public bucket.
+using (bucket_id = 'book-files' and exists (
+  select 1 from public.admin_users a where a.user_id = (select auth.uid())
+));
