@@ -112,6 +112,52 @@
     </section>
   </dialog>
 
+  <dialog id="editBookDialog" class="dialog admin-dialog edit-book-dialog">
+    <button class="close" data-close="editBookDialog" type="button">×</button>
+    <div class="eyebrow">წიგნის რედაქტირება</div>
+    <h2>შეცვალე წიგნი<span class="accent">.</span></h2>
+    <form id="editBookForm">
+      <input name="id" type="hidden">
+      <label>წიგნის სათაური<input name="title" required></label>
+      <label>ავტორი<input name="author" required></label>
+      <label>ჟანრი
+        <select name="genre">
+          <option>ფანტასტიკა</option>
+          <option>დეტექტივი</option>
+          <option>დრამა</option>
+          <option>სამეცნიერო ფანტასტიკა</option>
+          <option>სხვა</option>
+        </select>
+      </label>
+      <label>აღწერა<textarea name="description" rows="3"></textarea></label>
+
+      <div class="edit-current-assets">
+        <div id="editCoverCurrent" class="edit-current-cover hidden">
+          <span class="muted">მიმდინარე ყდა</span>
+          <img id="editCoverPreview" alt="მიმდინარე წიგნის ყდა">
+        </div>
+        <div id="editCurrentFile" class="muted">მიმდინარე ფაილი</div>
+      </div>
+
+      <label>ახალი ყდის სურათი <small>(არასავალდებულო — ძველი ყდა შეიცვლება)</small>
+        <input name="cover" type="file" accept="image/*">
+      </label>
+      <label>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
+        <input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip">
+      </label>
+      <label class="publish-label">
+        <input name="downloadEnabled" type="checkbox">
+        ამ წიგნის ჩამოტვირთვის დაშვება
+      </label>
+
+      <div id="editBookNotice" class="notice hidden" role="status"></div>
+      <div class="edit-actions">
+        <button class="secondary-btn" type="button" data-close="editBookDialog">გაუქმება</button>
+        <button class="primary-btn" type="submit">ცვლილებების შენახვა <span>↗</span></button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="app.js"></script>
