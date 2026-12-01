@@ -82,6 +82,11 @@ grant select on public.admin_users to authenticated;
 grant select on public.site_settings to anon, authenticated;
 grant update on public.site_settings to authenticated;
 
+-- Server-side book-access Edge Function uses the service role only to read
+-- the two application tables needed for availability and download checks.
+grant select on public.books to service_role;
+grant select on public.site_settings to service_role;
+
 create index if not exists books_published_idx on public.books (is_published);
 create index if not exists books_genre_idx on public.books (genre);
 
