@@ -40,7 +40,7 @@ function mapBook(row) {
   return {
     id: row.id, title: row.title, author: row.author, description: row.description || "",
     genre: row.genre || "სხვა", year: row.year || "", format: row.file_format || "PDF",
-    filePath: row.file_path, coverUrl, tone: "tone1", symbol: "✦",
+    filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     isPublished: row.is_published, downloadEnabled: row.download_enabled,
     demo: false
   };
