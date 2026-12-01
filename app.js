@@ -1,79 +1,440 @@
 const starterBooks = [
- {id:1,title:"მარტოსული პლანეტა",author:"ნიკა ლომიძე",genre:"სამეცნიერო ფანტასტიკა",year:"2024",description:"მომავლის სამყაროში მოგზაურობა, სადაც ერთი აღმოჩენა კაცობრიობის ბედს ცვლის.",tone:"tone1",symbol:"✦",format:"EPUB"},
- {id:2,title:"ჩრდილის ქალაქი",author:"ანა ბერიძე",genre:"დეტექტივი",year:"2023",description:"ქალაქში მომხდარი უცნაური ამბები გამომძიებელს წარსულის საიდუმლოებამდე მიიყვანს.",tone:"tone2",symbol:"⌁",format:"PDF"},
- {id:3,title:"უკანასკნელი სიზმარი",author:"გიორგი ქავთარაძე",genre:"დრამა",year:"2022",description:"ემოციური ამბავი არჩევანზე, დანაკარგსა და მეორე შანსზე.",tone:"tone3",symbol:"☾",format:"EPUB"},
- {id:4,title:"მწვანე ჰორიზონტი",author:"მარიამ გელაშვილი",genre:"ფანტასტიკა",year:"2025",description:"ფანტასტიკური თავგადასავალი უცნობ მიწაზე, სადაც ბუნებას საკუთარი მეხსიერება აქვს.",tone:"tone4",symbol:"❋",format:"PDF"},
- {id:5,title:"მინის ოთახი",author:"დავით მაისურაძე",genre:"დეტექტივი",year:"2021",description:"დახურული ოთახის საიდუმლო, რომელშიც ყველა მოწმე რაღაცას მალავს.",tone:"tone5",symbol:"◇",format:"PDF"},
- {id:6,title:"დროის მიღმა",author:"ელენე ჯაფარიძე",genre:"სამეცნიერო ფანტასტიკა",year:"2024",description:"მეცნიერი ექსპერიმენტს ატარებს, რომელიც დროის აღქმას სამუდამოდ ცვლის.",tone:"tone6",symbol:"⌛",format:"EPUB"}
+ {id:"demo-1",title:"მარტოსული პლანეტა",author:"ნიკა ლომიძე",genre:"სამეცნიერო ფანტასტიკა",year:"2024",description:"მომავლის სამყაროში მოგზაურობა, სადაც ერთი აღმოჩენა კაცობრიობის ბედს ცვლის.",tone:"tone1",symbol:"✦",format:"EPUB"},
+ {id:"demo-2",title:"ჩრდილის ქალაქი",author:"ანა ბერიძე",genre:"დეტექტივი",year:"2023",description:"ქალაქში მომხდარი უცნაური ამბები გამომძიებელს წარსულის საიდუმლოებამდე მიიყვანს.",tone:"tone2",symbol:"⌁",format:"PDF"},
+ {id:"demo-3",title:"უკანასკნელი სიზმარი",author:"გიორგი ქავთარაძე",genre:"დრამა",year:"2022",description:"ემოციური ამბავი არჩევანზე, დანაკარგსა და მეორე შანსზე.",tone:"tone3",symbol:"☾",format:"EPUB"},
+ {id:"demo-4",title:"მწვანე ჰორიზონტი",author:"მარიამ გელაშვილი",genre:"ფანტასტიკა",year:"2025",description:"ფანტასტიკური თავგადასავალი უცნობ მიწაზე, სადაც ბუნებას საკუთარი მეხსიერება აქვს.",tone:"tone4",symbol:"❋",format:"PDF"},
+ {id:"demo-5",title:"მინის ოთახი",author:"დავით მაისურაძე",genre:"დეტექტივი",year:"2021",description:"დახურული ოთახის საიდუმლო, რომელშიც ყველა მოწმე რაღაცას მალავს.",tone:"tone5",symbol:"◇",format:"PDF"},
+ {id:"demo-6",title:"დროის მიღმა",author:"ელენე ჯაფარიძე",genre:"სამეცნიერო ფანტასტიკა",year:"2024",description:"მეცნიერი ექსპერიმენტს ატარებს, რომელიც დროის აღქმას სამუდამოდ ცვლის.",tone:"tone6",symbol:"⌛",format:"EPUB"}
 ];
-let books = starterBooks.map(b=>({...b}));
-let activeGenre="ყველა";
-let downloadsEnabled = localStorage.getItem("shelf_downloads") !== "false";
-const grid=document.querySelector("#bookGrid"), search=document.querySelector("#search");
-const bookDialog=document.querySelector("#bookDialog");
-function cover(b){
- const inner=b.coverUrl
-   ? `<img src="${b.coverUrl}" alt="ყდა: ${b.title}" style="width:100%;height:100%;object-fit:contain;background:#111318;padding:7px">`
-   : `<span class="cover-symbol">${b.symbol||"✦"}</span><span class="cover-title">${b.title}</span><span class="cover-author">${b.author}</span>`;
- return `<div class="cover ${b.tone||'tone1'}">${inner}</div>`;
+
+const config = window.SUPABASE_CONFIG || {};
+const configured = Boolean(
+  window.supabase?.createClient &&
+  config.url && config.publishableKey &&
+  !config.url.includes("PASTE_") &&
+  !config.publishableKey.includes("PASTE_")
+);
+const db = configured ? window.supabase.createClient(config.url, config.publishableKey) : null;
+
+let books = configured ? [] : starterBooks.map(book => ({...book}));
+let activeGenre = "ყველა";
+let downloadsEnabled = true;
+let adminUser = null;
+let isAdmin = false;
+let loadingBooks = false;
+const grid = document.querySelector("#bookGrid");
+const search = document.querySelector("#search");
+const bookDialog = document.querySelector("#bookDialog");
+const adminDialog = document.querySelector("#adminDialog");
+
+function escapeHtml(value = "") {
+  return String(value).replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[ch]));
 }
-function render(){
- const q=search.value.trim().toLowerCase();
- const filtered=books.filter(b=>(activeGenre==="ყველა"||b.genre===activeGenre)&&(`${b.title} ${b.author} ${b.genre}`).toLowerCase().includes(q));
- grid.innerHTML=filtered.map(b=>`<article class="book-card" data-id="${b.id}">${cover(b)}<div class="book-info"><h3>${b.title}</h3><p>${b.author}</p><div class="book-tags"><span>${b.genre}</span><span class="tag">${b.format||"PDF"}</span></div></div></article>`).join("");
- document.querySelector("#count").textContent=`${filtered.length} წიგნი`;
- document.querySelector("#empty").classList.toggle("hidden",filtered.length!==0);
- grid.querySelectorAll(".book-card").forEach(card=>card.addEventListener("click",()=>openBook(Number(card.dataset.id))));
+
+function mapBook(row) {
+  const coverUrl = row.cover_path
+    ? db.storage.from("book-covers").getPublicUrl(row.cover_path).data.publicUrl
+    : null;
+  return {
+    id: row.id, title: row.title, author: row.author, description: row.description || "",
+    genre: row.genre || "სხვა", year: row.year || "", format: row.file_format || "PDF",
+    filePath: row.file_path, coverUrl, tone: "tone1", symbol: "✦",
+    isPublished: row.is_published, downloadEnabled: row.download_enabled,
+    demo: false
+  };
 }
-function openBook(id){
- const b=books.find(x=>x.id===id); if(!b)return;
- const details=document.querySelector("#bookDetails");
- details.innerHTML=`<div class="detail-layout">${cover(b)}<div><div class="eyebrow">${b.genre} · ${b.year||"ახალი დამატებული"}</div><h2>${b.title}</h2><div style="font-size:12px;color:#b6b7be">${b.author}</div><p>${b.description||"აღწერა ჯერ დამატებული არ არის."}</p><div class="detail-actions">${b.fileUrl?`<a class="primary-btn" href="${b.fileUrl}" target="_blank" rel="noopener">ონლაინ წაკითხვა ↗</a>`:`<button class="primary-btn" disabled style="opacity:.5">ფაილი ჯერ არ არის ატვირთული</button>`}${downloadsEnabled&&b.fileUrl?`<a class="secondary-btn" href="${b.fileUrl}" download>ჩამოტვირთვა ↓</a>`:""}</div></div></div>`;
- bookDialog.showModal();
+
+function cover(book) {
+  const image = book.coverUrl
+    ? `<img src="${escapeHtml(book.coverUrl)}" alt="ყდა: ${escapeHtml(book.title)}" style="width:100%;height:100%;object-fit:contain;background:#111318;padding:7px">`
+    : `<span class="cover-symbol">${escapeHtml(book.symbol || "✦")}</span><span class="cover-title">${escapeHtml(book.title)}</span><span class="cover-author">${escapeHtml(book.author)}</span>`;
+  return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}</div>`;
 }
-function showAdminTab(tab){
- document.querySelectorAll(".admin-tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));
- document.querySelectorAll(".admin-pane").forEach(x=>x.classList.add("hidden"));
- document.querySelector("#admin"+({manage:"Manage",add:"Add",settings:"Settings"}[tab])).classList.remove("hidden");
- if(tab==="manage")renderAdminBooks();
+
+function render() {
+  const query = search.value.trim().toLocaleLowerCase();
+  const filtered = books.filter(book =>
+    (activeGenre === "ყველა" || book.genre === activeGenre) &&
+    (`${book.title} ${book.author} ${book.genre}`).toLocaleLowerCase().includes(query)
+  );
+  grid.innerHTML = filtered.map(book => `
+    <article class="book-card" data-id="${escapeHtml(book.id)}">
+      ${cover(book)}
+      <div class="book-info">
+        <h3>${escapeHtml(book.title)}</h3><p>${escapeHtml(book.author)}</p>
+        <div class="book-tags"><span>${escapeHtml(book.genre)}</span><span class="tag">${escapeHtml(book.format)}</span></div>
+      </div>
+    </article>`).join("");
+  document.querySelector("#count").textContent = `${filtered.length} წიგნი`;
+  document.querySelector("#empty").classList.toggle("hidden", filtered.length !== 0);
+  grid.querySelectorAll(".book-card").forEach(card =>
+    card.addEventListener("click", () => openBook(card.dataset.id))
+  );
 }
-function renderAdminBooks(){
- const list=document.querySelector("#adminBookList");
- list.innerHTML=books.map(b=>`<div class="admin-book-row">
-   ${b.coverUrl?`<img class="mini-cover" src="${b.coverUrl}" alt="">`:`<div class="mini-cover ${b.tone||''}" style="display:grid;place-items:center;color:#fff;font-size:20px">${b.symbol||"✦"}</div>`}
-   <div><b>${escapeHtml(b.title)}</b><small>${escapeHtml(b.author)} · ${escapeHtml(b.format||"PDF")}</small></div>
-   <div class="admin-actions"><button data-edit="${b.id}">რედაქტირება</button><button class="danger" data-delete="${b.id}">წაშლა</button></div>
- </div>`).join("") || `<p class="muted">ჯერ წიგნები არ არის დამატებული.</p>`;
- list.querySelectorAll("[data-edit]").forEach(btn=>btn.addEventListener("click",()=>editBook(Number(btn.dataset.edit))));
- list.querySelectorAll("[data-delete]").forEach(btn=>btn.addEventListener("click",()=>deleteBook(Number(btn.dataset.delete))));
+
+function setNotice(element, message, isError = false) {
+  element.textContent = message;
+  element.classList.remove("hidden");
+  element.classList.toggle("error", isError);
 }
-function escapeHtml(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function editBook(id){
- const b=books.find(x=>x.id===id);if(!b)return;
- const title=prompt("წიგნის სათაური:",b.title);if(title===null)return;
- const author=prompt("ავტორი:",b.author);if(author===null)return;
- const description=prompt("აღწერა:",b.description||"");if(description===null)return;
- b.title=title.trim()||b.title;b.author=author.trim()||b.author;b.description=description;
- render();renderAdminBooks();
+
+async function loadSettings() {
+  if (!db) return;
+  const {data, error} = await db.from("site_settings")
+    .select("downloads_enabled").eq("id", true).maybeSingle();
+  if (error) throw error;
+  downloadsEnabled = data?.downloads_enabled ?? true;
+  const toggle = document.querySelector("#downloadsToggle");
+  if (toggle) toggle.checked = downloadsEnabled;
 }
-function deleteBook(id){
- const b=books.find(x=>x.id===id);if(!b)return;
- if(!confirm(`წავშალოთ „${b.title}“?`))return;
- books=books.filter(x=>x.id!==id);render();renderAdminBooks();
+
+async function loadBooks() {
+  if (!db) return;
+  if (loadingBooks) return;
+  loadingBooks = true;
+  const {data, error} = await db.from("books")
+    .select("id,title,author,description,genre,year,cover_path,file_path,file_format,download_enabled,is_published,created_at")
+    .order("created_at", {ascending:false});
+  loadingBooks = false;
+  if (error) {
+    console.error(error);
+    grid.innerHTML = "";
+    setNotice(document.querySelector("#adminAuthNotice"),
+      "ბიბლიოთეკის ჩატვირთვა ვერ მოხერხდა. შეამოწმე Supabase SQL წესები.", true);
+    return;
+  }
+  books = (data || []).map(mapBook);
+  render();
+  if (isAdmin) renderAdminBooks();
 }
-document.querySelectorAll(".filter").forEach(btn=>btn.addEventListener("click",()=>{document.querySelector(".filter.active").classList.remove("active");btn.classList.add("active");activeGenre=btn.dataset.genre;render()}));
-search.addEventListener("input",render);
-document.querySelector("#adminOpen").addEventListener("click",()=>{showAdminTab("manage");document.querySelector("#adminDialog").showModal()});
-document.querySelectorAll(".admin-tab").forEach(btn=>btn.addEventListener("click",()=>showAdminTab(btn.dataset.tab)));
-document.querySelector("#downloadsToggle").checked=downloadsEnabled;
-document.querySelector("#downloadsToggle").addEventListener("change",e=>{downloadsEnabled=e.target.checked;localStorage.setItem("shelf_downloads",String(downloadsEnabled));const n=document.querySelector("#uploadNotice");n.textContent=downloadsEnabled?"ჩამოტვირთვა ჩართულია.":"ჩამოტვირთვა გამორთულია.";n.classList.remove("hidden");});
-document.querySelectorAll("[data-close]").forEach(btn=>btn.addEventListener("click",()=>document.getElementById(btn.dataset.close).close()));
-document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{if(e.target===d)d.close()}));
-document.querySelector("#uploadForm").addEventListener("submit",e=>{
- e.preventDefault(); const fd=new FormData(e.target),file=fd.get("file"),coverFile=fd.get("cover");
- if(!file)return;
- const url=URL.createObjectURL(file), coverUrl=coverFile&&coverFile.size?URL.createObjectURL(coverFile):null;
- books.unshift({id:Date.now(),title:fd.get("title"),author:fd.get("author"),genre:fd.get("genre"),description:fd.get("description"),format:file.name.toLowerCase().endsWith(".epub")?"EPUB":"PDF",fileUrl:url,coverUrl,tone:"tone3",symbol:"✦"});
- render();renderAdminBooks();const n=document.querySelector("#uploadNotice");n.textContent="წიგნი დაემატა ამ ბრაუზერის მიმდინარე სესიას. საჯარო საიტისთვის საჭიროა სერვერი და მონაცემთა ბაზა.";n.classList.remove("hidden");e.target.reset();
+
+async function getAdminRecord(user) {
+  const {data, error} = await db.from("admin_users")
+    .select("user_id").eq("user_id", user.id).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+function showAdminWorkspace(user) {
+  document.querySelector("#adminLogin").classList.add("hidden");
+  document.querySelector("#adminWorkspace").classList.remove("hidden");
+  document.querySelector("#adminSignedInAs").textContent = user.email || "ადმინისტრატორი";
+  showAdminTab("manage");
+}
+
+function showAdminLogin(message = "", isError = false) {
+  document.querySelector("#adminWorkspace").classList.add("hidden");
+  document.querySelector("#adminLogin").classList.remove("hidden");
+  const notice = document.querySelector("#adminAuthNotice");
+  if (message) setNotice(notice, message, isError);
+  else notice.classList.add("hidden");
+}
+
+async function openAdminPanel() {
+  adminDialog.showModal();
+  if (!configured) {
+    showAdminLogin("ჯერ შეავსე Supabase მისამართი და Publishable Key ფაილში supabase-config.js.", true);
+    return;
+  }
+  const {data:{session}} = await db.auth.getSession();
+  if (!session?.user) {
+    showAdminLogin();
+    return;
+  }
+  try {
+    const allowed = await getAdminRecord(session.user);
+    if (!allowed) {
+      await db.auth.signOut();
+      showAdminLogin("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.", true);
+      return;
+    }
+    adminUser = session.user;
+    isAdmin = true;
+    showAdminWorkspace(session.user);
+    await Promise.all([loadBooks(), loadSettings()]);
+  } catch (error) {
+    console.error(error);
+    showAdminLogin("ავტორიზაციის შემოწმება ვერ მოხერხდა. სცადე თავიდან.", true);
+  }
+}
+
+function showAdminTab(tab) {
+  document.querySelectorAll(".admin-tab").forEach(button =>
+    button.classList.toggle("active", button.dataset.tab === tab)
+  );
+  document.querySelectorAll(".admin-pane").forEach(pane => pane.classList.add("hidden"));
+  const paneId = {manage:"adminManage", add:"adminAdd", settings:"adminSettings"}[tab];
+  document.getElementById(paneId).classList.remove("hidden");
+  if (tab === "manage") renderAdminBooks();
+}
+
+async function openBook(id) {
+  const book = books.find(item => String(item.id) === String(id));
+  if (!book) return;
+  const details = document.querySelector("#bookDetails");
+  const actions = book.demo
+    ? '<p class="muted">დემო ჩანაწერია და ფაილი ატვირთული არ არის.</p>'
+    : `<div class="detail-actions">
+        <button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">ონლაინ წაკითხვა ↗</button>
+        ${downloadsEnabled && book.downloadEnabled ? `<button class="secondary-btn" type="button" data-book-action="download" data-id="${escapeHtml(book.id)}">ჩამოტვირთვა ↓</button>` : ""}
+      </div>`;
+  details.innerHTML = `
+    <div class="detail-layout">${cover(book)}<div>
+      <div class="eyebrow">${escapeHtml(book.genre)} ${book.year ? "· " + escapeHtml(book.year) : ""}</div>
+      <h2>${escapeHtml(book.title)}</h2><div style="font-size:12px;color:#b6b7be">${escapeHtml(book.author)}</div>
+      <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}
+    </div></div>`;
+  bookDialog.showModal();
+}
+
+async function getBookAccess(bookId, action) {
+  const {data, error} = await db.functions.invoke("book-access", {body:{bookId, action}});
+  if (error) throw error;
+  if (!data?.url) throw new Error("ფაილის ბმული ვერ მივიღეთ.");
+  return data.url;
+}
+
+async function handleBookAction(button) {
+  const {id, bookAction} = button.dataset;
+  const book = books.find(item => String(item.id) === String(id));
+  if (!book || !db) return;
+  const popup = bookAction === "read" ? window.open("about:blank", "_blank") : null;
+  button.disabled = true;
+  const original = button.textContent;
+  button.textContent = "იტვირთება...";
+  try {
+    const url = await getBookAccess(id, bookAction);
+    if (bookAction === "read") {
+      if (popup) popup.location = url;
+      else window.location.href = url;
+    } else {
+      window.location.href = url;
+    }
+  } catch (error) {
+    if (popup) popup.close();
+    alert(error.message || "ფაილის გახსნა ვერ მოხერხდა.");
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
+function renderAdminBooks() {
+  const list = document.querySelector("#adminBookList");
+  list.innerHTML = books.map(book => `
+    <div class="admin-book-row">
+      ${book.coverUrl
+        ? `<img class="mini-cover" src="${escapeHtml(book.coverUrl)}" alt="">`
+        : `<div class="mini-cover ${escapeHtml(book.tone || "")}" style="display:grid;place-items:center;color:#fff;font-size:20px">✦</div>`}
+      <div><b>${escapeHtml(book.title)}</b><small>${escapeHtml(book.author)} · ${escapeHtml(book.format)} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small></div>
+      <div class="admin-actions">
+        <button data-publish="${escapeHtml(book.id)}">${book.isPublished ? "დრაფტად" : "გამოქვეყნება"}</button>
+        <button data-edit="${escapeHtml(book.id)}">რედაქტირება</button>
+        <button class="danger" data-delete="${escapeHtml(book.id)}">წაშლა</button>
+      </div>
+    </div>`).join("") || '<p class="muted">ჯერ წიგნები არ არის დამატებული.</p>';
+
+  list.querySelectorAll("[data-edit]").forEach(button =>
+    button.addEventListener("click", () => editBook(button.dataset.edit))
+  );
+  list.querySelectorAll("[data-delete]").forEach(button =>
+    button.addEventListener("click", () => deleteBook(button.dataset.delete))
+  );
+  list.querySelectorAll("[data-publish]").forEach(button =>
+    button.addEventListener("click", () => togglePublished(button.dataset.publish))
+  );
+}
+
+async function editBook(id) {
+  const book = books.find(item => String(item.id) === String(id));
+  if (!book) return;
+  const title = prompt("წიგნის სათაური:", book.title);
+  if (title === null) return;
+  const author = prompt("ავტორი:", book.author);
+  if (author === null) return;
+  const description = prompt("აღწერა:", book.description || "");
+  if (description === null) return;
+  const genre = prompt("ჟანრი:", book.genre);
+  if (genre === null) return;
+  const {error} = await db.from("books").update({
+    title:title.trim() || book.title, author:author.trim() || book.author,
+    description, genre, updated_at:new Date().toISOString()
+  }).eq("id", id);
+  if (error) return alert("ცვლილება ვერ შეინახა: " + error.message);
+  await loadBooks();
+}
+
+async function togglePublished(id) {
+  const book = books.find(item => String(item.id) === String(id));
+  if (!book) return;
+  const {error} = await db.from("books")
+    .update({is_published:!book.isPublished, updated_at:new Date().toISOString()})
+    .eq("id", id);
+  if (error) return alert("სტატუსი ვერ შეიცვალა: " + error.message);
+  await loadBooks();
+}
+
+async function deleteBook(id) {
+  const book = books.find(item => String(item.id) === String(id));
+  if (!book || !confirm(`წავშალოთ „${book.title}“?`)) return;
+  const {error} = await db.from("books").delete().eq("id", id);
+  if (error) return alert("წაშლა ვერ მოხერხდა: " + error.message);
+  const paths = [];
+  if (book.filePath) paths.push(db.storage.from("book-files").remove([book.filePath]));
+  if (book.coverPath) paths.push(db.storage.from("book-covers").remove([book.coverPath]));
+  await Promise.all(paths);
+  await loadBooks();
+}
+
+async function uploadBook(event) {
+  event.preventDefault();
+  if (!isAdmin || !adminUser) return;
+  const form = event.currentTarget;
+  const fd = new FormData(form);
+  const file = fd.get("file");
+  const coverFile = fd.get("cover");
+  const title = String(fd.get("title") || "").trim();
+  const author = String(fd.get("author") || "").trim();
+  if (!(file instanceof File) || !file.size) return alert("აირჩიე PDF ან EPUB ფაილი.");
+  const ext = file.name.toLowerCase().split(".").pop();
+  if (!["pdf","epub"].includes(ext)) return alert("მხოლოდ PDF და EPUB ფორმატებია დაშვებული.");
+  if (file.size > 50 * 1024 * 1024) return alert("ფაილი 50 MB-ზე დიდია. Supabase Storage-ის ლიმიტი გადაამოწმე.");
+  if (!title || !author) return alert("შეავსე სათაური და ავტორი.");
+
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  const oldText = submit.textContent;
+  submit.textContent = "იტვირთება...";
+  const id = crypto.randomUUID();
+  const filePath = `books/${id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+  let coverPath = null;
+
+  try {
+    const uploadFile = await db.storage.from("book-files").upload(filePath, file, {
+      contentType: ext === "pdf" ? "application/pdf" : "application/epub+zip",
+      upsert:false
+    });
+    if (uploadFile.error) throw uploadFile.error;
+
+    if (coverFile instanceof File && coverFile.size) {
+      const coverExt = coverFile.name.toLowerCase().split(".").pop().replace(/[^a-z0-9]/g,"");
+      coverPath = `covers/${id}/${Date.now()}.${coverExt || "img"}`;
+      const uploadedCover = await db.storage.from("book-covers").upload(coverPath, coverFile, {
+        contentType:coverFile.type || "application/octet-stream", upsert:false
+      });
+      if (uploadedCover.error) throw uploadedCover.error;
+    }
+
+    const {error} = await db.from("books").insert({
+      title, author, genre:String(fd.get("genre") || "სხვა"),
+      description:String(fd.get("description") || ""),
+      cover_path:coverPath, file_path:filePath, file_format:ext.toUpperCase(),
+      download_enabled:downloadsEnabled, is_published:fd.get("isPublished") === "on"
+    });
+    if (error) throw error;
+
+    form.reset();
+    form.querySelector('[name="isPublished"]').checked = true;
+    await loadBooks();
+    setNotice(document.querySelector("#uploadNotice"), "წიგნი წარმატებით შეინახა ბიბლიოთეკაში.");
+    showAdminTab("manage");
+  } catch (error) {
+    console.error(error);
+    await db.storage.from("book-files").remove([filePath]);
+    if (coverPath) await db.storage.from("book-covers").remove([coverPath]);
+    alert("წიგნის ატვირთვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"));
+  } finally {
+    submit.disabled = false;
+    submit.textContent = oldText;
+  }
+}
+
+async function submitAdminLogin(event) {
+  event.preventDefault();
+  if (!configured) return showAdminLogin("Supabase ჯერ კონფიგურირებული არ არის.", true);
+  const email = document.querySelector("#adminEmail").value.trim();
+  const password = document.querySelector("#adminPassword").value;
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {data, error} = await db.auth.signInWithPassword({email, password});
+    if (error) throw error;
+    const allowed = await getAdminRecord(data.user);
+    if (!allowed) {
+      await db.auth.signOut();
+      throw new Error("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.");
+    }
+    adminUser = data.user;
+    isAdmin = true;
+    document.querySelector("#adminPassword").value = "";
+    showAdminWorkspace(data.user);
+    await Promise.all([loadBooks(), loadSettings()]);
+  } catch (error) {
+    showAdminLogin(error.message || "შესვლა ვერ მოხერხდა.", true);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function logoutAdmin() {
+  await db.auth.signOut();
+  adminUser = null;
+  isAdmin = false;
+  await loadBooks();
+  showAdminLogin("სესიიდან გამოხვედი.");
+}
+
+document.querySelectorAll(".filter").forEach(button => button.addEventListener("click", () => {
+  document.querySelector(".filter.active")?.classList.remove("active");
+  button.classList.add("active");
+  activeGenre = button.dataset.genre;
+  render();
+}));
+search.addEventListener("input", render);
+document.querySelector("#adminOpen").addEventListener("click", openAdminPanel);
+document.querySelectorAll(".admin-tab").forEach(button =>
+  button.addEventListener("click", () => showAdminTab(button.dataset.tab))
+);
+document.querySelector("#adminLoginForm").addEventListener("submit", submitAdminLogin);
+document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
+document.querySelector("#uploadForm").addEventListener("submit", uploadBook);
+document.querySelector("#bookDetails").addEventListener("click", event => {
+  const button = event.target.closest("[data-book-action]");
+  if (button) handleBookAction(button);
 });
-render();
+document.querySelector("#downloadsToggle").addEventListener("change", async event => {
+  const toggle = event.currentTarget;
+  const {error} = await db.from("site_settings")
+    .update({downloads_enabled:toggle.checked, updated_at:new Date().toISOString()})
+    .eq("id", true);
+  if (error) {
+    toggle.checked = !toggle.checked;
+    return alert("პარამეტრის შენახვა ვერ მოხერხდა: " + error.message);
+  }
+  downloadsEnabled = toggle.checked;
+  setNotice(document.querySelector("#uploadNotice"),
+    downloadsEnabled ? "ჩამოტვირთვა ჩართულია." : "ჩამოტვირთვა გამორთულია.");
+});
+document.querySelectorAll("[data-close]").forEach(button =>
+  button.addEventListener("click", () => document.getElementById(button.dataset.close).close())
+);
+document.querySelectorAll("dialog").forEach(dialog =>
+  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); })
+);
+
+if (!configured) {
+  books = starterBooks.map(book => ({...book, demo:true}));
+  render();
+} else {
+  render();
+  loadBooks().catch(error => {
+    console.error(error);
+    grid.innerHTML = "";
+    document.querySelector("#count").textContent = "შეცდომა";
+    document.querySelector("#empty").classList.remove("hidden");
+    document.querySelector("#empty").textContent = "ბიბლიოთეკის ჩატვირთვა ვერ მოხერხდა. სცადე მოგვიანებით.";
+  });
+  loadSettings().catch(console.error);
+}
