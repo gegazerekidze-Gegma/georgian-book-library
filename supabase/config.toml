@@ -1,0 +1,3 @@
+[functions.book-access]
+# Public function; it only issues short-lived URLs for published books after checking DB flags.
+verify_jwt = false
