@@ -446,7 +446,11 @@ async function registerUser() {
   const button = document.querySelector("#userRegisterButton");
   button.disabled = true;
   try {
-    const {data, error} = await db.auth.signUp({email, password});
+    const {data, error} = await db.auth.signUp({
+      email,
+      password,
+      options:{emailRedirectTo:window.location.origin}
+    });
     if (error) throw error;
     if (data.session && data.user) {
       await refreshCurrentUser(data.user);
@@ -634,7 +638,9 @@ async function openBook(id) {
         '<div class="detail-actions"><button class="primary-btn" type="button" data-open-account>შესვლა / რეგისტრაცია ↗</button></div>'
       : accessActions.length
         ? '<div class="detail-actions">' + accessActions.join("") + '</div>'
-        : '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>';
+        : (!isAdmin && !currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled)
+          ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
+          : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
       <div class="eyebrow">${escapeHtml(book.genre)} ${book.year ? "· " + escapeHtml(book.year) : ""}</div>
