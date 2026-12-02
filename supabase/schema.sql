@@ -35,12 +35,15 @@ alter table public.books add column if not exists file_format text;
 
 create table if not exists public.user_access (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  online_reading_enabled boolean not null default false,
+  online_reading_enabled boolean not null default true,
   download_enabled boolean not null default false,
   updated_at timestamptz not null default now()
 );
 
--- Automatically create a locked-down access record for each new account.
+alter table public.user_access
+  alter column online_reading_enabled set default true;
+
+-- New regular accounts can read online by default; downloads remain admin-controlled.
 create or replace function public.handle_new_user_access()
 returns trigger
 language plpgsql
@@ -49,7 +52,7 @@ set search_path = public
 as '
 begin
   insert into public.user_access (user_id, online_reading_enabled, download_enabled)
-  values (new.id, false, false)
+  values (new.id, true, false)
   on conflict (user_id) do nothing;
   return new;
 end;
@@ -60,9 +63,9 @@ create trigger on_auth_user_created_user_access
 after insert on auth.users
 for each row execute procedure public.handle_new_user_access();
 
--- Backfill existing accounts with no permissions granted by default.
+-- Add missing access records for existing accounts. The one-time migration separately enables online reading for current regular users.
 insert into public.user_access (user_id, online_reading_enabled, download_enabled)
-select id, false, false from auth.users
+select id, true, false from auth.users
 on conflict (user_id) do nothing;
 
 create table if not exists public.site_settings (
