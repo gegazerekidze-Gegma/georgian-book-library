@@ -24,7 +24,6 @@ let onlineReadingSettingAvailable = true;
 let perBookReadingSettingAvailable = true;
 let previewEnabled = false;
 let previewSettingAvailable = true;
-let perBookPreviewSettingAvailable = true;
 let siteSettingsLoaded = false;
 let activeReader = null;
 let adminUser = null;
@@ -52,7 +51,6 @@ function mapBook(row) {
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
-    previewEnabled: row.preview_enabled ?? true,
     downloadEnabled: row.download_enabled ?? true,
     demo: false
   };
@@ -306,29 +304,18 @@ async function loadBooks() {
   if (loadingBooks) return;
   loadingBooks = true;
   let {data, error} = await db.from("books")
-    .select("id,title,author,description,genre,year,cover_path,file_path,file_format,online_reading_enabled,preview_enabled,download_enabled,is_published,created_at")
+    .select("id,title,author,description,genre,year,cover_path,file_path,file_format,online_reading_enabled,download_enabled,is_published,created_at")
     .order("created_at", {ascending:false});
 
   perBookReadingSettingAvailable = true;
-  perBookPreviewSettingAvailable = true;
-  if (error && (isMissingOnlineReadingColumn(error) || isMissingPreviewColumn(error))) {
-    // Keep the public catalog available until the per-book access migration is applied.
+  if (error && isMissingOnlineReadingColumn(error)) {
+    // Preserve catalog availability until the per-book reading-permission migration is applied.
     const legacy = await db.from("books")
-      .select("id,title,author,description,genre,year,cover_path,file_path,file_format,online_reading_enabled,download_enabled,is_published,created_at")
+      .select("id,title,author,description,genre,year,cover_path,file_path,file_format,download_enabled,is_published,created_at")
       .order("created_at", {ascending:false});
-
     data = legacy.data;
     error = legacy.error;
-    perBookPreviewSettingAvailable = false;
-
-    if (error && isMissingOnlineReadingColumn(error)) {
-      const oldest = await db.from("books")
-        .select("id,title,author,description,genre,year,cover_path,file_path,file_format,download_enabled,is_published,created_at")
-        .order("created_at", {ascending:false});
-      data = oldest.data;
-      error = oldest.error;
-      perBookReadingSettingAvailable = false;
-    }
+    perBookReadingSettingAvailable = false;
   }
   loadingBooks = false;
 
@@ -339,15 +326,6 @@ async function loadBooks() {
     addReadHelp.textContent = "ჩამრთველის გამოსაყენებლად Supabase-ში ჯერ წიგნის ონლაინ წაკითხვის SQL მიგრაცია გაუშვი.";
   } else if (addReadHelp) {
     addReadHelp.textContent = "ამ წიგნის ონლაინ წაკითხვა შესაძლებელი იქნება.";
-  }
-
-  const addPreviewToggle = document.querySelector("#addPreviewToggle");
-  const addPreviewHelp = document.querySelector("#addPreviewHelp");
-  if (addPreviewToggle) addPreviewToggle.disabled = !perBookPreviewSettingAvailable;
-  if (addPreviewHelp) {
-    addPreviewHelp.textContent = !perBookPreviewSettingAvailable
-      ? "ამ პარამეტრის გამოსაყენებლად Supabase-ში ჯერ წიგნის გადახედვის SQL მიგრაცია გაუშვი."
-      : "ჩართვისას, თუ საიტის საერთო გადახედვა ჩართულია, ამ წიგნზე მხოლოდ პირველი 5 გვერდი გამოჩნდება.";
   }
 
   if (error) {
@@ -428,10 +406,9 @@ async function openBook(id) {
   const book = books.find(item => String(item.id) === String(id));
   if (!book) return;
   const details = document.querySelector("#bookDetails");
-  const bookPreviewEnabled = previewEnabled && book.previewEnabled !== false;
   const accessActions = [
     onlineReadingEnabled && book.onlineReadingEnabled !== false
-      ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">${bookPreviewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗"}</button>`
+      ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">${previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗"}</button>`
       : "",
     downloadsEnabled && book.downloadEnabled
       ? `<button class="secondary-btn" type="button" data-book-action="download" data-id="${escapeHtml(book.id)}">ჩამოტვირთვა ↓</button>`
@@ -469,9 +446,8 @@ async function openReader(book, url) {
   const canvas = document.querySelector("#readerCanvas");
 
   if (bookDialog.open) bookDialog.close();
-  const bookPreviewEnabled = previewEnabled && book.previewEnabled !== false;
   title.textContent = book.title || "წიგნი";
-  mode.textContent = bookPreviewEnabled ? "5-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
+  mode.textContent = previewEnabled ? "5-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
   status.textContent = "წიგნი იტვირთება...";
   status.classList.remove("hidden", "error");
   pdfReader.classList.add("hidden");
@@ -488,8 +464,8 @@ async function openReader(book, url) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const pdf = await window.pdfjsLib.getDocument({url, disableRange:true, disableStream:true}).promise;
-      const totalPages = bookPreviewEnabled ? Math.min(5, pdf.numPages) : pdf.numPages;
-      activeReader = {type:"pdf", pdf, page:1, totalPages, preview:bookPreviewEnabled};
+      const totalPages = previewEnabled ? Math.min(5, pdf.numPages) : pdf.numPages;
+      activeReader = {type:"pdf", pdf, page:1, totalPages, preview:previewEnabled};
       pdfReader.classList.remove("hidden");
       controls.classList.remove("hidden");
       status.classList.add("hidden");
@@ -507,7 +483,7 @@ async function openReader(book, url) {
       });
       activeReader = {
         type:"epub", book:epubBook, rendition, page:1,
-        preview:bookPreviewEnabled, allowedCfis:[], rejectingNavigation:false
+        preview:previewEnabled, allowedCfis:[], rejectingNavigation:false
       };
 
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
@@ -709,8 +685,6 @@ async function editBook(id) {
   form.elements.genre.value = book.genre || "სხვა";
   form.elements.description.value = book.description || "";
   form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
-  form.elements.previewEnabled.checked = book.previewEnabled !== false;
-  form.elements.previewEnabled.disabled = !perBookPreviewSettingAvailable;
 
   const coverPreview = document.querySelector("#editCoverPreview");
   const coverCurrent = document.querySelector("#editCoverCurrent");
@@ -745,7 +719,6 @@ async function saveBookEdits(event) {
   const description = String(fd.get("description") || "").trim();
   const genre = String(fd.get("genre") || "სხვა");
   const allowDownload = fd.get("downloadEnabled") === "on";
-  const allowPreview = fd.get("previewEnabled") === "on";
   const newFile = fd.get("file");
   const newCover = fd.get("cover");
   const notice = document.querySelector("#editBookNotice");
@@ -810,7 +783,6 @@ async function saveBookEdits(event) {
       genre,
       description,
       download_enabled: allowDownload,
-      preview_enabled: allowPreview,
       updated_at: new Date().toISOString()
     };
     if (newFilePath) {
@@ -902,10 +874,6 @@ async function uploadBook(event) {
   }
   const allowOnlineReading = fd.get("onlineReadingEnabled") === "on";
   const allowDownload = fd.get("downloadEnabled") === "on";
-  const allowPreview = fd.get("previewEnabled") === "on";
-  if (!perBookPreviewSettingAvailable) {
-    return alert("წიგნის ინდივიდუალური გადახედვისთვის ჯერ Supabase SQL მიგრაცია უნდა გაუშვა.");
-  }
   if (!(file instanceof File) || !file.size) return alert("აირჩიე PDF ან EPUB ფაილი.");
   const ext = file.name.toLowerCase().split(".").pop();
   if (!["pdf","epub"].includes(ext)) return alert("მხოლოდ PDF და EPUB ფორმატებია დაშვებული.");
@@ -941,7 +909,6 @@ async function uploadBook(event) {
       description:String(fd.get("description") || ""),
       cover_path:coverPath, file_path:filePath, file_format:ext.toUpperCase(),
       online_reading_enabled:allowOnlineReading,
-      preview_enabled:allowPreview,
       download_enabled:allowDownload,
       is_published:fd.get("isPublished") === "on"
     });
@@ -949,7 +916,6 @@ async function uploadBook(event) {
 
     form.reset();
     form.querySelector('[name="isPublished"]').checked = true;
-    form.querySelector('[name="previewEnabled"]').checked = true;
     await loadBooks();
     setNotice(document.querySelector("#uploadNotice"), "წიგნი წარმატებით შეინახა ბიბლიოთეკაში.");
     showAdminTab("manage");
