@@ -469,7 +469,7 @@ async function openReader(book, url) {
   const canvas = document.querySelector("#readerCanvas");
 
   if (bookDialog.open) bookDialog.close();
-  const bookPreviewEnabled = bookPreviewEnabled && book.bookPreviewEnabled !== false;
+  const bookPreviewEnabled = previewEnabled && book.previewEnabled !== false;
   title.textContent = book.title || "წიგნი";
   mode.textContent = bookPreviewEnabled ? "5-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
   status.textContent = "წიგნი იტვირთება...";
