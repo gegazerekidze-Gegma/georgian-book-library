@@ -407,7 +407,7 @@ async function openBook(id) {
   const details = document.querySelector("#bookDetails");
   const accessActions = [
     onlineReadingEnabled && book.onlineReadingEnabled !== false
-      ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">${previewEnabled ? "გადახედვა (2 გვერდი) ↗" : "ონლაინ წაკითხვა ↗"}</button>`
+      ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">${previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗"}</button>`
       : "",
     downloadsEnabled && book.downloadEnabled
       ? `<button class="secondary-btn" type="button" data-book-action="download" data-id="${escapeHtml(book.id)}">ჩამოტვირთვა ↓</button>`
