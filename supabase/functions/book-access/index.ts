@@ -1,10 +1,18 @@
 import { createClient } from "npm:@supabase/supabase-js@^2";
+import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import { corsHeaders } from "npm:@supabase/supabase-js@^2/cors";
 
 function isMissingOnlineReadingColumn(error: { code?: string; message?: string; details?: string }) {
   const message = String(error?.message || "").toLowerCase();
   return error?.code === "42703" || error?.code === "PGRST204" ||
     (message.includes("online_reading_enabled") &&
+      (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
+}
+
+function isMissingPreviewColumn(error: { code?: string; message?: string; details?: string }) {
+  const message = String(error?.message || "").toLowerCase();
+  return error?.code === "42703" || error?.code === "PGRST204" ||
+    (message.includes("preview_enabled") &&
       (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
 }
 
@@ -66,16 +74,28 @@ Deno.serve(async (req) => {
 
     let { data: settings, error: settingsError } = await admin
       .from("site_settings")
-      .select("downloads_enabled, online_reading_enabled")
+      .select("downloads_enabled, online_reading_enabled, preview_enabled")
       .eq("id", true)
       .single();
 
-    if (settingsError && isMissingOnlineReadingColumn(settingsError)) {
-      // Backward-compatible until the online_reading_enabled SQL migration is applied.
+    if (settingsError && (isMissingOnlineReadingColumn(settingsError) || isMissingPreviewColumn(settingsError))) {
+      // Compatibility with a database that has not yet received all settings migrations.
       const legacy = await admin.from("site_settings")
-        .select("downloads_enabled").eq("id", true).single();
-      if (legacy.error) throw legacy.error;
-      settings = legacy.data;
+        .select("downloads_enabled, online_reading_enabled")
+        .eq("id", true)
+        .single();
+
+      if (legacy.error && isMissingOnlineReadingColumn(legacy.error)) {
+        const oldest = await admin.from("site_settings")
+          .select("downloads_enabled")
+          .eq("id", true)
+          .single();
+        if (oldest.error) throw oldest.error;
+        settings = oldest.data;
+      } else {
+        if (legacy.error) throw legacy.error;
+        settings = legacy.data;
+      }
       settingsError = null;
     }
     if (settingsError) throw settingsError;
@@ -92,10 +112,52 @@ Deno.serve(async (req) => {
       });
     }
 
+    let accessPath = book.file_path;
+    let responseFormat = action;
+
+    // When preview mode is on, create a real two-page PDF derivative on the server.
+    // The visitor receives a signed URL to the derivative, never the original PDF.
+    if (action === "read" && settings?.preview_enabled === true &&
+        String(book.file_path).toLowerCase().endsWith(".pdf")) {
+      const { data: originalFile, error: originalError } = await admin.storage
+        .from("book-files")
+        .download(book.file_path);
+      if (originalError || !originalFile) {
+        throw originalError ?? new Error("Could not load the original PDF");
+      }
+
+      const originalBytes = new Uint8Array(await originalFile.arrayBuffer());
+      const sourcePdf = await PDFDocument.load(originalBytes);
+      const previewPdf = await PDFDocument.create();
+      const pagesToCopy = Math.min(2, sourcePdf.getPageCount());
+      if (pagesToCopy < 1) throw new Error("The PDF has no pages");
+
+      const copiedPages = await previewPdf.copyPages(
+        sourcePdf,
+        Array.from({ length: pagesToCopy }, (_, index) => index),
+      );
+      copiedPages.forEach((page) => previewPdf.addPage(page));
+      const previewBytes = await previewPdf.save();
+
+      const previewPath = `previews/${bookId}/two-page-preview.pdf`;
+      const { error: uploadPreviewError } = await admin.storage
+        .from("book-files")
+        .upload(previewPath, new Blob([previewBytes], { type: "application/pdf" }), {
+          contentType: "application/pdf",
+          upsert: true,
+        });
+      if (uploadPreviewError) throw uploadPreviewError;
+
+      accessPath = previewPath;
+      responseFormat = "preview";
+    }
+
     const { data: signed, error: signError } = await admin.storage
       .from("book-files")
-      .createSignedUrl(book.file_path, 60, { download: action === "download" });
-    if (signError || !signed?.signedUrl) throw signError ?? new Error("Could not create signed URL");
+      .createSignedUrl(accessPath, 60, { download: action === "download" });
+    if (signError || !signed?.signedUrl) {
+      throw signError ?? new Error("Could not create signed URL");
+    }
 
     return new Response(JSON.stringify({ url: signed.signedUrl }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
