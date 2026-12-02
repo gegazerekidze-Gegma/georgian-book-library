@@ -1,5 +1,3 @@
--- Add a per-book switch for the five-page preview mode.
--- Existing books default to allowing preview whenever the global preview is enabled.
-
-alter table public.books
-  add column if not exists preview_enabled boolean not null default true;
+-- Retired: per-book preview permission was removed.
+-- The five-page preview is controlled only by public.site_settings.preview_enabled.
+-- No database change is required. Any old public.books.preview_enabled column is ignored.
