@@ -50,7 +50,10 @@ function cover(book) {
   const image = book.coverUrl
     ? `<img class="book-poster" src="${escapeHtml(book.coverUrl)}" alt="ყდა: ${escapeHtml(book.title)}">`
     : `<span class="cover-symbol">${escapeHtml(book.symbol || "✦")}</span><span class="cover-title">${escapeHtml(book.title)}</span><span class="cover-author">${escapeHtml(book.author)}</span>`;
-  return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}</div>`;
+  const formatBadge = book.format
+    ? `<span class="poster-format">${escapeHtml(book.format)}</span>`
+    : "";
+  return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}${formatBadge}</div>`;
 }
 
 function render() {
@@ -64,7 +67,7 @@ function render() {
       ${cover(book)}
       <div class="book-info">
         <h3>${escapeHtml(book.title)}</h3><p>${escapeHtml(book.author)}</p>
-        <div class="book-tags"><span>${escapeHtml(book.genre)}</span><span class="tag">${escapeHtml(book.format)}</span></div>
+        <div class="book-tags"><span>${escapeHtml(book.genre)}</span></div>
       </div>
     </article>`).join("");
   document.querySelector("#count").textContent = `${filtered.length} წიგნი`;
