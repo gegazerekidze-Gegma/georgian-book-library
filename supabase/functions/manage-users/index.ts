@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
     });
 
     const authHeader = req.headers.get("Authorization") || "";
-    const accessToken = authHeader.replace(/^Bearer\\s+/i, "");
+    const accessToken = authHeader.replace(/^Bearer\s+/i, "");
     if (!accessToken || accessToken === authHeader) {
       return reply({ error: "Sign in as an administrator" }, 401);
     }
