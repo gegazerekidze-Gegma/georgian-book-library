@@ -33,6 +33,38 @@ alter table public.books add column if not exists cover_path text;
 alter table public.books add column if not exists file_path text;
 alter table public.books add column if not exists file_format text;
 
+create table if not exists public.user_access (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  online_reading_enabled boolean not null default false,
+  download_enabled boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+-- Automatically create a locked-down access record for each new account.
+create or replace function public.handle_new_user_access()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  insert into public.user_access (user_id, online_reading_enabled, download_enabled)
+  values (new.id, false, false)
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$;
+
+drop trigger if exists on_auth_user_created_user_access on auth.users;
+create trigger on_auth_user_created_user_access
+after insert on auth.users
+for each row execute procedure public.handle_new_user_access();
+
+-- Backfill existing accounts with no permissions granted by default.
+insert into public.user_access (user_id, online_reading_enabled, download_enabled)
+select id, false, false from auth.users
+on conflict (user_id) do nothing;
+
 create table if not exists public.site_settings (
   id boolean primary key default true check (id = true),
   downloads_enabled boolean not null default true,
@@ -54,10 +86,16 @@ on conflict (id) do nothing;
 alter table public.admin_users enable row level security;
 alter table public.books enable row level security;
 alter table public.site_settings enable row level security;
+alter table public.user_access enable row level security;
 
 drop policy if exists "Admins can read own record" on public.admin_users;
 create policy "Admins can read own record"
 on public.admin_users for select to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists "Users can read their own access" on public.user_access;
+create policy "Users can read their own access"
+on public.user_access for select to authenticated
 using (user_id = (select auth.uid()));
 
 drop policy if exists "Anyone can view published books" on public.books;
@@ -91,11 +129,14 @@ grant insert, update, delete on public.books to authenticated;
 grant select on public.admin_users to authenticated;
 grant select on public.site_settings to anon, authenticated;
 grant update on public.site_settings to authenticated;
+grant select on public.user_access to authenticated;
+grant select, insert, update, delete on public.user_access to service_role;
 
 -- Server-side book-access Edge Function uses the service role only to read
 -- the two application tables needed for availability and download checks.
 grant select on public.books to service_role;
 grant select on public.site_settings to service_role;
+grant select on public.user_access to service_role;
 
 create index if not exists books_published_idx on public.books (is_published);
 create index if not exists books_genre_idx on public.books (genre);
