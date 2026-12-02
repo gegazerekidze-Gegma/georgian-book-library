@@ -44,7 +44,9 @@ function mapBook(row) {
     id: row.id, title: row.title, author: row.author, description: row.description || "",
     genre: row.genre || "სხვა", year: row.year || "", format: row.file_format || "PDF",
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
-    createdAt: row.created_at, isPublished: row.is_published, downloadEnabled: row.download_enabled,
+    createdAt: row.created_at, isPublished: row.is_published,
+    onlineReadingEnabled: row.online_reading_enabled ?? true,
+    downloadEnabled: row.download_enabled,
     demo: false
   };
 }
@@ -200,7 +202,7 @@ async function loadBooks() {
   if (loadingBooks) return;
   loadingBooks = true;
   const {data, error} = await db.from("books")
-    .select("id,title,author,description,genre,year,cover_path,file_path,file_format,download_enabled,is_published,created_at")
+    .select("id,title,author,description,genre,year,cover_path,file_path,file_format,online_reading_enabled,download_enabled,is_published,created_at")
     .order("created_at", {ascending:false});
   loadingBooks = false;
   if (error) {
@@ -280,7 +282,7 @@ async function openBook(id) {
   if (!book) return;
   const details = document.querySelector("#bookDetails");
   const accessActions = [
-    onlineReadingEnabled
+    onlineReadingEnabled && book.onlineReadingEnabled !== false
       ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">ონლაინ წაკითხვა ↗</button>`
       : "",
     downloadsEnabled && book.downloadEnabled
@@ -555,6 +557,8 @@ async function uploadBook(event) {
   const coverFile = fd.get("cover");
   const title = String(fd.get("title") || "").trim();
   const author = String(fd.get("author") || "").trim();
+  const allowOnlineReading = fd.get("onlineReadingEnabled") === "on";
+  const allowDownload = fd.get("downloadEnabled") === "on";
   if (!(file instanceof File) || !file.size) return alert("აირჩიე PDF ან EPUB ფაილი.");
   const ext = file.name.toLowerCase().split(".").pop();
   if (!["pdf","epub"].includes(ext)) return alert("მხოლოდ PDF და EPUB ფორმატებია დაშვებული.");
@@ -589,7 +593,9 @@ async function uploadBook(event) {
       title, author, genre:String(fd.get("genre") || "სხვა"),
       description:String(fd.get("description") || ""),
       cover_path:coverPath, file_path:filePath, file_format:ext.toUpperCase(),
-      download_enabled:downloadsEnabled, is_published:fd.get("isPublished") === "on"
+      online_reading_enabled:allowOnlineReading,
+      download_enabled:allowDownload,
+      is_published:fd.get("isPublished") === "on"
     });
     if (error) throw error;
 
