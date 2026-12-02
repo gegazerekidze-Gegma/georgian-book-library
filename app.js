@@ -21,6 +21,7 @@ let activeGenre = "ყველა";
 let activeAuthor = "";
 let authorsPanelEnabled = true;
 let authorsPanelSettingAvailable = true;
+let authorsPanelSettingsReady = !configured;
 let downloadsEnabled = true;
 let onlineReadingEnabled = true;
 let onlineReadingSettingAvailable = true;
@@ -136,8 +137,9 @@ function renderFilters() {
 
 function renderAuthors(visibleBooks) {
   const sidebar = document.querySelector("#authorsSidebar");
-  if (sidebar) sidebar.classList.toggle("hidden", !authorsPanelEnabled);
-  if (!authorsPanelEnabled) return;
+  const shouldShowSidebar = authorsPanelSettingsReady && authorsPanelEnabled;
+  if (sidebar) sidebar.classList.toggle("hidden", !shouldShowSidebar);
+  if (!shouldShowSidebar) return;
 
   const authorList = document.querySelector("#authorList");
   const authorCount = document.querySelector("#authorCount");
@@ -299,6 +301,7 @@ function updateSettingsHelpState() {
 
 async function loadSettings() {
   if (!db) {
+    authorsPanelSettingsReady = true;
     siteSettingsLoaded = true;
     return;
   }
@@ -316,6 +319,7 @@ async function loadSettings() {
     onlineReadingSettingAvailable = false;
     previewSettingAvailable = false;
     authorsPanelSettingAvailable = false;
+    authorsPanelSettingsReady = true;
     updateSettingsHelpState();
     siteSettingsLoaded = true;
     render();
@@ -350,6 +354,7 @@ async function loadSettings() {
     console.error("Could not load authors panel setting:", authorsPanel.error);
   }
 
+  authorsPanelSettingsReady = true;
   updateSettingsHelpState();
   siteSettingsLoaded = true;
   render();
