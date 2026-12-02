@@ -52,3 +52,49 @@
 #editBookForm label{display:grid;gap:7px}
 #editBookForm input:not([type="file"]):not([type="checkbox"]),#editBookForm select,#editBookForm textarea{width:100%}
 @media(max-width:560px){.edit-book-dialog{width:94vw;max-height:90vh;overflow:auto}.edit-actions>*{flex:1;justify-content:center}}
+
+
+/* Main catalog: show covers as vertical book posters, not wide square tiles. */
+.book-grid .book-card .cover {
+  width: min(100%, 210px);
+  height: auto;
+  aspect-ratio: 2 / 3;
+  margin: 0 auto;
+  border-radius: 3px;
+}
+
+.book-grid .book-card .cover:has(.book-poster) {
+  display: block;
+  width: min(100%, 210px);
+  height: auto;
+  aspect-ratio: auto;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+
+.book-grid .book-card .cover .book-poster {
+  display: block;
+  width: 100%;
+  height: auto !important;
+  max-height: none;
+  object-fit: contain !important;
+  object-position: center;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 3px;
+  background: transparent !important;
+  box-shadow: 0 12px 25px #0005;
+}
+
+.book-grid .book-card .cover:has(.book-poster):before {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .book-grid .book-card .cover,
+  .book-grid .book-card .cover:has(.book-poster) {
+    width: min(100%, 175px);
+    height: auto;
+  }
+}
