@@ -1,6 +1,13 @@
 import { createClient } from "npm:@supabase/supabase-js@^2";
 import { corsHeaders } from "npm:@supabase/supabase-js@^2/cors";
 
+function isMissingOnlineReadingColumn(error: { code?: string; message?: string; details?: string }) {
+  const message = String(error?.message || "").toLowerCase();
+  return error?.code === "42703" || error?.code === "PGRST204" ||
+    (message.includes("online_reading_enabled") &&
+      (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -46,10 +53,28 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: settings, error: settingsError } = await admin
-      .from("site_settings").select("downloads_enabled").eq("id", true).single();
+    let { data: settings, error: settingsError } = await admin
+      .from("site_settings")
+      .select("downloads_enabled, online_reading_enabled")
+      .eq("id", true)
+      .single();
+
+    if (settingsError && isMissingOnlineReadingColumn(settingsError)) {
+      // Backward-compatible until the online_reading_enabled SQL migration is applied.
+      const legacy = await admin.from("site_settings")
+        .select("downloads_enabled").eq("id", true).single();
+      if (legacy.error) throw legacy.error;
+      settings = legacy.data;
+      settingsError = null;
+    }
     if (settingsError) throw settingsError;
-    if (action === "download" && (!settings.downloads_enabled || !book.download_enabled)) {
+
+    if (action === "read" && settings?.online_reading_enabled === false) {
+      return new Response(JSON.stringify({ error: "Online reading is disabled" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    if (action === "download" && (!settings?.downloads_enabled || !book.download_enabled)) {
       return new Response(JSON.stringify({ error: "Downloads are disabled" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
