@@ -18,6 +18,8 @@ using (user_id = (select auth.uid()));
 revoke all on public.user_access from PUBLIC, anon, authenticated;
 grant select on public.user_access to authenticated;
 grant select, insert, update, delete on public.user_access to service_role;
+-- The admin user-management function uses this table to verify administrators.
+grant select on public.admin_users to service_role;
 
 create index if not exists user_access_updated_idx on public.user_access (updated_at desc);
 
