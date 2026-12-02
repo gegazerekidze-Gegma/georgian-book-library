@@ -8,6 +8,7 @@ const starterBooks = [
 ];
 let books = starterBooks.map(b=>({...b}));
 let activeGenre="ყველა";
+let activeAuthor="";
 let downloadsEnabled = localStorage.getItem("shelf_downloads") !== "false";
 const grid=document.querySelector("#bookGrid"), search=document.querySelector("#search");
 const bookDialog=document.querySelector("#bookDialog");
@@ -19,11 +20,43 @@ function cover(b){
 }
 function render(){
  const q=search.value.trim().toLowerCase();
- const filtered=books.filter(b=>(activeGenre==="ყველა"||b.genre===activeGenre)&&(`${b.title} ${b.author} ${b.genre}`).toLowerCase().includes(q));
- grid.innerHTML=filtered.map(b=>`<article class="book-card" data-id="${b.id}">${cover(b)}<div class="book-info"><h3>${b.title}</h3><p>${b.author}</p><div class="book-tags"><span>${b.genre}</span><span class="tag">${b.format||"PDF"}</span></div></div></article>`).join("");
+ const filtered=books.filter(b=>
+   (activeGenre==="ყველა"||b.genre===activeGenre) &&
+   (!activeAuthor||b.author===activeAuthor) &&
+   (`${b.title} ${b.author} ${b.genre}`).toLowerCase().includes(q)
+ );
+ grid.innerHTML=filtered.map(b=>`<article class="book-card" data-id="${b.id}">${cover(b)}<div class="book-info"><h3>${escapeHtml(b.title)}</h3><button type="button" class="book-author-filter" data-author-filter="${escapeHtml(b.author)}">${escapeHtml(b.author)}</button><div class="book-tags"><button type="button" class="book-genre-filter" data-genre-filter="${escapeHtml(b.genre)}">${escapeHtml(b.genre)}</button><span class="tag">${escapeHtml(b.format||"PDF")}</span></div></div></article>`).join("");
  document.querySelector("#count").textContent=`${filtered.length} წიგნი`;
  document.querySelector("#empty").classList.toggle("hidden",filtered.length!==0);
- grid.querySelectorAll(".book-card").forEach(card=>card.addEventListener("click",()=>openBook(Number(card.dataset.id))));
+ document.querySelectorAll(".filter").forEach(btn=>btn.classList.toggle("active",btn.dataset.genre===(activeAuthor?"ყველა":activeGenre)));
+ const activeFilter=document.querySelector("#activeFilter");
+ if(activeFilter){
+   if(activeAuthor) activeFilter.innerHTML=`<span>ავტორი: <b>${escapeHtml(activeAuthor)}</b></span><button type="button">ფილტრის მოხსნა ×</button>`;
+   else if(activeGenre!=="ყველა") activeFilter.innerHTML=`<span>ჟანრი: <b>${escapeHtml(activeGenre)}</b></span><button type="button">ფილტრის მოხსნა ×</button>`;
+   else activeFilter.innerHTML="";
+   activeFilter.classList.toggle("hidden",!activeAuthor&&activeGenre==="ყველა");
+   const clear=activeFilter.querySelector("button");
+   if(clear) clear.addEventListener("click",clearCatalogFilters);
+ }
+ grid.querySelectorAll(".book-card").forEach(card=>card.addEventListener("click",event=>{
+   if(event.target.closest("[data-author-filter], [data-genre-filter]")) return;
+   openBook(Number(card.dataset.id));
+ }));
+ grid.querySelectorAll("[data-author-filter]").forEach(btn=>btn.addEventListener("click",event=>{
+   event.stopPropagation();setAuthorFilter(btn.dataset.authorFilter);
+ }));
+ grid.querySelectorAll("[data-genre-filter]").forEach(btn=>btn.addEventListener("click",event=>{
+   event.stopPropagation();setGenreFilter(btn.dataset.genreFilter);
+ }));
+}
+function setAuthorFilter(author){
+ activeAuthor=author;activeGenre="ყველა";search.value="";render();
+}
+function setGenreFilter(genre){
+ activeGenre=genre;activeAuthor="";search.value="";render();
+}
+function clearCatalogFilters(){
+ activeGenre="ყველა";activeAuthor="";search.value="";render();
 }
 function openBook(id){
  const b=books.find(x=>x.id===id); if(!b)return;
@@ -61,7 +94,7 @@ function deleteBook(id){
  if(!confirm(`წავშალოთ „${b.title}“?`))return;
  books=books.filter(x=>x.id!==id);render();renderAdminBooks();
 }
-document.querySelectorAll(".filter").forEach(btn=>btn.addEventListener("click",()=>{document.querySelector(".filter.active").classList.remove("active");btn.classList.add("active");activeGenre=btn.dataset.genre;render()}));
+document.querySelectorAll(".filter").forEach(btn=>btn.addEventListener("click",()=>setGenreFilter(btn.dataset.genre)));
 search.addEventListener("input",render);
 document.querySelector("#adminOpen").addEventListener("click",()=>{showAdminTab("manage");document.querySelector("#adminDialog").showModal()});
 document.querySelectorAll(".admin-tab").forEach(btn=>btn.addEventListener("click",()=>showAdminTab(btn.dataset.tab)));
