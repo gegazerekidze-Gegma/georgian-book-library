@@ -483,13 +483,28 @@ async function loadAdminUsers() {
   notice.classList.add("hidden");
   try {
     const {data, error} = await db.functions.invoke("manage-users", {body:{action:"list"}});
-    if (error) throw error;
-    adminUsers = data?.users || [];
+    if (error) {
+      let detail = error.message || "Edge Function request failed";
+      try {
+        const response = error.context;
+        const body = response?.clone ? await response.clone().json() : await response?.json?.();
+        if (body?.error) detail = body.error;
+      } catch (_) {
+        // Keep the original function error if the response has no readable JSON body.
+      }
+      throw new Error(detail);
+    }
+    if (data?.error) throw new Error(data.error);
+    if (!Array.isArray(data?.users)) {
+      throw new Error("manage-users ფუნქციამ მომხმარებლების სია არ დააბრუნა.");
+    }
+    adminUsers = data.users;
     renderAdminUsers();
   } catch (error) {
     console.error("Could not load registered users:", error);
     list.innerHTML = "";
-    setNotice(notice, "მომხმარებლების ჩატვირთვა ვერ მოხერხდა. შეამოწმე SQL მიგრაცია და manage-users ფუნქცია.", true);
+    const detail = String(error?.message || "უცნობი შეცდომა");
+    setNotice(notice, "მომხმარებლების ჩატვირთვა ვერ მოხერხდა: " + detail, true);
   }
 }
 
