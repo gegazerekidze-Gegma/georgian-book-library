@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
     }
 
     let accessPath = book.file_path;
-    // When preview mode is on, create a real two-page PDF derivative on the server.
+    // When preview mode is on, create a real five-page PDF derivative on the server.
     // The visitor receives a signed URL to the derivative, never the original PDF.
     if (action === "read" && settings?.preview_enabled === true &&
         String(book.file_path).toLowerCase().endsWith(".pdf")) {
@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
       const originalBytes = new Uint8Array(await originalFile.arrayBuffer());
       const sourcePdf = await PDFDocument.load(originalBytes);
       const previewPdf = await PDFDocument.create();
-      const pagesToCopy = Math.min(2, sourcePdf.getPageCount());
+      const pagesToCopy = Math.min(5, sourcePdf.getPageCount());
       if (pagesToCopy < 1) throw new Error("The PDF has no pages");
 
       const copiedPages = await previewPdf.copyPages(
@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
       copiedPages.forEach((page) => previewPdf.addPage(page));
       const previewBytes = await previewPdf.save();
 
-      const previewPath = `previews/${bookId}/two-page-preview.pdf`;
+      const previewPath = `previews/${bookId}/five-page-preview.pdf`;
       const { error: uploadPreviewError } = await admin.storage
         .from("book-files")
         .upload(previewPath, new Blob([previewBytes], { type: "application/pdf" }), {
