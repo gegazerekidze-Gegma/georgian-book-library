@@ -73,6 +73,34 @@ Deno.serve(async (req) => {
       return reply({ users });
     }
 
+    if (payload?.action === "delete") {
+      const userId = String(payload.userId || "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+        return reply({ error: "Invalid user ID" }, 400);
+      }
+
+      // Never allow administrators to delete themselves or another admin account here.
+      if (userId === authData.user.id) {
+        return reply({ error: "You cannot delete your own administrator account" }, 403);
+      }
+
+      const { data: targetAdmin, error: targetAdminError } = await admin
+        .from("admin_users").select("user_id").eq("user_id", userId).maybeSingle();
+      if (targetAdminError) throw targetAdminError;
+      if (targetAdmin) {
+        return reply({ error: "Administrator accounts cannot be deleted from this list" }, 403);
+      }
+
+      const { data: targetUser, error: targetError } = await admin.auth.admin.getUserById(userId);
+      if (targetError || !targetUser?.user) return reply({ error: "User not found" }, 404);
+
+      // Deleting the Auth user also cascades the linked user_access permission row.
+      const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
+      if (deleteError) throw deleteError;
+
+      return reply({ deleted: true, userId });
+    }
+
     if (payload?.action === "update") {
       const userId = String(payload.userId || "");
       const onlineReadingEnabled = payload.onlineReadingEnabled;
