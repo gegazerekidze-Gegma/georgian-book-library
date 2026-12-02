@@ -18,6 +18,7 @@ create table if not exists public.books (
   cover_path text,
   file_path text,
   file_format text check (file_format in ('PDF', 'EPUB')),
+  online_reading_enabled boolean not null default true,
   download_enabled boolean not null default true,
   is_published boolean not null default false,
   created_at timestamptz not null default now(),
@@ -25,6 +26,7 @@ create table if not exists public.books (
 );
 
 alter table public.books add column if not exists year text;
+alter table public.books add column if not exists online_reading_enabled boolean not null default true;
 alter table public.books add column if not exists download_enabled boolean not null default true;
 alter table public.books add column if not exists is_published boolean not null default false;
 alter table public.books add column if not exists cover_path text;
