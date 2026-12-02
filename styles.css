@@ -306,3 +306,75 @@
     padding-top: 48px;
   }
 }
+
+/* Header search sits beside the admin panel. */
+.topbar {
+  gap: 20px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.topbar .topbar-search {
+  width: clamp(220px, 24vw, 300px);
+  height: 40px;
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    padding: 0 3vw;
+    gap: 8px;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .topbar .topbar-search {
+    width: clamp(90px, 26vw, 180px);
+    height: 38px;
+    padding: 0 8px;
+    gap: 5px;
+  }
+
+  .topbar .topbar-search span {
+    font-size: 20px;
+  }
+
+  .topbar .topbar-search input {
+    min-width: 0;
+    font-size: 10px;
+  }
+
+  .topbar .outline-btn {
+    padding: 9px 8px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar .brand {
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .topbar .brand-mark {
+    width: 29px;
+    height: 29px;
+    font-size: 18px;
+  }
+
+  .topbar .topbar-search {
+    width: 88px;
+  }
+
+  .topbar .outline-btn {
+    font-size: 9px;
+    padding: 8px 6px;
+  }
+}
