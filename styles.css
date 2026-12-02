@@ -288,23 +288,25 @@
 /* Reduce the two large vertical gaps highlighted on the homepage. */
 @media (min-width: 761px) {
   .hero {
-    min-height: 525px;
+    min-height: 485px;
     padding-top: 50px;
     padding-bottom: 24px;
   }
 
   .catalog.section {
-    padding-top: 43px;
+    padding-top: 28px;
   }
 }
 
 @media (max-width: 760px) {
   .hero {
-    padding-top: 48px;
+    min-height: 680px;
+    padding-top: 42px;
+    padding-bottom: 35px;
   }
 
   .catalog.section {
-    padding-top: 40px;
+    padding-top: 26px;
   }
 }
 
