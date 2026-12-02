@@ -1,3 +1,7 @@
 [functions.book-access]
 # Public function; it only issues short-lived URLs for published books after checking DB flags.
 verify_jwt = false
+
+[functions.manage-users]
+# JWT is verified manually in the function before admin actions are allowed.
+verify_jwt = false
