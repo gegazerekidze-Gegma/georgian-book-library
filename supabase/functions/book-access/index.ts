@@ -41,11 +41,22 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const { data: book, error: bookError } = await admin
+    let { data: book, error: bookError } = await admin
       .from("books")
-      .select("file_path, is_published, download_enabled")
+      .select("file_path, is_published, online_reading_enabled, download_enabled")
       .eq("id", bookId)
       .maybeSingle();
+
+    if (bookError && isMissingOnlineReadingColumn(bookError)) {
+      // Keep older database deployments working until the per-book migration is applied.
+      const legacyBook = await admin.from("books")
+        .select("file_path, is_published, download_enabled")
+        .eq("id", bookId)
+        .maybeSingle();
+      if (legacyBook.error) throw legacyBook.error;
+      book = legacyBook.data;
+      bookError = null;
+    }
     if (bookError) throw bookError;
     if (!book || !book.is_published || !book.file_path) {
       return new Response(JSON.stringify({ error: "Book is not available" }), {
@@ -69,7 +80,8 @@ Deno.serve(async (req) => {
     }
     if (settingsError) throw settingsError;
 
-    if (action === "read" && settings?.online_reading_enabled === false) {
+    if (action === "read" &&
+        (settings?.online_reading_enabled === false || book.online_reading_enabled === false)) {
       return new Response(JSON.stringify({ error: "Online reading is disabled" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
