@@ -19,6 +19,8 @@ const db = configured ? window.supabase.createClient(config.url, config.publisha
 let books = configured ? [] : starterBooks.map(book => ({...book}));
 let activeGenre = "ყველა";
 let activeAuthor = "";
+let authorsPanelEnabled = true;
+let authorsPanelSettingAvailable = true;
 let downloadsEnabled = true;
 let onlineReadingEnabled = true;
 let onlineReadingSettingAvailable = true;
@@ -133,6 +135,10 @@ function renderFilters() {
 }
 
 function renderAuthors(visibleBooks) {
+  const sidebar = document.querySelector("#authorsSidebar");
+  if (sidebar) sidebar.classList.toggle("hidden", !authorsPanelEnabled);
+  if (!authorsPanelEnabled) return;
+
   const authorList = document.querySelector("#authorList");
   const authorCount = document.querySelector("#authorCount");
   const authorsByKey = new Map();
@@ -224,6 +230,13 @@ function isMissingPreviewColumn(error) {
       (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
 }
 
+function isMissingAuthorsPanelColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return error?.code === "42703" || error?.code === "PGRST204" ||
+    (message.includes("authors_panel_enabled") &&
+      (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
+}
+
 let siteSettingsRowAvailable = false;
 
 function updateSettingsHelpState() {
@@ -232,6 +245,8 @@ function updateSettingsHelpState() {
   const onlineToggle = document.querySelector("#onlineReadingToggle");
   const previewToggle = document.querySelector("#previewToggle");
   const downloadsToggle = document.querySelector("#downloadsToggle");
+  const authorsPanelToggle = document.querySelector("#authorsPanelToggle");
+  const authorsPanelHelp = document.querySelector("#authorsPanelHelp");
 
   if (onlineToggle) {
     onlineToggle.checked = onlineReadingEnabled;
@@ -245,10 +260,15 @@ function updateSettingsHelpState() {
     downloadsToggle.checked = downloadsEnabled;
     downloadsToggle.disabled = !siteSettingsRowAvailable;
   }
+  if (authorsPanelToggle) {
+    authorsPanelToggle.checked = authorsPanelEnabled;
+    authorsPanelToggle.disabled = !siteSettingsRowAvailable || !authorsPanelSettingAvailable;
+  }
 
   if (!siteSettingsRowAvailable) {
     if (onlineHelp) onlineHelp.textContent = "პარამეტრების ჩანაწერი Supabase-ში ვერ მოიძებნა. გაუშვი საიტის წვდომის SQL მიგრაცია.";
     if (previewHelp) previewHelp.textContent = "პარამეტრების ჩანაწერი Supabase-ში ვერ მოიძებნა. გაუშვი საიტის წვდომის SQL მიგრაცია.";
+    if (authorsPanelHelp) authorsPanelHelp.textContent = "პარამეტრების ჩანაწერი Supabase-ში ვერ მოიძებნა. გაუშვი საიტის წვდომის SQL მიგრაცია.";
     return;
   }
 
@@ -266,6 +286,14 @@ function updateSettingsHelpState() {
       : previewEnabled
         ? "გადახედვის რეჟიმი ჩართულია — PDF-ზე პირველი 5 გვერდი, EPUB-ზე პირველი 5 ეკრანი ჩანს."
         : "გადახედვის რეჟიმი გამორთულია — წიგნი სრულად იხსნება.";
+  }
+
+  if (authorsPanelHelp) {
+    authorsPanelHelp.textContent = !authorsPanelSettingAvailable
+      ? "ავტორების პანელის პარამეტრი Supabase-ში არ არსებობს. გაუშვი authors_panel_enabled SQL მიგრაცია."
+      : authorsPanelEnabled
+        ? "ავტორების ჩამოსაშლელი პანელი საიტზე გამოჩნდება."
+        : "ავტორების პანელი დამალულია ვიზიტორებისთვის.";
   }
 }
 
@@ -287,6 +315,7 @@ async function loadSettings() {
     previewEnabled = false;
     onlineReadingSettingAvailable = false;
     previewSettingAvailable = false;
+    authorsPanelSettingAvailable = false;
     updateSettingsHelpState();
     siteSettingsLoaded = true;
     console.error("site_settings row unavailable:", base.error || "No row for id=true");
@@ -305,11 +334,19 @@ async function loadSettings() {
   previewSettingAvailable = !preview.error;
   previewEnabled = preview.error ? false : (preview.data?.preview_enabled ?? false);
 
+  const authorsPanel = await db.from("site_settings")
+    .select("authors_panel_enabled").eq("id", true).maybeSingle();
+  authorsPanelSettingAvailable = !authorsPanel.error;
+  authorsPanelEnabled = authorsPanel.error ? true : (authorsPanel.data?.authors_panel_enabled ?? true);
+
   if (online.error && !isMissingOnlineReadingColumn(online.error)) {
     console.error("Could not load online reading setting:", online.error);
   }
   if (preview.error && !isMissingPreviewColumn(preview.error)) {
     console.error("Could not load preview setting:", preview.error);
+  }
+  if (authorsPanel.error && !isMissingAuthorsPanelColumn(authorsPanel.error)) {
+    console.error("Could not load authors panel setting:", authorsPanel.error);
   }
 
   updateSettingsHelpState();
@@ -1528,6 +1565,22 @@ document.querySelector("#downloadsToggle").addEventListener("change", async even
     toggle,
     label:"ჩამოტვირთვა",
     onSaved:value => { downloadsEnabled = value; }
+  });
+});
+
+document.querySelector("#authorsPanelToggle").addEventListener("change", async event => {
+  const toggle = event.currentTarget;
+  const nextValue = toggle.checked;
+  await saveGlobalSiteSetting({
+    column:"authors_panel_enabled",
+    nextValue,
+    previousValue:authorsPanelEnabled,
+    toggle,
+    label:"ავტორების პანელი",
+    onSaved:value => {
+      authorsPanelEnabled = value;
+      render();
+    }
   });
 });
 document.querySelector("#readerPrev").addEventListener("click", () => changeReaderPage(-1));

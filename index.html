@@ -48,7 +48,7 @@
           <div class="empty hidden" id="empty">ამ ძიებით წიგნი ვერ მოიძებნა.</div>
         </div>
 
-        <aside class="authors-sidebar" aria-labelledby="authorsHeading">
+        <aside class="authors-sidebar" id="authorsSidebar" aria-labelledby="authorsHeading">
           <details class="authors-dropdown" id="authorsDropdown">
             <summary class="authors-sidebar-heading">
               <span class="authors-sidebar-title"><h2 id="authorsHeading">ავტორები</h2></span>
@@ -198,6 +198,10 @@
         <div class="setting-row">
           <div><b>ჩამოტვირთვის ფუნქცია</b><p class="muted">გამორთვისას მომხმარებლები ვეღარ ჩამოტვირთავენ წიგნებს.</p></div>
           <label class="switch"><input id="downloadsToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><b>ავტორების პანელი</b><p class="muted" id="authorsPanelHelp">ავტორების ჩამოსაშლელი პანელი საიტზე გამოჩნდება.</p></div>
+          <label class="switch"><input id="authorsPanelToggle" type="checkbox" checked><span class="switch-slider"></span></label>
         </div>
         <p class="muted">ეს პარამეტრები სერვერზე ინახება და ყველა ვიზიტორზე მოქმედებს.</p>
       </section>

@@ -36,3 +36,8 @@ The function uses Supabase-injected secrets from the server runtime only. Never 
 The current website is static HTML/CSS/JavaScript. In Vercel, keep Framework Preset set to **Other** and Root Directory `./`. No Next.js migration is involved.
 
 After the config file and function are ready, the branch can be deployed to a Vercel Preview URL for testing before merging to `main`.
+
+
+## 5. Authors sidebar visibility
+
+The Admin → Settings panel includes a global toggle for the public authors sidebar. Run [supabase/migrations/20261202_add_authors_panel_setting.sql](supabase/migrations/20261202_add_authors_panel_setting.sql) once in Supabase → SQL Editor. The setting defaults to enabled and is stored in the singleton `site_settings` row.

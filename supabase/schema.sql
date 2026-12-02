@@ -73,6 +73,7 @@ create table if not exists public.site_settings (
   downloads_enabled boolean not null default true,
   online_reading_enabled boolean not null default true,
   preview_enabled boolean not null default false,
+  authors_panel_enabled boolean not null default true,
   updated_at timestamptz not null default now()
 );
 
@@ -81,6 +82,8 @@ alter table public.site_settings
   add column if not exists online_reading_enabled boolean not null default true;
 alter table public.site_settings
   add column if not exists preview_enabled boolean not null default false;
+alter table public.site_settings
+  add column if not exists authors_panel_enabled boolean not null default true;
 
 insert into public.site_settings (id, downloads_enabled, online_reading_enabled)
 values (true, true, true)
