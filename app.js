@@ -24,6 +24,7 @@ let onlineReadingSettingAvailable = true;
 let perBookReadingSettingAvailable = true;
 let previewEnabled = false;
 let previewSettingAvailable = true;
+let siteSettingsLoaded = false;
 let activeReader = null;
 let adminUser = null;
 let isAdmin = false;
@@ -215,7 +216,10 @@ function updateSettingsHelpState() {
 }
 
 async function loadSettings() {
-  if (!db) return;
+  if (!db) {
+    siteSettingsLoaded = true;
+    return;
+  }
 
   // Read the singleton row independently from optional setting columns so a
   // missing migration can never be mistaken for a successful saved setting.
@@ -230,6 +234,7 @@ async function loadSettings() {
     onlineReadingSettingAvailable = false;
     previewSettingAvailable = false;
     updateSettingsHelpState();
+    siteSettingsLoaded = true;
     console.error("site_settings row unavailable:", base.error || "No row for id=true");
     return;
   }
@@ -254,6 +259,7 @@ async function loadSettings() {
   }
 
   updateSettingsHelpState();
+  siteSettingsLoaded = true;
 }
 
 async function saveGlobalSiteSetting({
@@ -265,11 +271,19 @@ async function saveGlobalSiteSetting({
   }
 
   toggle.disabled = true;
-  const {data, error} = await db.from("site_settings")
-    .update({[column]:nextValue, updated_at:new Date().toISOString()})
-    .eq("id", true)
-    .select("id")
-    .maybeSingle();
+  let data = null;
+  let error = null;
+  try {
+    const result = await db.from("site_settings")
+      .update({[column]:nextValue, updated_at:new Date().toISOString()})
+      .eq("id", true)
+      .select("id")
+      .maybeSingle();
+    data = result.data;
+    error = result.error;
+  } catch (caught) {
+    error = caught;
+  }
 
   if (error || !data) {
     toggle.checked = previousValue;
@@ -385,6 +399,9 @@ function showAdminTab(tab) {
 }
 
 async function openBook(id) {
+  if (db && !siteSettingsLoaded) {
+    await loadSettings();
+  }
   const book = books.find(item => String(item.id) === String(id));
   if (!book) return;
   const details = document.querySelector("#bookDetails");
