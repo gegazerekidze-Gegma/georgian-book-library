@@ -40,9 +40,28 @@
     <section class="catalog section" id="catalog">
       <div class="filters" id="filters"></div>
       <div class="active-filter hidden" id="activeFilter" aria-live="polite"></div>
-      <div class="catalog-meta"><span id="count">იტვირთება...</span><span>დალაგებულია: <b>ახლად დამატებული</b></span></div>
-      <div class="book-grid" id="bookGrid"></div>
-      <div class="empty hidden" id="empty">ამ ძიებით წიგნი ვერ მოიძებნა.</div>
+
+      <div class="catalog-columns">
+        <div class="catalog-results">
+          <div class="catalog-meta"><span id="count">იტვირთება...</span><span>დალაგებულია: <b>ახლად დამატებული</b></span></div>
+          <div class="book-grid" id="bookGrid"></div>
+          <div class="empty hidden" id="empty">ამ ძიებით წიგნი ვერ მოიძებნა.</div>
+        </div>
+
+        <aside class="authors-sidebar" aria-labelledby="authorsHeading">
+          <div class="authors-sidebar-heading">
+            <div>
+              <div class="eyebrow">ბიბლიოთეკა</div>
+              <h2 id="authorsHeading">ავტორები</h2>
+            </div>
+            <span class="authors-total" id="authorCount">0</span>
+          </div>
+          <p class="authors-sidebar-intro">აირჩიე ავტორი და ნახე მისი წიგნები.</p>
+          <div class="author-list" id="authorList">
+            <p class="authors-empty">ავტორები იტვირთება...</p>
+          </div>
+        </aside>
+      </div>
     </section>
 
     <section class="quote-band" id="about">

@@ -132,11 +132,45 @@ function renderFilters() {
   `).join("");
 }
 
+function renderAuthors(visibleBooks) {
+  const authorList = document.querySelector("#authorList");
+  const authorCount = document.querySelector("#authorCount");
+  const authorsByKey = new Map();
+
+  visibleBooks.forEach(book => {
+    const name = String(book.author || "").trim();
+    if (!name) return;
+    const key = name.toLocaleLowerCase();
+    const existing = authorsByKey.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      authorsByKey.set(key, {name, count:1});
+    }
+  });
+
+  const authors = [...authorsByKey.values()]
+    .sort((a, b) => a.name.localeCompare(b.name, "ka"));
+
+  authorCount.textContent = String(authors.length);
+  authorList.innerHTML = authors.length
+    ? authors.map(author => `
+        <button class="author-list-item ${activeAuthor === author.name ? "active" : ""}"
+          type="button" data-sidebar-author="${escapeHtml(author.name)}"
+          aria-pressed="${activeAuthor === author.name}">
+          <span class="author-list-name">${escapeHtml(author.name)}</span>
+          <span class="author-list-count">${author.count}</span>
+        </button>
+      `).join("")
+    : '<p class="authors-empty">ავტორები ჯერ არ დამატებულა.</p>';
+}
+
 function render() {
   renderHeroPosters();
   renderFilters();
   const query = search.value.trim().toLocaleLowerCase();
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
+  renderAuthors(visibleBooks);
   const filtered = visibleBooks.filter(book =>
     (activeGenre === "ყველა" || book.genre === activeGenre) &&
     (!activeAuthor || book.author === activeAuthor) &&
@@ -1386,6 +1420,15 @@ filters.addEventListener("click", event => {
   if (!button) return;
   activeGenre = button.dataset.genre;
   activeAuthor = "";
+  render();
+});
+
+document.querySelector("#authorList").addEventListener("click", event => {
+  const button = event.target.closest("[data-sidebar-author]");
+  if (!button) return;
+  activeAuthor = button.dataset.sidebarAuthor;
+  activeGenre = "ყველა";
+  search.value = "";
   render();
 });
 
