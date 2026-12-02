@@ -942,3 +942,15 @@ body {
     gap: 12px;
   }
 }
+
+
+.admin-tabs {
+  flex-wrap: wrap;
+}
+.admin-dialog .admin-user-permission {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  margin: 0;
+}
