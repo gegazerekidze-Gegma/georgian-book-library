@@ -127,6 +127,7 @@ with check (exists (select 1 from public.admin_users a where a.user_id = (select
 grant select on public.books to anon, authenticated;
 grant insert, update, delete on public.books to authenticated;
 grant select on public.admin_users to authenticated;
+grant select on public.admin_users to service_role;
 grant select on public.site_settings to anon, authenticated;
 grant update on public.site_settings to authenticated;
 revoke all on public.user_access from PUBLIC, anon, authenticated;
