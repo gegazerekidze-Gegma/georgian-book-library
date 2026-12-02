@@ -37,12 +37,15 @@ create table if not exists public.site_settings (
   id boolean primary key default true check (id = true),
   downloads_enabled boolean not null default true,
   online_reading_enabled boolean not null default true,
+  preview_enabled boolean not null default false,
   updated_at timestamptz not null default now()
 );
 
 -- Also update existing installations that already have site_settings.
 alter table public.site_settings
   add column if not exists online_reading_enabled boolean not null default true;
+alter table public.site_settings
+  add column if not exists preview_enabled boolean not null default false;
 
 insert into public.site_settings (id, downloads_enabled, online_reading_enabled)
 values (true, true, true)
