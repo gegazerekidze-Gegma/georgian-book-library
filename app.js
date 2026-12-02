@@ -26,6 +26,7 @@ let previewEnabled = false;
 let previewSettingAvailable = true;
 let siteSettingsLoaded = false;
 let activeReader = null;
+let readerResizeTimer = null;
 let adminUser = null;
 let isAdmin = false;
 let loadingBooks = false;
@@ -546,8 +547,13 @@ async function renderPdfPage(pageNumber) {
   const canvas = document.querySelector("#readerCanvas");
   const frame = document.querySelector("#pdfReader");
   const baseViewport = page.getViewport({scale:1});
-  const availableWidth = Math.max(320, frame.clientWidth - 36);
-  const scale = Math.min(1.7, availableWidth / baseViewport.width);
+  // Fit the entire PDF page inside the reader viewport in both dimensions.
+  const availableWidth = Math.max(1, frame.clientWidth - 24);
+  const availableHeight = Math.max(1, frame.clientHeight - 24);
+  const scale = Math.min(
+    availableWidth / baseViewport.width,
+    availableHeight / baseViewport.height
+  );
   const viewport = page.getViewport({scale});
   const outputScale = window.devicePixelRatio || 1;
   const context = canvas.getContext("2d");
@@ -1025,6 +1031,15 @@ document.querySelector("#downloadsToggle").addEventListener("change", async even
 document.querySelector("#readerPrev").addEventListener("click", () => changeReaderPage(-1));
 document.querySelector("#readerNext").addEventListener("click", () => changeReaderPage(1));
 document.querySelector("#readerDialog").addEventListener("close", closeReader);
+window.addEventListener("resize", () => {
+  if (activeReader?.type !== "pdf") return;
+  window.clearTimeout(readerResizeTimer);
+  readerResizeTimer = window.setTimeout(() => {
+    if (activeReader?.type === "pdf") {
+      renderPdfPage(activeReader.page).catch(error => console.error("PDF resize error:", error));
+    }
+  }, 120);
+}, {passive:true});
 document.querySelectorAll("[data-close]").forEach(button =>
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close())
 );
