@@ -283,3 +283,26 @@
     max-width: 175px;
   }
 }
+
+/* Reduce the two large vertical gaps highlighted on the homepage. */
+@media (min-width: 761px) {
+  .hero {
+    min-height: 525px;
+    padding-top: 50px;
+    padding-bottom: 24px;
+  }
+
+  .catalog.section {
+    padding-top: 55px;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    padding-top: 48px;
+  }
+
+  .catalog.section {
+    padding-top: 48px;
+  }
+}
