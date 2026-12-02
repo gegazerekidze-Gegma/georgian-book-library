@@ -385,9 +385,9 @@
   margin-top: 0;
 }
 
-/* Lift the hero text block further while keeping a safe gap below the header. */
+/* Keep the hero copy high in the first screen, with space below the sticky header. */
 .hero-copy {
-  transform: translateY(-44px);
+  transform: translateY(-66px);
 }
 
 .hero-copy h1 {
@@ -396,6 +396,6 @@
 
 @media (max-width: 760px) {
   .hero-copy {
-    transform: translateY(-24px);
+    transform: translateY(-40px);
   }
 }
