@@ -21,6 +21,7 @@ let activeGenre = "ყველა";
 let downloadsEnabled = true;
 let onlineReadingEnabled = true;
 let onlineReadingSettingAvailable = true;
+let perBookReadingSettingAvailable = true;
 let adminUser = null;
 let isAdmin = false;
 let loadingBooks = false;
@@ -46,7 +47,7 @@ function mapBook(row) {
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
-    downloadEnabled: row.download_enabled,
+    downloadEnabled: row.download_enabled ?? true,
     demo: false
   };
 }
@@ -201,10 +202,29 @@ async function loadBooks() {
   if (!db) return;
   if (loadingBooks) return;
   loadingBooks = true;
-  const {data, error} = await db.from("books")
+  let {data, error} = await db.from("books")
     .select("id,title,author,description,genre,year,cover_path,file_path,file_format,online_reading_enabled,download_enabled,is_published,created_at")
     .order("created_at", {ascending:false});
+
+  perBookReadingSettingAvailable = true;
+  if (error && isMissingOnlineReadingColumn(error)) {
+    // Preserve catalog availability until the per-book permission migration is applied.
+    const legacy = await db.from("books")
+      .select("id,title,author,description,genre,year,cover_path,file_path,file_format,download_enabled,is_published,created_at")
+      .order("created_at", {ascending:false});
+    data = legacy.data;
+    error = legacy.error;
+    perBookReadingSettingAvailable = false;
+  }
   loadingBooks = false;
+  const addReadToggle = document.querySelector("#addOnlineReadingToggle");
+  const addReadHelp = document.querySelector("#addOnlineReadingHelp");
+  if (addReadToggle) addReadToggle.disabled = !perBookReadingSettingAvailable;
+  if (addReadHelp && !perBookReadingSettingAvailable) {
+    addReadHelp.textContent = "ჩამრთველის გამოსაყენებლად Supabase-ში ჯერ წიგნის პარამეტრის SQL მიგრაცია გაუშვი.";
+  } else if (addReadHelp) {
+    addReadHelp.textContent = "ამ წიგნის ონლაინ წაკითხვა შესაძლებელი იქნება.";
+  }
   if (error) {
     console.error(error);
     grid.innerHTML = "";
@@ -557,6 +577,9 @@ async function uploadBook(event) {
   const coverFile = fd.get("cover");
   const title = String(fd.get("title") || "").trim();
   const author = String(fd.get("author") || "").trim();
+  if (!perBookReadingSettingAvailable) {
+    return alert("ახალი წიგნის დაშვების პარამეტრებისთვის ჯერ Supabase SQL მიგრაცია უნდა გაუშვა.");
+  }
   const allowOnlineReading = fd.get("onlineReadingEnabled") === "on";
   const allowDownload = fd.get("downloadEnabled") === "on";
   if (!(file instanceof File) || !file.size) return alert("აირჩიე PDF ან EPUB ფაილი.");
