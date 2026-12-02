@@ -44,7 +44,7 @@ function mapBook(row) {
     id: row.id, title: row.title, author: row.author, description: row.description || "",
     genre: row.genre || "სხვა", year: row.year || "", format: row.file_format || "PDF",
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
-    isPublished: row.is_published, downloadEnabled: row.download_enabled,
+    createdAt: row.created_at, isPublished: row.is_published, downloadEnabled: row.download_enabled,
     demo: false
   };
 }
@@ -57,6 +57,43 @@ function cover(book) {
     ? `<span class="poster-format">${escapeHtml(book.format)}</span>`
     : "";
   return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}${formatBadge}</div>`;
+}
+
+function renderHeroPosters() {
+  const latestPublished = books
+    .filter(book => book.demo || book.isPublished === true)
+    .sort((a, b) => {
+      const dateA = Date.parse(a.createdAt || "") || 0;
+      const dateB = Date.parse(b.createdAt || "") || 0;
+      return dateB - dateA;
+    })
+    .slice(0, 3);
+
+  const slots = [
+    document.querySelector("#heroPosterLeft"),
+    document.querySelector("#heroPosterCenter"),
+    document.querySelector("#heroPosterRight")
+  ];
+
+  slots.forEach((slot, index) => {
+    if (!slot) return;
+    const book = latestPublished[index];
+
+    if (!book) {
+      slot.hidden = true;
+      slot.innerHTML = "";
+      return;
+    }
+
+    slot.hidden = false;
+    slot.setAttribute("aria-label", `${book.title} — ${book.author}`);
+    slot.innerHTML = book.coverUrl
+      ? `<img class="hero-poster-image" src="${escapeHtml(book.coverUrl)}" alt="">`
+      : `<div class="hero-poster-placeholder">
+          <span>${escapeHtml(book.title)}</span>
+          <small>${escapeHtml(book.author)}</small>
+        </div>`;
+  });
 }
 
 function renderFilters() {
@@ -83,6 +120,7 @@ function renderFilters() {
 }
 
 function render() {
+  renderHeroPosters();
   renderFilters();
   const query = search.value.trim().toLocaleLowerCase();
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
