@@ -210,7 +210,7 @@ function updateSettingsHelpState() {
     previewHelp.textContent = !previewSettingAvailable
       ? "გადახედვის პარამეტრი Supabase-ში არ არსებობს. გაუშვი განახლებული SQL მიგრაცია."
       : previewEnabled
-        ? "გადახედვის რეჟიმი ჩართულია — PDF-ზე პირველი 2 გვერდი, EPUB-ზე პირველი 2 ეკრანი ჩანს."
+        ? "გადახედვის რეჟიმი ჩართულია — PDF-ზე პირველი 5 გვერდი, EPUB-ზე პირველი 5 ეკრანი ჩანს."
         : "გადახედვის რეჟიმი გამორთულია — წიგნი სრულად იხსნება.";
   }
 }
@@ -581,7 +581,7 @@ function updateReaderControls() {
 async function changeReaderPage(direction) {
   if (!activeReader) return;
   const reader = activeReader;
-  if (direction > 0 && reader.preview && reader.page >= 2) return;
+  if (direction > 0 && reader.preview && reader.page >= 5) return;
   if (reader.type === "pdf" && direction > 0 && reader.page >= reader.totalPages) return;
   if (direction < 0 && reader.page <= 1) return;
 
