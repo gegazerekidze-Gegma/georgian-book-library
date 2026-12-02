@@ -145,9 +145,11 @@
 
 
 
-/* Slightly smaller hero headline and tighter spacing to the description. */
+/* Keep the three-line hero headline comfortably inside the framed hero area. */
 .hero-copy h1 {
-  font-size: clamp(43px, 5.4vw, 70px);
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.1;
+  letter-spacing: -3px;
   margin-bottom: 8px;
 }
 
@@ -219,8 +221,9 @@
 
 @media (max-width: 760px) {
   .hero-copy h1 {
-    font-size: clamp(39px, 9.5vw, 46px);
-    letter-spacing: -3px;
+    font-size: clamp(36px, 8.8vw, 43px);
+    line-height: 1.1;
+    letter-spacing: -2.5px;
   }
   .hero-art {
     height: 320px;
@@ -400,9 +403,9 @@
   margin-top: 0;
 }
 
-/* Keep the hero copy high in the first screen, with space below the sticky header. */
+/* Lower the hero copy slightly so the three-line headline sits fully inside the frame. */
 .hero-copy {
-  transform: translateY(-66px);
+  transform: translateY(-18px);
 }
 
 .hero-copy h1 {
@@ -411,7 +414,7 @@
 
 @media (max-width: 760px) {
   .hero-copy {
-    transform: translateY(-40px);
+    transform: translateY(-8px);
   }
 }
 
