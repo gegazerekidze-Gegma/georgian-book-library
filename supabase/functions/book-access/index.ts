@@ -113,8 +113,6 @@ Deno.serve(async (req) => {
     }
 
     let accessPath = book.file_path;
-    let responseFormat = action;
-
     // When preview mode is on, create a real two-page PDF derivative on the server.
     // The visitor receives a signed URL to the derivative, never the original PDF.
     if (action === "read" && settings?.preview_enabled === true &&
@@ -149,7 +147,6 @@ Deno.serve(async (req) => {
       if (uploadPreviewError) throw uploadPreviewError;
 
       accessPath = previewPath;
-      responseFormat = "preview";
     }
 
     const { data: signed, error: signError } = await admin.storage
