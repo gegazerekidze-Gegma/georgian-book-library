@@ -54,6 +54,22 @@
 
   <footer><a class="brand" href="#"><span class="brand-mark">G</span><span><b>Gegabooks</b></span></a><span>გეგა ზერეკიძე · © 2026 · ქართული ელექტრონული ბიბლიოთეკა</span><a href="#catalog">ზემოთ ↑</a></footer>
 
+  <dialog id="readerDialog" class="dialog reader-dialog">
+    <button class="close" data-close="readerDialog" type="button">×</button>
+    <div class="reader-heading">
+      <div class="eyebrow" id="readerMode">ონლაინ მკითხველი</div>
+      <h2 id="readerTitle">წიგნი</h2>
+    </div>
+    <div id="readerStatus" class="notice" role="status">წიგნი იტვირთება...</div>
+    <div id="pdfReader" class="reader-page-wrap hidden"><canvas id="readerCanvas"></canvas></div>
+    <div id="epubReader" class="epub-reader hidden"><div id="epubViewer"></div></div>
+    <div id="readerControls" class="reader-controls hidden">
+      <button id="readerPrev" class="secondary-btn" type="button">← წინა</button>
+      <span id="readerPageLabel" aria-live="polite"></span>
+      <button id="readerNext" class="secondary-btn" type="button">შემდეგი →</button>
+    </div>
+  </dialog>
+
   <dialog id="bookDialog" class="dialog">
     <button class="close" data-close="bookDialog">×</button>
     <div id="bookDetails"></div>
@@ -111,6 +127,10 @@
         <div class="setting-row">
           <div><b>ონლაინ წაკითხვის ფუნქცია</b><p class="muted" id="onlineReadingHelp">გამორთვისას ვიზიტორები წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.</p></div>
           <label class="switch"><input id="onlineReadingToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+        </div>
+        <div class="setting-row">
+          <div><b>2-გვერდიანი გადახედვის რეჟიმი</b><p class="muted" id="previewHelp">ჩართვისას ონლაინ მკითხველში გამოჩნდება მხოლოდ პირველი 2 გვერდი. გამორთვისას წიგნი სრულად გაიხსნება.</p></div>
+          <label class="switch"><input id="previewToggle" type="checkbox"><span class="switch-slider"></span></label>
         </div>
         <div class="setting-row">
           <div><b>ჩამოტვირთვის ფუნქცია</b><p class="muted">გამორთვისას მომხმარებლები ვეღარ ჩამოტვირთავენ წიგნებს.</p></div>
@@ -172,6 +192,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
