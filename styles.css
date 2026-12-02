@@ -767,3 +767,52 @@ body {
     bottom: 24px;
   }
 }
+
+
+/* Keep the catalog directly under the hero; remove its redundant heading. */
+.catalog.section {
+  padding-top: 0 !important;
+}
+
+.catalog .filters {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.catalog .book-grid {
+  padding-top: 18px;
+}
+
+/* Compact the hero so the books appear as close to the top panel as possible. */
+@media (min-width: 761px) {
+  .hero {
+    min-height: 390px;
+    padding-top: 22px;
+    padding-bottom: 8px;
+  }
+
+  .hero-art {
+    height: 360px;
+  }
+
+  .hero::before {
+    bottom: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    min-height: 500px;
+    padding-top: 20px;
+    padding-bottom: 8px;
+  }
+
+  .hero-art {
+    height: 285px;
+    margin-top: 0;
+  }
+
+  .hero::before {
+    bottom: 14px;
+  }
+}
