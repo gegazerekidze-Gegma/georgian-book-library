@@ -15,7 +15,7 @@ create policy "Users can read their own access"
 on public.user_access for select to authenticated
 using (user_id = (select auth.uid()));
 
-revoke all on public.user_access from anon, authenticated;
+revoke all on public.user_access from PUBLIC, anon, authenticated;
 grant select on public.user_access to authenticated;
 grant select, insert, update, delete on public.user_access to service_role;
 
