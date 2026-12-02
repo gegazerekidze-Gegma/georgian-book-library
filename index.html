@@ -11,7 +11,10 @@
   <header class="topbar">
     <a class="brand" href="#"><span class="brand-mark">წ</span><span>წიგნის <b>თარო</b></span></a>
     <nav><a class="active" href="#catalog">ბიბლიოთეკა</a><a href="#about">ჩვენ შესახებ</a></nav>
-    <button class="outline-btn" id="adminOpen">⚙ ადმინ პანელი</button>
+    <div class="topbar-actions">
+      <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
+      <button class="outline-btn" id="adminOpen">⚙ ადმინ პანელი</button>
+    </div>
   </header>
 
   <main>
@@ -29,7 +32,7 @@
           <img class="hero-poster hero-poster--center" src="assets/hero/beneli-kompi.webp" alt="ბნელი კოშკი — სტივენ კინგი">
           <img class="hero-poster hero-poster--right" src="assets/hero/nateba.webp" alt="ნათება — სტივენ კინგი">
         </div>
-        <div class="floating-note">✦ &nbsp; ათასობით ამბავი იწყება ერთი გვერდით</div>
+
       </div>
       <div class="hero-foot"><span>01 / 03</span><span>✳</span></div>
     </section>
@@ -37,7 +40,7 @@
     <section class="catalog section" id="catalog">
       <div class="section-head">
         <div><div class="eyebrow">აღმოაჩინე ახალი</div><h2>ბიბლიოთეკა<span class="accent">.</span></h2></div>
-        <div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
+
       </div>
       <div class="filters" id="filters">
         <button class="filter active" data-genre="ყველა">ყველა წიგნი</button>
