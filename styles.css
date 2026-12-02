@@ -225,3 +225,40 @@
     transform: none;
   }
 }
+
+
+/* Compact catalog grid: keep book cards together instead of stretching across wide columns. */
+.book-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 210px));
+  justify-content: start;
+  align-items: start;
+  column-gap: 22px;
+  row-gap: 28px;
+}
+
+.book-grid .book-card {
+  width: 100%;
+  max-width: 210px;
+}
+
+.book-grid .book-card .book-info {
+  width: 100%;
+  max-width: 210px;
+}
+
+@media (max-width: 760px) {
+  .book-grid {
+    grid-template-columns: repeat(2, minmax(0, 175px));
+    justify-content: start;
+    column-gap: 16px;
+    row-gap: 22px;
+  }
+
+  .book-grid .book-card {
+    max-width: 175px;
+  }
+
+  .book-grid .book-card .book-info {
+    max-width: 175px;
+  }
+}
