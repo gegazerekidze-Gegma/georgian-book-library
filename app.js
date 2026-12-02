@@ -729,6 +729,7 @@ async function getBookAccess(bookId, action) {
 
 async function openReader(book, url) {
   const dialog = document.querySelector("#readerDialog");
+  const toolbar = document.querySelector("#readerToolbar");
   const title = document.querySelector("#readerTitle");
   const mode = document.querySelector("#readerMode");
   const status = document.querySelector("#readerStatus");
@@ -737,6 +738,7 @@ async function openReader(book, url) {
   const controls = document.querySelector("#readerControls");
   const canvas = document.querySelector("#readerCanvas");
 
+  dialog.classList.remove("reader-fullscreen-fallback");
   if (bookDialog.open) bookDialog.close();
   title.textContent = book.title || "წიგნი";
   mode.textContent = previewEnabled ? "5-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
@@ -744,6 +746,7 @@ async function openReader(book, url) {
   status.classList.remove("hidden", "error");
   pdfReader.classList.add("hidden");
   epubReader.classList.add("hidden");
+  toolbar.classList.add("hidden");
   controls.classList.add("hidden");
   document.querySelector("#epubViewer").innerHTML = "";
   canvas.width = 0;
@@ -757,10 +760,13 @@ async function openReader(book, url) {
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const pdf = await window.pdfjsLib.getDocument({url, disableRange:true, disableStream:true}).promise;
       const totalPages = previewEnabled ? Math.min(5, pdf.numPages) : pdf.numPages;
-      activeReader = {type:"pdf", pdf, page:1, totalPages, preview:previewEnabled};
+      activeReader = {type:"pdf", pdf, page:1, totalPages, preview:previewEnabled, zoom:1};
       pdfReader.classList.remove("hidden");
+      toolbar.classList.remove("hidden");
       controls.classList.remove("hidden");
       status.classList.add("hidden");
+      updateReaderZoomControls();
+      updateReaderFullscreenButton();
       await renderPdfPage(1);
       updateReaderControls();
       return;
@@ -775,7 +781,7 @@ async function openReader(book, url) {
       });
       activeReader = {
         type:"epub", book:epubBook, rendition, page:1,
-        preview:previewEnabled, allowedCfis:[], rejectingNavigation:false
+        preview:previewEnabled, allowedCfis:[], rejectingNavigation:false, zoom:1
       };
 
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
@@ -812,10 +818,14 @@ async function openReader(book, url) {
         }
       });
 
-      await rendition.display();
       epubReader.classList.remove("hidden");
-      controls.classList.remove("hidden");
+      toolbar.classList.remove("hidden");
       status.classList.add("hidden");
+      updateReaderZoomControls();
+      updateReaderFullscreenButton();
+      await rendition.display();
+      rendition.themes.fontSize("100%");
+      controls.classList.remove("hidden");
       updateReaderControls();
       return;
     }
@@ -826,6 +836,7 @@ async function openReader(book, url) {
     status.textContent = error.message || "წიგნის გახსნა ვერ მოხერხდა.";
     status.classList.remove("hidden");
     status.classList.add("error");
+    toolbar.classList.add("hidden");
     controls.classList.add("hidden");
   }
 }
@@ -841,10 +852,11 @@ async function renderPdfPage(pageNumber) {
   // Fit the entire PDF page inside the reader viewport in both dimensions.
   const availableWidth = Math.max(1, frame.clientWidth - 24);
   const availableHeight = Math.max(1, frame.clientHeight - 24);
-  const scale = Math.min(
+  const fitScale = Math.min(
     availableWidth / baseViewport.width,
     availableHeight / baseViewport.height
   );
+  const scale = fitScale * (reader.zoom || 1);
   const viewport = page.getViewport({scale});
   const outputScale = window.devicePixelRatio || 1;
   const context = canvas.getContext("2d");
@@ -855,6 +867,84 @@ async function renderPdfPage(pageNumber) {
   canvas.style.height = `${Math.ceil(viewport.height)}px`;
   context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
   await page.render({canvasContext:context, viewport}).promise;
+}
+
+function updateReaderZoomControls() {
+  if (!activeReader) return;
+  const zoom = activeReader.zoom || 1;
+  const value = document.querySelector("#readerZoomReset");
+  const zoomOut = document.querySelector("#readerZoomOut");
+  const zoomIn = document.querySelector("#readerZoomIn");
+  value.textContent = Math.round(zoom * 100) + "%";
+  zoomOut.disabled = zoom <= 0.6;
+  zoomIn.disabled = zoom >= 2.4;
+}
+
+async function setReaderZoom(nextZoom) {
+  const reader = activeReader;
+  if (!reader) return;
+  reader.zoom = Math.max(0.6, Math.min(2.4, Math.round(nextZoom * 10) / 10));
+  updateReaderZoomControls();
+
+  try {
+    if (reader.type === "pdf") {
+      await renderPdfPage(reader.page);
+    } else if (reader.rendition?.themes?.fontSize) {
+      reader.rendition.themes.fontSize(Math.round(reader.zoom * 100) + "%");
+    }
+  } catch (error) {
+    console.error("Reader zoom error:", error);
+  }
+}
+
+function updateReaderFullscreenButton() {
+  const dialog = document.querySelector("#readerDialog");
+  const stage = document.querySelector("#readerFullscreenStage");
+  const button = document.querySelector("#readerFullscreen");
+  const isFullscreen = document.fullscreenElement === stage ||
+    dialog.classList.contains("reader-fullscreen-fallback");
+  button.textContent = isFullscreen ? "⤢ ფანჯრის რეჟიმი" : "⛶ სრულ ეკრანზე";
+  button.setAttribute("aria-pressed", String(isFullscreen));
+}
+
+async function toggleReaderFullscreen() {
+  const dialog = document.querySelector("#readerDialog");
+  const stage = document.querySelector("#readerFullscreenStage");
+  if (document.fullscreenElement === stage) {
+    try {
+      await document.exitFullscreen();
+    } catch (error) {
+      console.error("Could not exit fullscreen:", error);
+    }
+  } else if (dialog.classList.contains("reader-fullscreen-fallback")) {
+    dialog.classList.remove("reader-fullscreen-fallback");
+  } else {
+    try {
+      if (typeof stage.requestFullscreen !== "function") {
+        throw new Error("სრულეკრანიანი რეჟიმი ამ ბრაუზერში მხარდაჭერილი არ არის.");
+      }
+      await stage.requestFullscreen();
+    } catch (error) {
+      console.warn("Fullscreen API unavailable; using expanded reader:", error);
+      dialog.classList.add("reader-fullscreen-fallback");
+    }
+  }
+
+  updateReaderFullscreenButton();
+  if (activeReader?.type === "pdf") {
+    await renderPdfPage(activeReader.page);
+  } else if (activeReader?.type === "epub") {
+    activeReader.rendition.resize();
+  }
+}
+
+function handleReaderFullscreenChange() {
+  updateReaderFullscreenButton();
+  if (activeReader?.type === "pdf") {
+    renderPdfPage(activeReader.page).catch(error => console.error("PDF fullscreen resize error:", error));
+  } else if (activeReader?.type === "epub") {
+    activeReader.rendition.resize();
+  }
 }
 
 function updateReaderControls() {
@@ -874,6 +964,7 @@ function updateReaderControls() {
       ? `ეკრანი ${activeReader.page} / 5 · გადახედვა`
       : `ეკრანი ${activeReader.page} · სრული წაკითხვა`;
   }
+  updateReaderZoomControls();
 }
 
 async function changeReaderPage(direction) {
@@ -909,7 +1000,14 @@ async function changeReaderPage(direction) {
 
 async function closeReader() {
   const reader = activeReader;
+  const dialog = document.querySelector("#readerDialog");
+  const stage = document.querySelector("#readerFullscreenStage");
+  if (document.fullscreenElement === stage) {
+    try { await document.exitFullscreen(); } catch (error) { console.warn("Fullscreen cleanup:", error); }
+  }
+  dialog.classList.remove("reader-fullscreen-fallback");
   activeReader = null;
+  document.querySelector("#readerToolbar").classList.add("hidden");
   document.querySelector("#epubViewer").innerHTML = "";
   const canvas = document.querySelector("#readerCanvas");
   canvas.width = 0;
@@ -1333,6 +1431,15 @@ document.querySelector("#downloadsToggle").addEventListener("change", async even
 });
 document.querySelector("#readerPrev").addEventListener("click", () => changeReaderPage(-1));
 document.querySelector("#readerNext").addEventListener("click", () => changeReaderPage(1));
+document.querySelector("#readerZoomOut").addEventListener("click", () =>
+  setReaderZoom((activeReader?.zoom || 1) - 0.1)
+);
+document.querySelector("#readerZoomIn").addEventListener("click", () =>
+  setReaderZoom((activeReader?.zoom || 1) + 0.1)
+);
+document.querySelector("#readerZoomReset").addEventListener("click", () => setReaderZoom(1));
+document.querySelector("#readerFullscreen").addEventListener("click", toggleReaderFullscreen);
+document.addEventListener("fullscreenchange", handleReaderFullscreenChange);
 document.querySelector("#readerDialog").addEventListener("close", closeReader);
 window.addEventListener("resize", () => {
   if (activeReader?.type !== "pdf") return;
