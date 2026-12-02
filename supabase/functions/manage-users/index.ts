@@ -14,10 +14,23 @@ Deno.serve(async (req) => {
 
   try {
     const url = Deno.env.get("SUPABASE_URL");
+    const publishableRaw = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+    const publishableKey = publishableRaw
+      ? JSON.parse(publishableRaw).default
+      : Deno.env.get("SUPABASE_ANON_KEY");
     const secretsRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
-    const secretKey = secretsRaw ? JSON.parse(secretsRaw).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !secretKey) throw new Error("Server configuration is missing");
+    const secretKey = secretsRaw
+      ? JSON.parse(secretsRaw).default
+      : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !publishableKey || !secretKey) {
+      throw new Error("Server configuration is missing Supabase URL, publishable key, or secret key");
+    }
 
+    // Validate the signed-in user with the public client and their actual session JWT.
+    // Keep the secret client separate and use it only for privileged admin operations.
+    const authClient = createClient(url, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
     const admin = createClient(url, secretKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -28,8 +41,14 @@ Deno.serve(async (req) => {
       return reply({ error: "Sign in as an administrator" }, 401);
     }
 
-    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
-    if (authError || !authData?.user) return reply({ error: "Invalid or expired session" }, 401);
+    const { data: authData, error: authError } = await authClient.auth.getUser(accessToken);
+    if (authError || !authData?.user) {
+      console.error("manage-users session validation failed:", authError);
+      return reply({
+        error: authError?.message || "Invalid or expired session",
+        status: authError?.status || 401,
+      }, 401);
+    }
 
     const { data: adminRecord, error: adminError } = await admin
       .from("admin_users").select("user_id").eq("user_id", authData.user.id).maybeSingle();
