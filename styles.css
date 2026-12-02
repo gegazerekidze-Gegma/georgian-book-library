@@ -102,3 +102,30 @@
     margin-right: auto;
   }
 }
+
+
+/* File format label sits neatly in the poster's top-left corner. */
+.book-grid .cover .poster-format {
+  position: absolute;
+  z-index: 3;
+  top: 9px;
+  left: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  border: 1px solid #ffffff30;
+  border-radius: 4px;
+  background: #101114db;
+  color: var(--lime);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .7px;
+  line-height: 1;
+  box-shadow: 0 3px 10px #0005;
+  pointer-events: none;
+}
+
+.book-grid .book-card .cover:has(.book-poster) {
+  position: relative;
+}
