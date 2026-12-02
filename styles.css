@@ -141,6 +141,7 @@
 .hero-posters {
   position: absolute;
   inset: 12px 0 38px;
+  --poster-offset: clamp(58px, 5vw, 76px);
 }
 
 .hero-poster {
@@ -161,9 +162,9 @@
 }
 
 .hero-poster--left {
-  left: 3%;
+  left: 50%;
   z-index: 1;
-  transform: translateY(-47%) rotate(-9deg);
+  transform: translate(calc(-50% - var(--poster-offset)), -47%) rotate(-9deg);
 }
 
 .hero-poster--center {
@@ -173,13 +174,14 @@
 }
 
 .hero-poster--right {
-  right: 3%;
+  right: auto;
+  left: 50%;
   z-index: 2;
-  transform: translateY(-47%) rotate(9deg);
+  transform: translate(calc(-50% + var(--poster-offset)), -47%) rotate(9deg);
 }
 
 .hero-art:hover .hero-poster--left {
-  transform: translateY(-49%) rotate(-12deg) translateX(-4px);
+  transform: translate(calc(-50% - var(--poster-offset) - 4px), -49%) rotate(-12deg);
 }
 
 .hero-art:hover .hero-poster--center {
@@ -188,7 +190,7 @@
 }
 
 .hero-art:hover .hero-poster--right {
-  transform: translateY(-49%) rotate(12deg) translateX(4px);
+  transform: translate(calc(-50% + var(--poster-offset) + 4px), -49%) rotate(12deg);
 }
 
 .hero-art .floating-note {
@@ -204,6 +206,7 @@
   }
   .hero-posters {
     inset: 6px 0 36px;
+    --poster-offset: clamp(50px, 16vw, 64px);
   }
   .hero-poster {
     width: clamp(102px, 31%, 142px);
