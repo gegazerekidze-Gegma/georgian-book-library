@@ -13,6 +13,7 @@
     <nav><a href="#about">ჩვენ შესახებ</a></nav>
     <div class="topbar-actions">
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
+      <button class="outline-btn" id="userAccountOpen">შესვლა</button>
       <button class="outline-btn" id="adminOpen">⚙ ადმინ პანელი</button>
     </div>
   </header>
@@ -71,6 +72,28 @@
     <div id="bookDetails"></div>
   </dialog>
 
+
+  <dialog id="accountDialog" class="dialog account-dialog">
+    <button class="close" data-close="accountDialog" type="button">×</button>
+    <div class="eyebrow">მომხმარებლის ანგარიში</div>
+    <h2>შესვლა / რეგისტრაცია<span class="accent">.</span></h2>
+    <section id="accountLoggedOut">
+      <p class="muted">რეგისტრაციის შემდეგ ადმინი ჩაგირთავს ონლაინ კითხვის ან ჩამოტვირთვის უფლებას.</p>
+      <form id="userLoginForm" class="account-form">
+        <label>ელფოსტა<input id="userEmail" type="email" autocomplete="email" required placeholder="ელფოსტა"></label>
+        <label>პაროლი<input id="userPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="პაროლი"></label>
+        <button class="primary-btn full" type="submit">შესვლა <span>↗</span></button>
+      </form>
+      <button class="secondary-btn account-register" id="userRegisterButton" type="button">ახალი ანგარიშის შექმნა</button>
+    </section>
+    <section id="accountLoggedIn" class="hidden">
+      <p class="muted" id="userSignedInAs"></p>
+      <div class="account-permissions" id="userAccessSummary"></div>
+      <button class="secondary-btn account-register" id="userLogout" type="button">ანგარიშიდან გასვლა</button>
+    </section>
+    <div id="accountNotice" class="notice hidden" role="status"></div>
+  </dialog>
+
   <dialog id="adminDialog" class="dialog admin-dialog">
     <button class="close" data-close="adminDialog">×</button>
     <div class="eyebrow">ადმინისტრატორის ხელსაწყო</div>
@@ -94,10 +117,19 @@
       <div class="admin-tabs">
         <button type="button" class="admin-tab active" data-tab="manage">წიგნების მართვა</button>
         <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
+        <button type="button" class="admin-tab" data-tab="users">მომხმარებლები</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
       <section id="adminManage" class="admin-pane">
         <div id="adminBookList" class="admin-book-list"></div>
+      </section>
+      <section id="adminUsers" class="admin-pane hidden">
+        <div class="admin-users-toolbar">
+          <p class="muted">თითოეულ ანგარიშს ცალ-ცალკე ჩაურთე ონლაინ კითხვა და ჩამოტვირთვა.</p>
+          <button class="secondary-btn" id="adminUsersRefresh" type="button">განახლება ↻</button>
+        </div>
+        <div id="adminUsersNotice" class="notice hidden" role="status"></div>
+        <div id="adminUserList" class="admin-user-list"></div>
       </section>
       <section id="adminAdd" class="admin-pane hidden">
         <form id="uploadForm">
