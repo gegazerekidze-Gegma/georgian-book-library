@@ -733,3 +733,37 @@ body {
     padding-top: 4px !important;
   }
 }
+
+/* Lift the hero divider and catalog higher so recently added books enter the viewport sooner. */
+@media (min-width: 761px) {
+  .hero {
+    min-height: 445px;
+    padding-top: 28px;
+    padding-bottom: 18px;
+  }
+
+  .hero-art {
+    height: 360px;
+  }
+
+  .hero::before {
+    bottom: 30px;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero {
+    min-height: 620px;
+    padding-top: 28px;
+    padding-bottom: 20px;
+  }
+
+  .hero-art {
+    height: 285px;
+    margin-top: 0;
+  }
+
+  .hero::before {
+    bottom: 24px;
+  }
+}
