@@ -979,3 +979,29 @@ body {
   opacity: .55;
   cursor: wait;
 }
+
+
+/* Caption directly beneath the rotating latest-book covers. */
+.hero-posters-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  z-index: 4;
+  text-align: center;
+  color: var(--gothic-gold, #a18d65);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .55);
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .hero-posters-caption {
+    bottom: 8px;
+    font-size: 8px;
+    letter-spacing: 1.2px;
+  }
+}
