@@ -569,3 +569,41 @@ footer {
     transform: none;
   }
 }
+
+/* Scenic gothic background artwork: actual image layer, separate from live UI. */
+body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(90deg, rgba(13, 11, 17, .82) 0%, rgba(13, 11, 17, .56) 42%, rgba(13, 11, 17, .18) 100%),
+    url("assets/hero/gothic-background.webp");
+  background-repeat: no-repeat, no-repeat;
+  background-position: center top, center top;
+  background-size: cover, cover;
+  background-attachment: fixed, fixed;
+}
+
+.hero {
+  background: linear-gradient(90deg, rgba(13, 11, 17, .30), rgba(13, 11, 17, .08));
+}
+
+.catalog.section {
+  background:
+    linear-gradient(rgba(13, 11, 17, .48), rgba(13, 11, 17, .68)),
+    radial-gradient(ellipse at 50% 0%, rgba(71, 43, 67, .10), transparent 58%);
+}
+
+@media (max-width: 760px) {
+  body {
+    background-position: center top, right top;
+    background-size: cover, auto 100vh;
+    background-attachment: scroll, scroll;
+  }
+
+  .hero {
+    background: linear-gradient(rgba(13, 11, 17, .28), rgba(13, 11, 17, .40));
+  }
+
+  .catalog.section {
+    background: rgba(13, 11, 17, .68);
+  }
+}
