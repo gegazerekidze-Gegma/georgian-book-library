@@ -462,7 +462,7 @@ async function openReader(book, url) {
       if (!window.pdfjsLib) throw new Error("PDF მკითხველის ჩატვირთვა ვერ მოხერხდა.");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      const pdf = await window.pdfjsLib.getDocument({url}).promise;
+      const pdf = await window.pdfjsLib.getDocument({url, disableRange:true, disableStream:true}).promise;
       const totalPages = previewEnabled ? Math.min(2, pdf.numPages) : pdf.numPages;
       activeReader = {type:"pdf", pdf, page:1, totalPages, preview:previewEnabled};
       pdfReader.classList.remove("hidden");
@@ -477,9 +477,48 @@ async function openReader(book, url) {
       if (typeof window.ePub !== "function") throw new Error("EPUB მკითხველის ჩატვირთვა ვერ მოხერხდა.");
       const epubBook = window.ePub(url);
       const rendition = epubBook.renderTo("epubViewer", {
-        width:"100%", height:"100%", spread:"none", flow:"paginated"
+        width:"100%", height:"100%", spread:"none", flow:"paginated",
+        allowScriptedContent:false
       });
-      activeReader = {type:"epub", book:epubBook, rendition, page:1, preview:previewEnabled};
+      activeReader = {
+        type:"epub", book:epubBook, rendition, page:1,
+        preview:previewEnabled, allowedCfis:[], rejectingNavigation:false
+      };
+
+      // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
+      // including keyboard/swipe navigation, and stop after the first two views.
+      rendition.on("relocated", location => {
+        const reader = activeReader;
+        if (!reader || reader.rendition !== rendition || !reader.preview) return;
+        const cfi = location?.start?.cfi;
+        if (!cfi) return;
+
+        if (reader.allowedCfis.includes(cfi)) {
+          reader.page = reader.allowedCfis.indexOf(cfi) + 1;
+          updateReaderControls();
+          return;
+        }
+
+        if (reader.allowedCfis.length < 2) {
+          reader.allowedCfis.push(cfi);
+          reader.page = reader.allowedCfis.length;
+          updateReaderControls();
+          return;
+        }
+
+        // The embedded EPUB view itself cannot advance into a third location.
+        if (!reader.rejectingNavigation) {
+          reader.rejectingNavigation = true;
+          rendition.display(reader.allowedCfis[1]).finally(() => {
+            reader.rejectingNavigation = false;
+            if (activeReader === reader) {
+              reader.page = 2;
+              updateReaderControls();
+            }
+          });
+        }
+      });
+
       await rendition.display();
       epubReader.classList.remove("hidden");
       controls.classList.remove("hidden");
@@ -500,7 +539,9 @@ async function openReader(book, url) {
 
 async function renderPdfPage(pageNumber) {
   if (!activeReader || activeReader.type !== "pdf") return;
-  const page = await activeReader.pdf.getPage(pageNumber);
+  const reader = activeReader;
+  const page = await reader.pdf.getPage(pageNumber);
+  if (activeReader !== reader) return;
   const canvas = document.querySelector("#readerCanvas");
   const frame = document.querySelector("#pdfReader");
   const baseViewport = page.getViewport({scale:1});
