@@ -25,6 +25,7 @@ let adminUser = null;
 let isAdmin = false;
 let loadingBooks = false;
 const grid = document.querySelector("#bookGrid");
+const filters = document.querySelector("#filters");
 const search = document.querySelector("#search");
 const bookDialog = document.querySelector("#bookDialog");
 const adminDialog = document.querySelector("#adminDialog");
@@ -58,9 +59,34 @@ function cover(book) {
   return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}${formatBadge}</div>`;
 }
 
+function renderFilters() {
+  const availableGenres = [...new Set(
+    books
+      .filter(book => book.demo || book.isPublished === true)
+      .map(book => String(book.genre || "").trim())
+      .filter(Boolean)
+  )];
+
+  if (activeGenre !== "ყველა" && !availableGenres.includes(activeGenre)) {
+    activeGenre = "ყველა";
+  }
+
+  const options = [
+    {genre:"ყველა", label:"ყველა წიგნი"},
+    ...availableGenres.map(genre => ({genre, label:genre}))
+  ];
+
+  filters.innerHTML = options.map(option => `
+    <button class="filter ${activeGenre === option.genre ? "active" : ""}"
+      type="button" data-genre="${escapeHtml(option.genre)}">${escapeHtml(option.label)}</button>
+  `).join("");
+}
+
 function render() {
+  renderFilters();
   const query = search.value.trim().toLocaleLowerCase();
-  const filtered = books.filter(book =>
+  const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
+  const filtered = visibleBooks.filter(book =>
     (activeGenre === "ყველა" || book.genre === activeGenre) &&
     (`${book.title} ${book.author} ${book.genre}`).toLocaleLowerCase().includes(query)
   );
@@ -580,12 +606,12 @@ async function logoutAdmin() {
   showAdminLogin("სესიიდან გამოხვედი.");
 }
 
-document.querySelectorAll(".filter").forEach(button => button.addEventListener("click", () => {
-  document.querySelector(".filter.active")?.classList.remove("active");
-  button.classList.add("active");
+filters.addEventListener("click", event => {
+  const button = event.target.closest(".filter");
+  if (!button) return;
   activeGenre = button.dataset.genre;
   render();
-}));
+});
 search.addEventListener("input", render);
 document.querySelector("#adminOpen").addEventListener("click", openAdminPanel);
 document.querySelectorAll(".admin-tab").forEach(button =>
