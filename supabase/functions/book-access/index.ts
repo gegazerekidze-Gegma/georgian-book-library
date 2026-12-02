@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
 
     // A valid signed-in account is required for every book-file request.
     const authHeader = req.headers.get("Authorization") || "";
-    const accessToken = authHeader.replace(/^Bearer\\s+/i, "");
+    const accessToken = authHeader.replace(/^Bearer\s+/i, "");
     if (!accessToken || accessToken === authHeader) {
       return new Response(JSON.stringify({ error: "Please sign in to access books" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
