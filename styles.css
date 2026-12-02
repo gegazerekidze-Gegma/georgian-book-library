@@ -816,3 +816,16 @@ body {
     bottom: 14px;
   }
 }
+
+
+/* Keep each PDF page fully visible and centered within the reader frame. */
+.reader-page-wrap {
+  overflow: hidden;
+  align-items: center;
+}
+
+#readerCanvas {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
