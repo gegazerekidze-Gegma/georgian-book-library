@@ -954,3 +954,28 @@ body {
   padding: 0;
   margin: 0;
 }
+
+
+.admin-user-management {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.admin-user-delete {
+  border: 1px solid rgba(180, 82, 92, .55);
+  background: rgba(105, 37, 48, .18);
+  color: #efaaaa;
+  border-radius: 6px;
+  padding: 8px 11px;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.admin-user-delete:hover {
+  background: rgba(132, 43, 55, .32);
+  border-color: #b85a64;
+}
+.admin-user-delete:disabled {
+  opacity: .55;
+  cursor: wait;
+}
