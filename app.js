@@ -891,6 +891,7 @@ async function setReaderZoom(nextZoom) {
       await renderPdfPage(reader.page);
     } else if (reader.rendition?.themes?.fontSize) {
       reader.rendition.themes.fontSize(Math.round(reader.zoom * 100) + "%");
+      reader.rendition.resize();
     }
   } catch (error) {
     console.error("Reader zoom error:", error);
@@ -910,9 +911,12 @@ function updateReaderFullscreenButton() {
 async function toggleReaderFullscreen() {
   const dialog = document.querySelector("#readerDialog");
   const stage = document.querySelector("#readerFullscreenStage");
+  let nativeFullscreenChange = false;
+
   if (document.fullscreenElement === stage) {
     try {
       await document.exitFullscreen();
+      nativeFullscreenChange = true;
     } catch (error) {
       console.error("Could not exit fullscreen:", error);
     }
@@ -924,6 +928,7 @@ async function toggleReaderFullscreen() {
         throw new Error("სრულეკრანიანი რეჟიმი ამ ბრაუზერში მხარდაჭერილი არ არის.");
       }
       await stage.requestFullscreen();
+      nativeFullscreenChange = true;
     } catch (error) {
       console.warn("Fullscreen API unavailable; using expanded reader:", error);
       dialog.classList.add("reader-fullscreen-fallback");
@@ -931,18 +936,20 @@ async function toggleReaderFullscreen() {
   }
 
   updateReaderFullscreenButton();
-  if (activeReader?.type === "pdf") {
-    await renderPdfPage(activeReader.page);
-  } else if (activeReader?.type === "epub") {
-    activeReader.rendition.resize();
+  // Native fullscreen changes trigger the normal window/fullscreen resize handlers.
+  // The CSS fallback does not, so refresh the reader layout explicitly here.
+  if (!nativeFullscreenChange) {
+    if (activeReader?.type === "pdf") {
+      await renderPdfPage(activeReader.page);
+    } else if (activeReader?.type === "epub") {
+      activeReader.rendition.resize();
+    }
   }
 }
 
 function handleReaderFullscreenChange() {
   updateReaderFullscreenButton();
-  if (activeReader?.type === "pdf") {
-    renderPdfPage(activeReader.page).catch(error => console.error("PDF fullscreen resize error:", error));
-  } else if (activeReader?.type === "epub") {
+  if (activeReader?.type === "epub") {
     activeReader.rendition.resize();
   }
 }
