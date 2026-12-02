@@ -169,67 +169,121 @@ function isMissingPreviewColumn(error) {
       (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
 }
 
-async function loadSettings() {
-  if (!db) return;
-  let {data, error} = await db.from("site_settings")
-    .select("downloads_enabled, online_reading_enabled").eq("id", true).maybeSingle();
+let siteSettingsRowAvailable = false;
 
-  onlineReadingSettingAvailable = true;
-  if (error && isMissingOnlineReadingColumn(error)) {
-    // Keep the current site working until the one-time SQL migration is applied.
-    const fallback = await db.from("site_settings")
-      .select("downloads_enabled").eq("id", true).maybeSingle();
-    if (fallback.error) throw fallback.error;
-    data = fallback.data;
-    onlineReadingEnabled = true;
-    onlineReadingSettingAvailable = false;
-  } else if (error) {
-    throw error;
-  } else {
-    onlineReadingEnabled = data?.online_reading_enabled ?? true;
-  }
-
-  downloadsEnabled = data?.downloads_enabled ?? true;
-  const downloadToggle = document.querySelector("#downloadsToggle");
-  if (downloadToggle) downloadToggle.checked = downloadsEnabled;
-
-  const readToggle = document.querySelector("#onlineReadingToggle");
-  const readHelp = document.querySelector("#onlineReadingHelp");
-  if (readToggle) {
-    readToggle.checked = onlineReadingEnabled;
-    readToggle.disabled = !onlineReadingSettingAvailable;
-  }
-  if (readHelp && !onlineReadingSettingAvailable) {
-    readHelp.textContent = "ჩამრთველის გასააქტიურებლად ჯერ Supabase-ში საჭიროა ონლაინ წაკითხვის პარამეტრის დამატება.";
-  } else if (readHelp) {
-    readHelp.textContent = onlineReadingEnabled
-      ? "ონლაინ წაკითხვა ჩართულია — ვიზიტორებს წიგნების საიტიდან წაკითხვა შეუძლიათ."
-      : "გამორთვისას ვიზიტორები წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.";
-  }
-
-  const previewResult = await db.from("site_settings")
-    .select("preview_enabled").eq("id", true).maybeSingle();
-  previewSettingAvailable = true;
-  if (previewResult.error && isMissingPreviewColumn(previewResult.error)) {
-    previewEnabled = false;
-    previewSettingAvailable = false;
-  } else if (previewResult.error) {
-    throw previewResult.error;
-  } else {
-    previewEnabled = previewResult.data?.preview_enabled ?? false;
-  }
-
-  const previewToggle = document.querySelector("#previewToggle");
+function updateSettingsHelpState() {
+  const onlineHelp = document.querySelector("#onlineReadingHelp");
   const previewHelp = document.querySelector("#previewHelp");
+  const onlineToggle = document.querySelector("#onlineReadingToggle");
+  const previewToggle = document.querySelector("#previewToggle");
+  const downloadsToggle = document.querySelector("#downloadsToggle");
+
+  if (onlineToggle) {
+    onlineToggle.checked = onlineReadingEnabled;
+    onlineToggle.disabled = !siteSettingsRowAvailable || !onlineReadingSettingAvailable;
+  }
   if (previewToggle) {
     previewToggle.checked = previewEnabled;
-    previewToggle.disabled = !previewSettingAvailable;
+    previewToggle.disabled = !siteSettingsRowAvailable || !previewSettingAvailable;
   }
+  if (downloadsToggle) {
+    downloadsToggle.checked = downloadsEnabled;
+    downloadsToggle.disabled = !siteSettingsRowAvailable;
+  }
+
+  if (!siteSettingsRowAvailable) {
+    if (onlineHelp) onlineHelp.textContent = "პარამეტრების ჩანაწერი Supabase-ში ვერ მოიძებნა. გაუშვი საიტის წვდომის SQL მიგრაცია.";
+    if (previewHelp) previewHelp.textContent = "პარამეტრების ჩანაწერი Supabase-ში ვერ მოიძებნა. გაუშვი საიტის წვდომის SQL მიგრაცია.";
+    return;
+  }
+
+  if (onlineHelp) {
+    onlineHelp.textContent = !onlineReadingSettingAvailable
+      ? "ონლაინ წაკითხვის სვეტი Supabase-ში არ არსებობს. გაუშვი განახლებული SQL მიგრაცია."
+      : onlineReadingEnabled
+        ? "ონლაინ წაკითხვა ჩართულია — ვიზიტორებს წიგნების საიტიდან წაკითხვა შეუძლიათ."
+        : "ონლაინ წაკითხვა გამორთულია — ვიზიტორები წიგნებს საიტიდან ვერ გახსნიან.";
+  }
+
   if (previewHelp) {
     previewHelp.textContent = !previewSettingAvailable
-      ? "ჩამრთველის გასააქტიურებლად Supabase-ში ჯერ 2-გვერდიანი გადახედვის SQL მიგრაცია უნდა გაუშვა."
-      : "ჩართვისას ონლაინ მკითხველში გამოჩნდება მხოლოდ პირველი 2 გვერდი. გამორთვისას წიგნი სრულად გაიხსნება.";
+      ? "გადახედვის პარამეტრი Supabase-ში არ არსებობს. გაუშვი განახლებული SQL მიგრაცია."
+      : previewEnabled
+        ? "გადახედვის რეჟიმი ჩართულია — PDF-ზე პირველი 2 გვერდი, EPUB-ზე პირველი 2 ეკრანი ჩანს."
+        : "გადახედვის რეჟიმი გამორთულია — წიგნი სრულად იხსნება.";
   }
+}
+
+async function loadSettings() {
+  if (!db) return;
+
+  // Read the singleton row independently from optional setting columns so a
+  // missing migration can never be mistaken for a successful saved setting.
+  const base = await db.from("site_settings")
+    .select("id, downloads_enabled").eq("id", true).maybeSingle();
+
+  siteSettingsRowAvailable = Boolean(base.data) && !base.error;
+  if (base.error || !base.data) {
+    downloadsEnabled = true;
+    onlineReadingEnabled = true;
+    previewEnabled = false;
+    onlineReadingSettingAvailable = false;
+    previewSettingAvailable = false;
+    updateSettingsHelpState();
+    console.error("site_settings row unavailable:", base.error || "No row for id=true");
+    return;
+  }
+
+  downloadsEnabled = base.data.downloads_enabled ?? true;
+
+  const online = await db.from("site_settings")
+    .select("online_reading_enabled").eq("id", true).maybeSingle();
+  onlineReadingSettingAvailable = !online.error;
+  onlineReadingEnabled = online.error ? true : (online.data?.online_reading_enabled ?? true);
+
+  const preview = await db.from("site_settings")
+    .select("preview_enabled").eq("id", true).maybeSingle();
+  previewSettingAvailable = !preview.error;
+  previewEnabled = preview.error ? false : (preview.data?.preview_enabled ?? false);
+
+  if (online.error && !isMissingOnlineReadingColumn(online.error)) {
+    console.error("Could not load online reading setting:", online.error);
+  }
+  if (preview.error && !isMissingPreviewColumn(preview.error)) {
+    console.error("Could not load preview setting:", preview.error);
+  }
+
+  updateSettingsHelpState();
+}
+
+async function saveGlobalSiteSetting({
+  column, nextValue, previousValue, toggle, onSaved, label
+}) {
+  if (!siteSettingsRowAvailable) {
+    toggle.checked = previousValue;
+    return alert("Supabase-ში საიტის პარამეტრების ჩანაწერი ვერ მოიძებნა. გაუშვი SQL მიგრაცია და ხელახლა შედი ადმინ პანელში.");
+  }
+
+  toggle.disabled = true;
+  const {data, error} = await db.from("site_settings")
+    .update({[column]:nextValue, updated_at:new Date().toISOString()})
+    .eq("id", true)
+    .select("id")
+    .maybeSingle();
+
+  if (error || !data) {
+    toggle.checked = previousValue;
+    toggle.disabled = false;
+    const reason = error?.message || "Supabase-ში site_settings id=true ჩანაწერი არ განახლდა.";
+    alert(`${label}-ის შენახვა ვერ მოხერხდა: ${reason}`);
+    return false;
+  }
+
+  onSaved(nextValue);
+  toggle.disabled = false;
+  updateSettingsHelpState();
+  setNotice(document.querySelector("#uploadNotice"), `${label} ${nextValue ? "ჩართულია" : "გამორთულია"}.`);
+  return true;
 }
 async function loadBooks() {
   if (!db) return;
@@ -873,66 +927,41 @@ document.querySelector("#bookDetails").addEventListener("click", event => {
 });
 document.querySelector("#onlineReadingToggle").addEventListener("change", async event => {
   const toggle = event.currentTarget;
-  if (!onlineReadingSettingAvailable) {
-    toggle.checked = onlineReadingEnabled;
-    return alert("ონლაინ წაკითხვის ჩამრთველის გასააქტიურებლად ჯერ Supabase-ის SQL მიგრაცია უნდა შესრულდეს.");
-  }
   const nextValue = toggle.checked;
-  toggle.disabled = true;
-  const {error} = await db.from("site_settings")
-    .update({online_reading_enabled:nextValue, updated_at:new Date().toISOString()})
-    .eq("id", true);
-  if (error) {
-    toggle.checked = onlineReadingEnabled;
-    toggle.disabled = false;
-    return alert("პარამეტრის შენახვა ვერ მოხერხდა: " + error.message);
-  }
-  onlineReadingEnabled = nextValue;
-  toggle.disabled = false;
-  document.querySelector("#onlineReadingHelp").textContent = onlineReadingEnabled
-    ? "ონლაინ წაკითხვა ჩართულია — ვიზიტორებს წიგნების საიტიდან წაკითხვა შეუძლიათ."
-    : "გამორთვისას ვიზიტორები წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.";
-  setNotice(document.querySelector("#uploadNotice"),
-    onlineReadingEnabled ? "ონლაინ წაკითხვა ჩართულია." : "ონლაინ წაკითხვა გამორთულია.");
+  await saveGlobalSiteSetting({
+    column:"online_reading_enabled",
+    nextValue,
+    previousValue:onlineReadingEnabled,
+    toggle,
+    label:"ონლაინ წაკითხვა",
+    onSaved:value => { onlineReadingEnabled = value; }
+  });
 });
 
 document.querySelector("#previewToggle").addEventListener("change", async event => {
   const toggle = event.currentTarget;
-  if (!previewSettingAvailable) {
-    toggle.checked = false;
-    return alert("ჯერ Supabase-ში 2-გვერდიანი გადახედვის SQL მიგრაცია უნდა შესრულდეს.");
-  }
   const nextValue = toggle.checked;
-  toggle.disabled = true;
-  const {error} = await db.from("site_settings")
-    .update({preview_enabled:nextValue, updated_at:new Date().toISOString()})
-    .eq("id", true);
-  if (error) {
-    toggle.checked = previewEnabled;
-    toggle.disabled = false;
-    return alert("პარამეტრის შენახვა ვერ მოხერხდა: " + error.message);
-  }
-  previewEnabled = nextValue;
-  toggle.disabled = false;
-  document.querySelector("#previewHelp").textContent = previewEnabled
-    ? "გადახედვის რეჟიმი ჩართულია — ონლაინ მკითხველში მხოლოდ პირველი 2 გვერდი გამოჩნდება."
-    : "გადახედვის რეჟიმი გამორთულია — წიგნი სრულად გაიხსნება.";
-  setNotice(document.querySelector("#uploadNotice"),
-    previewEnabled ? "2-გვერდიანი გადახედვა ჩართულია." : "2-გვერდიანი გადახედვა გამორთულია.");
+  await saveGlobalSiteSetting({
+    column:"preview_enabled",
+    nextValue,
+    previousValue:previewEnabled,
+    toggle,
+    label:"2-გვერდიანი გადახედვა",
+    onSaved:value => { previewEnabled = value; }
+  });
 });
 
 document.querySelector("#downloadsToggle").addEventListener("change", async event => {
   const toggle = event.currentTarget;
-  const {error} = await db.from("site_settings")
-    .update({downloads_enabled:toggle.checked, updated_at:new Date().toISOString()})
-    .eq("id", true);
-  if (error) {
-    toggle.checked = !toggle.checked;
-    return alert("პარამეტრის შენახვა ვერ მოხერხდა: " + error.message);
-  }
-  downloadsEnabled = toggle.checked;
-  setNotice(document.querySelector("#uploadNotice"),
-    downloadsEnabled ? "ჩამოტვირთვა ჩართულია." : "ჩამოტვირთვა გამორთულია.");
+  const nextValue = toggle.checked;
+  await saveGlobalSiteSetting({
+    column:"downloads_enabled",
+    nextValue,
+    previousValue:downloadsEnabled,
+    toggle,
+    label:"ჩამოტვირთვა",
+    onSaved:value => { downloadsEnabled = value; }
+  });
 });
 document.querySelector("#readerPrev").addEventListener("click", () => changeReaderPage(-1));
 document.querySelector("#readerNext").addEventListener("click", () => changeReaderPage(1));
