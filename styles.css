@@ -714,3 +714,22 @@ body {
   .reader-controls button{padding:10px 11px}
   .reader-controls span{font-size:10px}
 }
+
+/* Bring the library heading as close as possible to the section above it. */
+.catalog.section {
+  padding-top: 4px !important;
+}
+
+.catalog .section-head {
+  margin-top: 0;
+}
+
+.catalog .section-head h2 {
+  margin-top: 0;
+}
+
+@media (max-width: 760px) {
+  .catalog.section {
+    padding-top: 4px !important;
+  }
+}
