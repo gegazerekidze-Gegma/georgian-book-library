@@ -34,11 +34,16 @@ alter table public.books add column if not exists file_format text;
 create table if not exists public.site_settings (
   id boolean primary key default true check (id = true),
   downloads_enabled boolean not null default true,
+  online_reading_enabled boolean not null default true,
   updated_at timestamptz not null default now()
 );
 
-insert into public.site_settings (id, downloads_enabled)
-values (true, true)
+-- Also update existing installations that already have site_settings.
+alter table public.site_settings
+  add column if not exists online_reading_enabled boolean not null default true;
+
+insert into public.site_settings (id, downloads_enabled, online_reading_enabled)
+values (true, true, true)
 on conflict (id) do nothing;
 
 alter table public.admin_users enable row level security;
