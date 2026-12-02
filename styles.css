@@ -829,3 +829,116 @@ body {
   max-height: 100%;
   object-fit: contain;
 }
+
+
+/* Customer accounts and admin-managed individual permissions. */
+.account-dialog {
+  max-width: 520px;
+}
+.account-form {
+  display: grid;
+  gap: 13px;
+  margin-top: 18px;
+}
+.account-form label {
+  display: grid;
+  gap: 7px;
+  font-size: 11px;
+  color: #c6c7ce;
+}
+.account-form input {
+  width: 100%;
+  background: #111318;
+  border: 1px solid #343741;
+  border-radius: 6px;
+  padding: 12px;
+  color: #eee;
+  font: inherit;
+  font-size: 12px;
+}
+.account-register {
+  width: 100%;
+  margin-top: 12px;
+}
+.account-permissions {
+  margin: 18px 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #d3d0d2;
+  background: #111318;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.admin-users-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+.admin-users-toolbar .muted {
+  margin: 0;
+}
+.admin-user-list {
+  display: grid;
+  gap: 10px;
+}
+.admin-user-row {
+  padding: 13px;
+  border: 1px solid #34313a;
+  border-radius: 8px;
+  background: #111318;
+}
+.admin-user-heading b {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.admin-user-heading small {
+  color: var(--muted);
+  font-size: 9px;
+}
+.admin-user-role {
+  display: block;
+  margin-top: 5px;
+  color: var(--lime);
+  font-size: 9px;
+}
+.admin-user-permissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 13px;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.admin-user-permission {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #d1c9d0;
+  font-size: 10px;
+}
+.admin-user-row-status {
+  min-height: 13px;
+  margin-top: 7px;
+  font-size: 9px;
+}
+.admin-user-permission .switch input:disabled + .switch-slider {
+  opacity: .45;
+  cursor: not-allowed;
+}
+@media(max-width:760px) {
+  .topbar-actions .outline-btn {
+    padding: 8px 7px;
+    font-size: 9px;
+  }
+  .admin-users-toolbar {
+    align-items: flex-start;
+  }
+  .admin-user-permissions {
+    gap: 12px;
+  }
+}
