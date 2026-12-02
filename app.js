@@ -48,7 +48,7 @@ function mapBook(row) {
 
 function cover(book) {
   const image = book.coverUrl
-    ? `<img src="${escapeHtml(book.coverUrl)}" alt="ყდა: ${escapeHtml(book.title)}" style="width:100%;height:100%;object-fit:contain;background:#111318;padding:7px">`
+    ? `<img class="book-poster" src="${escapeHtml(book.coverUrl)}" alt="ყდა: ${escapeHtml(book.title)}">`
     : `<span class="cover-symbol">${escapeHtml(book.symbol || "✦")}</span><span class="cover-title">${escapeHtml(book.title)}</span><span class="cover-author">${escapeHtml(book.author)}</span>`;
   return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}</div>`;
 }
