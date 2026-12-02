@@ -1,0 +1,103 @@
+import { createClient } from "npm:@supabase/supabase-js@^2";
+import { corsHeaders } from "npm:@supabase/supabase-js@^2/cors";
+
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+
+  try {
+    const url = Deno.env.get("SUPABASE_URL");
+    const secretsRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const secretKey = secretsRaw ? JSON.parse(secretsRaw).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !secretKey) throw new Error("Server configuration is missing");
+
+    const admin = createClient(url, secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const authHeader = req.headers.get("Authorization") || "";
+    const accessToken = authHeader.replace(/^Bearer\\s+/i, "");
+    if (!accessToken || accessToken === authHeader) {
+      return reply({ error: "Sign in as an administrator" }, 401);
+    }
+
+    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+    if (authError || !authData?.user) return reply({ error: "Invalid or expired session" }, 401);
+
+    const { data: adminRecord, error: adminError } = await admin
+      .from("admin_users").select("user_id").eq("user_id", authData.user.id).maybeSingle();
+    if (adminError) throw adminError;
+    if (!adminRecord) return reply({ error: "Administrator permission required" }, 403);
+
+    const payload = await req.json();
+    if (payload?.action === "list") {
+      const allUsers = [];
+      for (let page = 1; page <= 20; page += 1) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error) throw error;
+        const pageUsers = data?.users || [];
+        allUsers.push(...pageUsers);
+        if (pageUsers.length < 1000) break;
+      }
+
+      const [{ data: accessRows, error: accessError }, { data: adminRows, error: adminRowsError }] =
+        await Promise.all([
+          admin.from("user_access").select("user_id, online_reading_enabled, download_enabled, updated_at"),
+          admin.from("admin_users").select("user_id"),
+        ]);
+      if (accessError) throw accessError;
+      if (adminRowsError) throw adminRowsError;
+
+      const accessById = new Map((accessRows || []).map((row) => [row.user_id, row]));
+      const adminIds = new Set((adminRows || []).map((row) => row.user_id));
+      const users = allUsers.map((user) => {
+        const access = accessById.get(user.id);
+        return {
+          id: user.id,
+          email: user.email || "",
+          created_at: user.created_at,
+          email_confirmed_at: user.email_confirmed_at,
+          online_reading_enabled: access?.online_reading_enabled === true,
+          download_enabled: access?.download_enabled === true,
+          is_admin: adminIds.has(user.id),
+        };
+      }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+
+      return reply({ users });
+    }
+
+    if (payload?.action === "update") {
+      const userId = String(payload.userId || "");
+      const onlineReadingEnabled = payload.onlineReadingEnabled;
+      const downloadEnabled = payload.downloadEnabled;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId) ||
+          typeof onlineReadingEnabled !== "boolean" || typeof downloadEnabled !== "boolean") {
+        return reply({ error: "Invalid user permissions" }, 400);
+      }
+
+      const { data: targetUser, error: targetError } = await admin.auth.admin.getUserById(userId);
+      if (targetError || !targetUser?.user) return reply({ error: "User not found" }, 404);
+
+      const { data, error } = await admin.from("user_access").upsert({
+        user_id: userId,
+        online_reading_enabled: onlineReadingEnabled,
+        download_enabled: downloadEnabled,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" }).select("user_id, online_reading_enabled, download_enabled, updated_at").single();
+      if (error) throw error;
+      return reply({ access: data });
+    }
+
+    return reply({ error: "Unknown action" }, 400);
+  } catch (error) {
+    console.error("manage-users error:", error);
+    return reply({ error: "Unable to manage users right now" }, 500);
+  }
+});
