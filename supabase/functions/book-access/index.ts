@@ -51,18 +51,27 @@ Deno.serve(async (req) => {
 
     let { data: book, error: bookError } = await admin
       .from("books")
-      .select("file_path, is_published, online_reading_enabled, download_enabled")
+      .select("file_path, is_published, online_reading_enabled, preview_enabled, download_enabled")
       .eq("id", bookId)
       .maybeSingle();
 
-    if (bookError && isMissingOnlineReadingColumn(bookError)) {
-      // Keep older database deployments working until the per-book migration is applied.
+    if (bookError && (isMissingOnlineReadingColumn(bookError) || isMissingPreviewColumn(bookError))) {
+      // Preserve compatibility until the per-book preview migration is applied.
       const legacyBook = await admin.from("books")
-        .select("file_path, is_published, download_enabled")
+        .select("file_path, is_published, online_reading_enabled, download_enabled")
         .eq("id", bookId)
         .maybeSingle();
-      if (legacyBook.error) throw legacyBook.error;
-      book = legacyBook.data;
+      if (legacyBook.error && isMissingOnlineReadingColumn(legacyBook.error)) {
+        const oldestBook = await admin.from("books")
+          .select("file_path, is_published, download_enabled")
+          .eq("id", bookId)
+          .maybeSingle();
+        if (oldestBook.error) throw oldestBook.error;
+        book = oldestBook.data;
+      } else {
+        if (legacyBook.error) throw legacyBook.error;
+        book = legacyBook.data;
+      }
       bookError = null;
     }
     if (bookError) throw bookError;
@@ -115,7 +124,8 @@ Deno.serve(async (req) => {
     let accessPath = book.file_path;
     // When preview mode is on, create a real five-page PDF derivative on the server.
     // The visitor receives a signed URL to the derivative, never the original PDF.
-    if (action === "read" && settings?.preview_enabled === true &&
+    const bookPreviewEnabled = book.preview_enabled !== false;
+    if (action === "read" && settings?.preview_enabled === true && bookPreviewEnabled &&
         String(book.file_path).toLowerCase().endsWith(".pdf")) {
       const { data: originalFile, error: originalError } = await admin.storage
         .from("book-files")
