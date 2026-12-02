@@ -49,6 +49,35 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+    // A valid signed-in account is required for every book-file request.
+    const authHeader = req.headers.get("Authorization") || "";
+    const accessToken = authHeader.replace(/^Bearer\\s+/i, "");
+    if (!accessToken || accessToken === authHeader) {
+      return new Response(JSON.stringify({ error: "Please sign in to access books" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+    if (authError || !authData?.user) {
+      return new Response(JSON.stringify({ error: "Your session is invalid or expired" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    const requesterId = authData.user.id;
+    const { data: adminRecord, error: adminCheckError } = await admin
+      .from("admin_users").select("user_id").eq("user_id", requesterId).maybeSingle();
+    if (adminCheckError) throw adminCheckError;
+    const requesterIsAdmin = Boolean(adminRecord);
+
+    let requesterAccess = null;
+    if (!requesterIsAdmin) {
+      const { data, error } = await admin.from("user_access")
+        .select("online_reading_enabled, download_enabled")
+        .eq("user_id", requesterId).maybeSingle();
+      if (error) throw error;
+      requesterAccess = data;
+    }
+
     let { data: book, error: bookError } = await admin
       .from("books")
       .select("file_path, is_published, online_reading_enabled, download_enabled")
@@ -101,8 +130,20 @@ Deno.serve(async (req) => {
     if (settingsError) throw settingsError;
 
     if (action === "read" &&
+        (!requesterIsAdmin && requesterAccess?.online_reading_enabled !== true)) {
+      return new Response(JSON.stringify({ error: "Your account does not have online reading permission" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    if (action === "read" &&
         (settings?.online_reading_enabled === false || book.online_reading_enabled === false)) {
       return new Response(JSON.stringify({ error: "Online reading is disabled" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+    if (action === "download" &&
+        (!requesterIsAdmin && requesterAccess?.download_enabled !== true)) {
+      return new Response(JSON.stringify({ error: "Your account does not have download permission" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
