@@ -1,10 +1,10 @@
 const starterBooks = [
- {id:"demo-1",title:"მარტოსული პლანეტა",author:"ნიკა ლომიძე",genre:"სამეცნიერო ფანტასტიკა",year:"2024",description:"მომავლის სამყაროში მოგზაურობა, სადაც ერთი აღმოჩენა კაცობრიობის ბედს ცვლის.",tone:"tone1",symbol:"✦",format:"EPUB"},
+ {id:"demo-1",title:"მარტოსული პლანეტა",author:"ნიკა ლომიძე",genre:"შემეცნებითი ფანტასტიკა",year:"2024",description:"მომავლის სამყაროში მოგზაურობა, სადაც ერთი აღმოჩენა კაცობრიობის ბედს ცვლის.",tone:"tone1",symbol:"✦",format:"EPUB"},
  {id:"demo-2",title:"ჩრდილის ქალაქი",author:"ანა ბერიძე",genre:"დეტექტივი",year:"2023",description:"ქალაქში მომხდარი უცნაური ამბები გამომძიებელს წარსულის საიდუმლოებამდე მიიყვანს.",tone:"tone2",symbol:"⌁",format:"PDF"},
  {id:"demo-3",title:"უკანასკნელი სიზმარი",author:"გიორგი ქავთარაძე",genre:"დრამა",year:"2022",description:"ემოციური ამბავი არჩევანზე, დანაკარგსა და მეორე შანსზე.",tone:"tone3",symbol:"☾",format:"EPUB"},
  {id:"demo-4",title:"მწვანე ჰორიზონტი",author:"მარიამ გელაშვილი",genre:"ფანტასტიკა",year:"2025",description:"ფანტასტიკური თავგადასავალი უცნობ მიწაზე, სადაც ბუნებას საკუთარი მეხსიერება აქვს.",tone:"tone4",symbol:"❋",format:"PDF"},
  {id:"demo-5",title:"მინის ოთახი",author:"დავით მაისურაძე",genre:"დეტექტივი",year:"2021",description:"დახურული ოთახის საიდუმლო, რომელშიც ყველა მოწმე რაღაცას მალავს.",tone:"tone5",symbol:"◇",format:"PDF"},
- {id:"demo-6",title:"დროის მიღმა",author:"ელენე ჯაფარიძე",genre:"სამეცნიერო ფანტასტიკა",year:"2024",description:"მეცნიერი ექსპერიმენტს ატარებს, რომელიც დროის აღქმას სამუდამოდ ცვლის.",tone:"tone6",symbol:"⌛",format:"EPUB"}
+ {id:"demo-6",title:"დროის მიღმა",author:"ელენე ჯაფარიძე",genre:"შემეცნებითი ფანტასტიკა",year:"2024",description:"მეცნიერი ექსპერიმენტს ატარებს, რომელიც დროის აღქმას სამუდამოდ ცვლის.",tone:"tone6",symbol:"⌛",format:"EPUB"}
 ];
 
 const config = window.SUPABASE_CONFIG || {};
@@ -52,7 +52,7 @@ function mapBook(row) {
     : null;
   return {
     id: row.id, title: row.title, author: row.author, description: row.description || "",
-    genre: row.genre || "სხვა", year: row.year || "", format: row.file_format || "PDF",
+    genre: row.genre === "შემეცნებითი ფანტასტიკა" ? "შემეცნებითი ფანტასტიკა" : (row.genre || "სხვა"), year: row.year || "", format: row.file_format || "PDF",
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
