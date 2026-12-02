@@ -132,9 +132,10 @@
 
 
 
-/* Slightly smaller hero headline to balance the animated book covers. */
+/* Slightly smaller hero headline and tighter spacing to the description. */
 .hero-copy h1 {
   font-size: clamp(43px, 5.4vw, 70px);
+  margin-bottom: 8px;
 }
 
 /* Homepage hero: three real Georgian book posters replace the CSS sample books. */
