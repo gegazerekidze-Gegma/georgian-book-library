@@ -46,14 +46,14 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as '
 begin
   insert into public.user_access (user_id, online_reading_enabled, download_enabled)
   values (new.id, false, false)
   on conflict (user_id) do nothing;
   return new;
 end;
-$;
+';
 
 drop trigger if exists on_auth_user_created_user_access on auth.users;
 create trigger on_auth_user_created_user_access
