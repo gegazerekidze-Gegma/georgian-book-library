@@ -19,6 +19,8 @@ const db = configured ? window.supabase.createClient(config.url, config.publisha
 let books = configured ? [] : starterBooks.map(book => ({...book}));
 let activeGenre = "ყველა";
 let downloadsEnabled = true;
+let onlineReadingEnabled = true;
+let onlineReadingSettingAvailable = true;
 let adminUser = null;
 let isAdmin = false;
 let loadingBooks = false;
@@ -83,14 +85,50 @@ function setNotice(element, message, isError = false) {
   element.classList.toggle("error", isError);
 }
 
+function isMissingOnlineReadingColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return error?.code === "42703" || error?.code === "PGRST204" ||
+    (message.includes("online_reading_enabled") &&
+      (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
+}
+
 async function loadSettings() {
   if (!db) return;
-  const {data, error} = await db.from("site_settings")
-    .select("downloads_enabled").eq("id", true).maybeSingle();
-  if (error) throw error;
+  let {data, error} = await db.from("site_settings")
+    .select("downloads_enabled, online_reading_enabled").eq("id", true).maybeSingle();
+
+  onlineReadingSettingAvailable = true;
+  if (error && isMissingOnlineReadingColumn(error)) {
+    // Keep the current site working until the one-time SQL migration is applied.
+    const fallback = await db.from("site_settings")
+      .select("downloads_enabled").eq("id", true).maybeSingle();
+    if (fallback.error) throw fallback.error;
+    data = fallback.data;
+    onlineReadingEnabled = true;
+    onlineReadingSettingAvailable = false;
+  } else if (error) {
+    throw error;
+  } else {
+    onlineReadingEnabled = data?.online_reading_enabled ?? true;
+  }
+
   downloadsEnabled = data?.downloads_enabled ?? true;
-  const toggle = document.querySelector("#downloadsToggle");
-  if (toggle) toggle.checked = downloadsEnabled;
+  const downloadToggle = document.querySelector("#downloadsToggle");
+  if (downloadToggle) downloadToggle.checked = downloadsEnabled;
+
+  const readToggle = document.querySelector("#onlineReadingToggle");
+  const readHelp = document.querySelector("#onlineReadingHelp");
+  if (readToggle) {
+    readToggle.checked = onlineReadingEnabled;
+    readToggle.disabled = !onlineReadingSettingAvailable;
+  }
+  if (readHelp && !onlineReadingSettingAvailable) {
+    readHelp.textContent = "ჩამრთველის გასააქტიურებლად ჯერ Supabase-ში საჭიროა ონლაინ წაკითხვის პარამეტრის დამატება.";
+  } else if (readHelp) {
+    readHelp.textContent = onlineReadingEnabled
+      ? "ონლაინ წაკითხვა ჩართულია — ვიზიტორებს წიგნების საიტიდან წაკითხვა შეუძლიათ."
+      : "გამორთვისას ვიზიტორები წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.";
+  }
 }
 
 async function loadBooks() {
@@ -177,12 +215,19 @@ async function openBook(id) {
   const book = books.find(item => String(item.id) === String(id));
   if (!book) return;
   const details = document.querySelector("#bookDetails");
+  const accessActions = [
+    onlineReadingEnabled
+      ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">ონლაინ წაკითხვა ↗</button>`
+      : "",
+    downloadsEnabled && book.downloadEnabled
+      ? `<button class="secondary-btn" type="button" data-book-action="download" data-id="${escapeHtml(book.id)}">ჩამოტვირთვა ↓</button>`
+      : ""
+  ].filter(Boolean);
   const actions = book.demo
     ? '<p class="muted">დემო ჩანაწერია და ფაილი ატვირთული არ არის.</p>'
-    : `<div class="detail-actions">
-        <button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">ონლაინ წაკითხვა ↗</button>
-        ${downloadsEnabled && book.downloadEnabled ? `<button class="secondary-btn" type="button" data-book-action="download" data-id="${escapeHtml(book.id)}">ჩამოტვირთვა ↓</button>` : ""}
-      </div>`;
+    : accessActions.length
+      ? `<div class="detail-actions">${accessActions.join("")}</div>`
+      : '<p class="muted">ონლაინ წაკითხვა და ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
       <div class="eyebrow">${escapeHtml(book.genre)} ${book.year ? "· " + escapeHtml(book.year) : ""}</div>
@@ -554,6 +599,31 @@ document.querySelector("#bookDetails").addEventListener("click", event => {
   const button = event.target.closest("[data-book-action]");
   if (button) handleBookAction(button);
 });
+document.querySelector("#onlineReadingToggle").addEventListener("change", async event => {
+  const toggle = event.currentTarget;
+  if (!onlineReadingSettingAvailable) {
+    toggle.checked = onlineReadingEnabled;
+    return alert("ონლაინ წაკითხვის ჩამრთველის გასააქტიურებლად ჯერ Supabase-ის SQL მიგრაცია უნდა შესრულდეს.");
+  }
+  const nextValue = toggle.checked;
+  toggle.disabled = true;
+  const {error} = await db.from("site_settings")
+    .update({online_reading_enabled:nextValue, updated_at:new Date().toISOString()})
+    .eq("id", true);
+  if (error) {
+    toggle.checked = onlineReadingEnabled;
+    toggle.disabled = false;
+    return alert("პარამეტრის შენახვა ვერ მოხერხდა: " + error.message);
+  }
+  onlineReadingEnabled = nextValue;
+  toggle.disabled = false;
+  document.querySelector("#onlineReadingHelp").textContent = onlineReadingEnabled
+    ? "ონლაინ წაკითხვა ჩართულია — ვიზიტორებს წიგნების საიტიდან წაკითხვა შეუძლიათ."
+    : "გამორთვისას ვიზიტორები წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.";
+  setNotice(document.querySelector("#uploadNotice"),
+    onlineReadingEnabled ? "ონლაინ წაკითხვა ჩართულია." : "ონლაინ წაკითხვა გამორთულია.");
+});
+
 document.querySelector("#downloadsToggle").addEventListener("change", async event => {
   const toggle = event.currentTarget;
   const {error} = await db.from("site_settings")
