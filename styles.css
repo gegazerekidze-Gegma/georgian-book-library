@@ -131,6 +131,12 @@
 }
 
 
+
+/* Slightly smaller hero headline to balance the animated book covers. */
+.hero-copy h1 {
+  font-size: clamp(43px, 5.4vw, 70px);
+}
+
 /* Homepage hero: three real Georgian book posters replace the CSS sample books. */
 .hero-art {
   height: 390px;
@@ -140,7 +146,7 @@
 
 .hero-posters {
   position: absolute;
-  inset: 12px 0 38px;
+  inset: 0 0 74px;
   --poster-offset: clamp(58px, 5vw, 76px);
 }
 
@@ -198,12 +204,16 @@
 }
 
 @media (max-width: 760px) {
+  .hero-copy h1 {
+    font-size: clamp(39px, 9.5vw, 46px);
+    letter-spacing: -3px;
+  }
   .hero-art {
     height: 320px;
     margin-top: 4px;
   }
   .hero-posters {
-    inset: 6px 0 36px;
+    inset: 0 0 58px;
     --poster-offset: clamp(50px, 16vw, 64px);
   }
   .hero-poster {
