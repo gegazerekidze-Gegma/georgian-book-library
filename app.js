@@ -318,6 +318,7 @@ async function loadSettings() {
     authorsPanelSettingAvailable = false;
     updateSettingsHelpState();
     siteSettingsLoaded = true;
+    render();
     console.error("site_settings row unavailable:", base.error || "No row for id=true");
     return;
   }
@@ -351,6 +352,7 @@ async function loadSettings() {
 
   updateSettingsHelpState();
   siteSettingsLoaded = true;
+  render();
 }
 
 async function saveGlobalSiteSetting({
