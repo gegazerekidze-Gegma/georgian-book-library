@@ -482,7 +482,20 @@ async function loadAdminUsers() {
   list.innerHTML = '<div class="empty">მომხმარებლები იტვირთება...</div>';
   notice.classList.add("hidden");
   try {
-    const {data, error} = await db.functions.invoke("manage-users", {body:{action:"list"}});
+    // Refresh the Supabase session before calling the protected Edge Function.
+    const {data: refreshed, error: refreshError} = await db.auth.refreshSession();
+    if (refreshError) {
+      throw new Error("ადმინისტრატორის სესია ვერ განახლდა. გამოდი ანგარიშიდან და თავიდან შედი. დეტალი: " + refreshError.message);
+    }
+    const accessToken = refreshed?.session?.access_token;
+    if (!accessToken) {
+      throw new Error("აქტიური სესია ვერ მოიძებნა. გამოდი ადმინისტრატორის ანგარიშიდან და თავიდან შედი.");
+    }
+
+    const {data, error} = await db.functions.invoke("manage-users", {
+      body:{action:"list"},
+      headers:{Authorization:"Bearer " + accessToken}
+    });
     if (error) {
       let detail = error.message || "Edge Function request failed";
       try {
