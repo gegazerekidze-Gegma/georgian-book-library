@@ -293,7 +293,7 @@
   }
 
   .catalog.section {
-    padding-top: 55px;
+    padding-top: 43px;
   }
 }
 
@@ -303,7 +303,7 @@
   }
 
   .catalog.section {
-    padding-top: 48px;
+    padding-top: 40px;
   }
 }
 
@@ -377,4 +377,9 @@
     font-size: 9px;
     padding: 8px 6px;
   }
+}
+
+/* Keep the catalog title aligned after removing its eyebrow label. */
+.catalog .section-head h2 {
+  margin-top: 0;
 }
