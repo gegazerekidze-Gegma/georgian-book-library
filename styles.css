@@ -384,3 +384,18 @@
 .catalog .section-head h2 {
   margin-top: 0;
 }
+
+/* Lift the hero text block further while keeping a safe gap below the header. */
+.hero-copy {
+  transform: translateY(-44px);
+}
+
+.hero-copy h1 {
+  margin-bottom: 0;
+}
+
+@media (max-width: 760px) {
+  .hero-copy {
+    transform: translateY(-24px);
+  }
+}
