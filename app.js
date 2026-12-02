@@ -22,6 +22,9 @@ let downloadsEnabled = true;
 let onlineReadingEnabled = true;
 let onlineReadingSettingAvailable = true;
 let perBookReadingSettingAvailable = true;
+let previewEnabled = false;
+let previewSettingAvailable = true;
+let activeReader = null;
 let adminUser = null;
 let isAdmin = false;
 let loadingBooks = false;
@@ -159,6 +162,13 @@ function isMissingOnlineReadingColumn(error) {
       (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
 }
 
+function isMissingPreviewColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return error?.code === "42703" || error?.code === "PGRST204" ||
+    (message.includes("preview_enabled") &&
+      (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
+}
+
 async function loadSettings() {
   if (!db) return;
   let {data, error} = await db.from("site_settings")
@@ -196,8 +206,31 @@ async function loadSettings() {
       ? "ონლაინ წაკითხვა ჩართულია — ვიზიტორებს წიგნების საიტიდან წაკითხვა შეუძლიათ."
       : "გამორთვისას ვიზიტორები წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.";
   }
-}
 
+  const previewResult = await db.from("site_settings")
+    .select("preview_enabled").eq("id", true).maybeSingle();
+  previewSettingAvailable = true;
+  if (previewResult.error && isMissingPreviewColumn(previewResult.error)) {
+    previewEnabled = false;
+    previewSettingAvailable = false;
+  } else if (previewResult.error) {
+    throw previewResult.error;
+  } else {
+    previewEnabled = previewResult.data?.preview_enabled ?? false;
+  }
+
+  const previewToggle = document.querySelector("#previewToggle");
+  const previewHelp = document.querySelector("#previewHelp");
+  if (previewToggle) {
+    previewToggle.checked = previewEnabled;
+    previewToggle.disabled = !previewSettingAvailable;
+  }
+  if (previewHelp) {
+    previewHelp.textContent = !previewSettingAvailable
+      ? "ჩამრთველის გასააქტიურებლად Supabase-ში ჯერ 2-გვერდიანი გადახედვის SQL მიგრაცია უნდა გაუშვა."
+      : "ჩართვისას ონლაინ მკითხველში გამოჩნდება მხოლოდ პირველი 2 გვერდი. გამორთვისას წიგნი სრულად გაიხსნება.";
+  }
+}
 async function loadBooks() {
   if (!db) return;
   if (loadingBooks) return;
@@ -303,7 +336,7 @@ async function openBook(id) {
   const details = document.querySelector("#bookDetails");
   const accessActions = [
     onlineReadingEnabled && book.onlineReadingEnabled !== false
-      ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">ონლაინ წაკითხვა ↗</button>`
+      ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">${previewEnabled ? "გადახედვა (2 გვერდი) ↗" : "ონლაინ წაკითხვა ↗"}</button>`
       : "",
     downloadsEnabled && book.downloadEnabled
       ? `<button class="secondary-btn" type="button" data-book-action="download" data-id="${escapeHtml(book.id)}">ჩამოტვირთვა ↓</button>`
@@ -330,31 +363,177 @@ async function getBookAccess(bookId, action) {
   return data.url;
 }
 
+async function openReader(book, url) {
+  const dialog = document.querySelector("#readerDialog");
+  const title = document.querySelector("#readerTitle");
+  const mode = document.querySelector("#readerMode");
+  const status = document.querySelector("#readerStatus");
+  const pdfReader = document.querySelector("#pdfReader");
+  const epubReader = document.querySelector("#epubReader");
+  const controls = document.querySelector("#readerControls");
+  const canvas = document.querySelector("#readerCanvas");
+
+  if (bookDialog.open) bookDialog.close();
+  title.textContent = book.title || "წიგნი";
+  mode.textContent = previewEnabled ? "2-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
+  status.textContent = "წიგნი იტვირთება...";
+  status.classList.remove("hidden", "error");
+  pdfReader.classList.add("hidden");
+  epubReader.classList.add("hidden");
+  controls.classList.add("hidden");
+  document.querySelector("#epubViewer").innerHTML = "";
+  canvas.width = 0;
+  canvas.height = 0;
+  if (!dialog.open) dialog.showModal();
+
+  try {
+    if (book.format === "PDF") {
+      if (!window.pdfjsLib) throw new Error("PDF მკითხველის ჩატვირთვა ვერ მოხერხდა.");
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf = await window.pdfjsLib.getDocument({url}).promise;
+      const totalPages = previewEnabled ? Math.min(2, pdf.numPages) : pdf.numPages;
+      activeReader = {type:"pdf", pdf, page:1, totalPages, preview:previewEnabled};
+      pdfReader.classList.remove("hidden");
+      controls.classList.remove("hidden");
+      status.classList.add("hidden");
+      await renderPdfPage(1);
+      updateReaderControls();
+      return;
+    }
+
+    if (book.format === "EPUB") {
+      if (typeof window.ePub !== "function") throw new Error("EPUB მკითხველის ჩატვირთვა ვერ მოხერხდა.");
+      const epubBook = window.ePub(url);
+      const rendition = epubBook.renderTo("epubViewer", {
+        width:"100%", height:"100%", spread:"none", flow:"paginated"
+      });
+      activeReader = {type:"epub", book:epubBook, rendition, page:1, preview:previewEnabled};
+      await rendition.display();
+      epubReader.classList.remove("hidden");
+      controls.classList.remove("hidden");
+      status.classList.add("hidden");
+      updateReaderControls();
+      return;
+    }
+
+    throw new Error("ამ წიგნის ფორმატი არ არის მხარდაჭერილი.");
+  } catch (error) {
+    console.error("Reader error:", error);
+    status.textContent = error.message || "წიგნის გახსნა ვერ მოხერხდა.";
+    status.classList.remove("hidden");
+    status.classList.add("error");
+    controls.classList.add("hidden");
+  }
+}
+
+async function renderPdfPage(pageNumber) {
+  if (!activeReader || activeReader.type !== "pdf") return;
+  const page = await activeReader.pdf.getPage(pageNumber);
+  const canvas = document.querySelector("#readerCanvas");
+  const frame = document.querySelector("#pdfReader");
+  const baseViewport = page.getViewport({scale:1});
+  const availableWidth = Math.max(320, frame.clientWidth - 36);
+  const scale = Math.min(1.7, availableWidth / baseViewport.width);
+  const viewport = page.getViewport({scale});
+  const outputScale = window.devicePixelRatio || 1;
+  const context = canvas.getContext("2d");
+
+  canvas.width = Math.ceil(viewport.width * outputScale);
+  canvas.height = Math.ceil(viewport.height * outputScale);
+  canvas.style.width = `${Math.ceil(viewport.width)}px`;
+  canvas.style.height = `${Math.ceil(viewport.height)}px`;
+  context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
+  await page.render({canvasContext:context, viewport}).promise;
+}
+
+function updateReaderControls() {
+  if (!activeReader) return;
+  const previous = document.querySelector("#readerPrev");
+  const next = document.querySelector("#readerNext");
+  const label = document.querySelector("#readerPageLabel");
+  previous.disabled = activeReader.page <= 1;
+  if (activeReader.type === "pdf") {
+    next.disabled = activeReader.page >= activeReader.totalPages;
+    label.textContent = activeReader.preview
+      ? `გვერდი ${activeReader.page} / ${activeReader.totalPages} · გადახედვა`
+      : `გვერდი ${activeReader.page} / ${activeReader.totalPages}`;
+  } else {
+    next.disabled = activeReader.preview && activeReader.page >= 2;
+    label.textContent = activeReader.preview
+      ? `ეკრანი ${activeReader.page} / 2 · გადახედვა`
+      : `ეკრანი ${activeReader.page} · სრული წაკითხვა`;
+  }
+}
+
+async function changeReaderPage(direction) {
+  if (!activeReader) return;
+  const reader = activeReader;
+  if (direction > 0 && reader.preview && reader.page >= 2) return;
+  if (reader.type === "pdf" && direction > 0 && reader.page >= reader.totalPages) return;
+  if (direction < 0 && reader.page <= 1) return;
+
+  const previous = document.querySelector("#readerPrev");
+  const next = document.querySelector("#readerNext");
+  previous.disabled = true;
+  next.disabled = true;
+  try {
+    const nextPage = reader.page + direction;
+    if (reader.type === "pdf") {
+      await renderPdfPage(nextPage);
+    } else {
+      if (direction > 0) await reader.rendition.next();
+      else await reader.rendition.prev();
+    }
+    if (activeReader !== reader) return;
+    reader.page = nextPage;
+    updateReaderControls();
+  } catch (error) {
+    console.error("Reader navigation error:", error);
+    document.querySelector("#readerStatus").textContent = "გვერდის გახსნა ვერ მოხერხდა.";
+    document.querySelector("#readerStatus").classList.remove("hidden");
+  } finally {
+    if (activeReader === reader) updateReaderControls();
+  }
+}
+
+async function closeReader() {
+  const reader = activeReader;
+  activeReader = null;
+  document.querySelector("#epubViewer").innerHTML = "";
+  const canvas = document.querySelector("#readerCanvas");
+  canvas.width = 0;
+  canvas.height = 0;
+  if (!reader) return;
+  try {
+    if (reader.type === "pdf") await reader.pdf.destroy();
+    if (reader.type === "epub") reader.book.destroy();
+  } catch (error) {
+    console.warn("Reader cleanup:", error);
+  }
+}
+
 async function handleBookAction(button) {
   const {id, bookAction} = button.dataset;
   const book = books.find(item => String(item.id) === String(id));
   if (!book || !db) return;
-  const popup = bookAction === "read" ? window.open("about:blank", "_blank") : null;
   button.disabled = true;
   const original = button.textContent;
   button.textContent = "იტვირთება...";
   try {
     const url = await getBookAccess(id, bookAction);
     if (bookAction === "read") {
-      if (popup) popup.location = url;
-      else window.location.href = url;
+      await openReader(book, url);
     } else {
       window.location.href = url;
     }
   } catch (error) {
-    if (popup) popup.close();
     alert(error.message || "ფაილის გახსნა ვერ მოხერხდა.");
   } finally {
     button.disabled = false;
     button.textContent = original;
   }
 }
-
 function renderAdminBooks() {
   const list = document.querySelector("#adminBookList");
   list.innerHTML = books.map(book => `
@@ -717,6 +896,31 @@ document.querySelector("#onlineReadingToggle").addEventListener("change", async 
     onlineReadingEnabled ? "ონლაინ წაკითხვა ჩართულია." : "ონლაინ წაკითხვა გამორთულია.");
 });
 
+document.querySelector("#previewToggle").addEventListener("change", async event => {
+  const toggle = event.currentTarget;
+  if (!previewSettingAvailable) {
+    toggle.checked = false;
+    return alert("ჯერ Supabase-ში 2-გვერდიანი გადახედვის SQL მიგრაცია უნდა შესრულდეს.");
+  }
+  const nextValue = toggle.checked;
+  toggle.disabled = true;
+  const {error} = await db.from("site_settings")
+    .update({preview_enabled:nextValue, updated_at:new Date().toISOString()})
+    .eq("id", true);
+  if (error) {
+    toggle.checked = previewEnabled;
+    toggle.disabled = false;
+    return alert("პარამეტრის შენახვა ვერ მოხერხდა: " + error.message);
+  }
+  previewEnabled = nextValue;
+  toggle.disabled = false;
+  document.querySelector("#previewHelp").textContent = previewEnabled
+    ? "გადახედვის რეჟიმი ჩართულია — ონლაინ მკითხველში მხოლოდ პირველი 2 გვერდი გამოჩნდება."
+    : "გადახედვის რეჟიმი გამორთულია — წიგნი სრულად გაიხსნება.";
+  setNotice(document.querySelector("#uploadNotice"),
+    previewEnabled ? "2-გვერდიანი გადახედვა ჩართულია." : "2-გვერდიანი გადახედვა გამორთულია.");
+});
+
 document.querySelector("#downloadsToggle").addEventListener("change", async event => {
   const toggle = event.currentTarget;
   const {error} = await db.from("site_settings")
@@ -730,6 +934,9 @@ document.querySelector("#downloadsToggle").addEventListener("change", async even
   setNotice(document.querySelector("#uploadNotice"),
     downloadsEnabled ? "ჩამოტვირთვა ჩართულია." : "ჩამოტვირთვა გამორთულია.");
 });
+document.querySelector("#readerPrev").addEventListener("click", () => changeReaderPage(-1));
+document.querySelector("#readerNext").addEventListener("click", () => changeReaderPage(1));
+document.querySelector("#readerDialog").addEventListener("close", closeReader);
 document.querySelectorAll("[data-close]").forEach(button =>
   button.addEventListener("click", () => document.getElementById(button.dataset.close).close())
 );
