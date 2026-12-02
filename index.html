@@ -116,6 +116,10 @@
             <label class="switch"><input id="addOnlineReadingToggle" name="onlineReadingEnabled" type="checkbox" checked aria-label="ონლაინ წაკითხვის დაშვება"><span class="switch-slider"></span></label>
           </div>
           <div class="setting-row">
+            <div><b>5-გვერდიანი გადახედვის დაშვება</b><p class="muted" id="addPreviewHelp">ჩართვისას, თუ საიტის საერთო გადახედვა ჩართულია, ამ წიგნზე მხოლოდ პირველი 5 გვერდი გამოჩნდება.</p></div>
+            <label class="switch"><input id="addPreviewToggle" name="previewEnabled" type="checkbox" checked aria-label="5-გვერდიანი გადახედვის დაშვება"><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
             <div><b>ჩამოტვირთვის დაშვება</b><p class="muted">ამ წიგნის ფაილის ჩამოტვირთვა შესაძლებელი იქნება.</p></div>
             <label class="switch"><input name="downloadEnabled" type="checkbox" checked aria-label="ჩამოტვირთვის დაშვება"><span class="switch-slider"></span></label>
           </div>
@@ -180,6 +184,10 @@
       <label class="publish-label">
         <input name="downloadEnabled" type="checkbox">
         ამ წიგნის ჩამოტვირთვის დაშვება
+      </label>
+      <label class="publish-label">
+        <input name="previewEnabled" type="checkbox" checked>
+        ამ წიგნზე 5-გვერდიანი გადახედვის დაშვება
       </label>
 
       <div id="editBookNotice" class="notice hidden" role="status"></div>
