@@ -506,6 +506,8 @@ function renderAdminUsers() {
     const downloadChecked = user.download_enabled ? " checked" : "";
     const disabled = user.is_admin ? " disabled" : "";
     const adminLabel = user.is_admin ? '<span class="admin-user-role">ადმინისტრატორი · სრული წვდომა</span>' : "";
+    const deleteButton = user.is_admin ? "" :
+      '<button type="button" class="admin-user-delete" data-delete-user="' + escapeHtml(user.id) + '">მომხმარებლის წაშლა</button>';
     return '<article class="admin-user-row" data-user-id="' + escapeHtml(user.id) + '">' +
       '<div class="admin-user-heading"><b>' + escapeHtml(user.email || "ელფოსტა უცნობია") + '</b>' +
       '<small>' + created + ' · ' + confirmed + '</small>' + adminLabel + '</div>' +
@@ -517,6 +519,7 @@ function renderAdminUsers() {
           '<span class="switch"><input type="checkbox" data-user-permission="downloadEnabled"' + downloadChecked + disabled + ' aria-label="ჩამოტვირთვის უფლება"><span class="switch-slider"></span></span>' +
         '</label>' +
       '</div>' +
+      '<div class="admin-user-management">' + deleteButton + '</div>' +
       '<div class="admin-user-row-status muted" aria-live="polite"></div>' +
     '</article>';
   }).join("");
@@ -557,6 +560,45 @@ async function saveUserPermission(event) {
     setNotice(document.querySelector("#adminUsersNotice"), error.message || "უფლების შეცვლა ვერ მოხერხდა.", true);
   } finally {
     if (!user.is_admin) row.querySelectorAll("[data-user-permission]").forEach(input => input.disabled = false);
+  }
+}
+
+
+async function deleteRegisteredUser(event) {
+  const button = event.target.closest("[data-delete-user]");
+  if (!button || !isAdmin) return;
+
+  const userId = button.dataset.deleteUser;
+  const user = adminUsers.find(item => item.id === userId);
+  if (!user || user.is_admin) return;
+
+  const email = user.email || "ამ მომხმარებელს";
+  const accepted = confirm(
+    `ნამდვილად წავშალოთ ${email}?\\n\\nანგარიში და მისი წვდომის უფლებები სამუდამოდ წაიშლება. ამ მოქმედების გაუქმება შეუძლებელია.`
+  );
+  if (!accepted) return;
+
+  button.disabled = true;
+  button.textContent = "იშლება...";
+  try {
+    const {data, error} = await db.functions.invoke("manage-users", {
+      body:{action:"delete", userId}
+    });
+    if (error) throw error;
+    if (!data?.deleted) throw new Error("მომხმარებლის წაშლა ვერ დადასტურდა.");
+
+    adminUsers = adminUsers.filter(item => item.id !== userId);
+    renderAdminUsers();
+    setNotice(document.querySelector("#adminUsersNotice"), `მომხმარებელი ${email} წარმატებით წაიშალა.`);
+  } catch (error) {
+    console.error("Could not delete registered user:", error);
+    button.disabled = false;
+    button.textContent = "მომხმარებლის წაშლა";
+    setNotice(
+      document.querySelector("#adminUsersNotice"),
+      error.message || "მომხმარებლის წაშლა ვერ მოხერხდა.",
+      true
+    );
   }
 }
 
@@ -1205,6 +1247,7 @@ document.querySelector("#userRegisterButton").addEventListener("click", register
 document.querySelector("#userLogout").addEventListener("click", logoutUser);
 document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdminUsers);
 document.querySelector("#adminUserList").addEventListener("change", saveUserPermission);
+document.querySelector("#adminUserList").addEventListener("click", deleteRegisteredUser);
 document.querySelectorAll(".admin-tab").forEach(button =>
   button.addEventListener("click", () => showAdminTab(button.dataset.tab))
 );
