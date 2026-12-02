@@ -1169,8 +1169,8 @@ async function submitAdminLogin(event) {
     if (error) throw error;
     const allowed = await getAdminRecord(data.user);
     if (!allowed) {
-      await db.auth.signOut();
-      throw new Error("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.");
+      showAdminLogin("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.", true);
+      return;
     }
     adminUser = data.user;
     isAdmin = true;
