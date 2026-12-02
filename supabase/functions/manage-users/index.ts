@@ -126,6 +126,7 @@ Deno.serve(async (req) => {
     return reply({ error: "Unknown action" }, 400);
   } catch (error) {
     console.error("manage-users error:", error);
-    return reply({ error: "Unable to manage users right now" }, 500);
+    const detail = error instanceof Error ? error.message : String(error || "Unknown error");
+    return reply({ error: detail || "Unknown error" }, 500);
   }
 });
