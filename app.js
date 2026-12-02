@@ -18,6 +18,7 @@ const db = configured ? window.supabase.createClient(config.url, config.publisha
 
 let books = configured ? [] : starterBooks.map(book => ({...book}));
 let activeGenre = "ყველა";
+let activeAuthor = "";
 let downloadsEnabled = true;
 let onlineReadingEnabled = true;
 let onlineReadingSettingAvailable = true;
@@ -138,23 +139,37 @@ function render() {
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
   const filtered = visibleBooks.filter(book =>
     (activeGenre === "ყველა" || book.genre === activeGenre) &&
+    (!activeAuthor || book.author === activeAuthor) &&
     (`${book.title} ${book.author} ${book.genre}`).toLocaleLowerCase().includes(query)
   );
+
   grid.innerHTML = filtered.map(book => `
     <article class="book-card" data-id="${escapeHtml(book.id)}">
       ${cover(book)}
       <div class="book-info">
-        <h3>${escapeHtml(book.title)}</h3><p>${escapeHtml(book.author)}</p>
-        <div class="book-tags"><span>${escapeHtml(book.genre)}</span></div>
+        <h3>${escapeHtml(book.title)}</h3>
+        <button class="book-author-filter" type="button" data-author-filter="${escapeHtml(book.author)}"
+          aria-label="აჩვენე ${escapeHtml(book.author)}-ის წიგნები">${escapeHtml(book.author)}</button>
+        <div class="book-tags">
+          <button class="book-genre-filter" type="button" data-genre-filter="${escapeHtml(book.genre)}"
+            aria-label="აჩვენე ჟანრი: ${escapeHtml(book.genre)}">${escapeHtml(book.genre)}</button>
+        </div>
       </div>
     </article>`).join("");
+
   document.querySelector("#count").textContent = `${filtered.length} წიგნი`;
   document.querySelector("#empty").classList.toggle("hidden", filtered.length !== 0);
-  grid.querySelectorAll(".book-card").forEach(card =>
-    card.addEventListener("click", () => openBook(card.dataset.id))
-  );
-}
 
+  const activeFilter = document.querySelector("#activeFilter");
+  if (activeAuthor) {
+    activeFilter.innerHTML = `<span>ავტორი: <b>${escapeHtml(activeAuthor)}</b></span><button type="button" data-clear-filter>ფილტრის მოხსნა ×</button>`;
+  } else if (activeGenre !== "ყველა") {
+    activeFilter.innerHTML = `<span>ჟანრი: <b>${escapeHtml(activeGenre)}</b></span><button type="button" data-clear-filter>ფილტრის მოხსნა ×</button>`;
+  } else {
+    activeFilter.innerHTML = "";
+  }
+  activeFilter.classList.toggle("hidden", !activeAuthor && activeGenre === "ყველა");
+}
 function setNotice(element, message, isError = false) {
   element.textContent = message;
   element.classList.remove("hidden");
@@ -1370,6 +1385,42 @@ filters.addEventListener("click", event => {
   const button = event.target.closest(".filter");
   if (!button) return;
   activeGenre = button.dataset.genre;
+  activeAuthor = "";
+  render();
+});
+
+grid.addEventListener("click", event => {
+  const authorButton = event.target.closest("[data-author-filter]");
+  if (authorButton) {
+    event.preventDefault();
+    event.stopPropagation();
+    activeAuthor = authorButton.dataset.authorFilter;
+    activeGenre = "ყველა";
+    search.value = "";
+    render();
+    return;
+  }
+
+  const genreButton = event.target.closest("[data-genre-filter]");
+  if (genreButton) {
+    event.preventDefault();
+    event.stopPropagation();
+    activeGenre = genreButton.dataset.genreFilter;
+    activeAuthor = "";
+    search.value = "";
+    render();
+    return;
+  }
+
+  const card = event.target.closest(".book-card");
+  if (card) openBook(card.dataset.id);
+});
+
+document.querySelector("#activeFilter").addEventListener("click", event => {
+  if (!event.target.closest("[data-clear-filter]")) return;
+  activeGenre = "ყველა";
+  activeAuthor = "";
+  search.value = "";
   render();
 });
 search.addEventListener("input", render);

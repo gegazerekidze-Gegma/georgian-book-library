@@ -1217,3 +1217,53 @@ body {
     font-size: 10px;
   }
 }
+
+
+/* Clickable author and genre filters in the live Supabase-backed catalog */
+.book-author-filter,
+.book-genre-filter{
+  border:0;
+  background:transparent;
+  padding:0;
+  color:var(--muted);
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.book-author-filter{
+  display:inline-block;
+  margin-top:6px;
+  font-size:11px;
+}
+.book-author-filter:hover,
+.book-genre-filter:hover{
+  color:var(--lime);
+  text-decoration:underline;
+}
+.book-tags .book-genre-filter{
+  font-size:10px;
+  color:#c6f36a;
+}
+.active-filter{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:-8px 0 18px;
+  color:var(--muted);
+  font-size:11px;
+}
+.active-filter b{
+  color:var(--text);
+  font-weight:600;
+}
+.active-filter button{
+  border:1px solid var(--line);
+  background:#1b1e24;
+  color:var(--lime);
+  border-radius:20px;
+  padding:6px 10px;
+  font:inherit;
+  font-size:10px;
+  cursor:pointer;
+}
+.active-filter button:hover{border-color:var(--lime)}

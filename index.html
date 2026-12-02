@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101114">
-  <title>Gegabooks — ქართული ელექტრონული ბიბლიოთეკა</title>
+  <title>GegaEbooks — ქართული ელექტრონული ბიბლიოთეკა</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#"><span class="brand-mark">G</span><span><b>Gegabooks</b></span></a>
+    <a class="brand" href="#"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
     <nav><a href="#about">ჩვენ შესახებ</a></nav>
     <div class="topbar-actions">
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
@@ -39,6 +39,7 @@
 
     <section class="catalog section" id="catalog">
       <div class="filters" id="filters"></div>
+      <div class="active-filter hidden" id="activeFilter" aria-live="polite"></div>
       <div class="catalog-meta"><span id="count">იტვირთება...</span><span>დალაგებულია: <b>ახლად დამატებული</b></span></div>
       <div class="book-grid" id="bookGrid"></div>
       <div class="empty hidden" id="empty">ამ ძიებით წიგნი ვერ მოიძებნა.</div>
@@ -49,7 +50,7 @@
     </section>
   </main>
 
-  <footer><a class="brand" href="#"><span class="brand-mark">G</span><span><b>Gegabooks</b></span></a><span>გეგა ზერეკიძე · © 2026 · ქართული ელექტრონული ბიბლიოთეკა</span><a href="#catalog">ზემოთ ↑</a></footer>
+  <footer><a class="brand" href="#"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a><span>გეგა ზერეკიძე · © 2026 · ქართული ელექტრონული ბიბლიოთეკა</span><a href="#catalog">ზემოთ ↑</a></footer>
 
   <dialog id="readerDialog" class="dialog reader-dialog">
     <div id="readerFullscreenStage" class="reader-fullscreen-stage">
