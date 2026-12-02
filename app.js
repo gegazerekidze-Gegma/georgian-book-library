@@ -446,7 +446,7 @@ async function openReader(book, url) {
 
   if (bookDialog.open) bookDialog.close();
   title.textContent = book.title || "წიგნი";
-  mode.textContent = previewEnabled ? "2-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
+  mode.textContent = previewEnabled ? "5-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
   status.textContent = "წიგნი იტვირთება...";
   status.classList.remove("hidden", "error");
   pdfReader.classList.add("hidden");
@@ -463,7 +463,7 @@ async function openReader(book, url) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const pdf = await window.pdfjsLib.getDocument({url, disableRange:true, disableStream:true}).promise;
-      const totalPages = previewEnabled ? Math.min(2, pdf.numPages) : pdf.numPages;
+      const totalPages = previewEnabled ? Math.min(5, pdf.numPages) : pdf.numPages;
       activeReader = {type:"pdf", pdf, page:1, totalPages, preview:previewEnabled};
       pdfReader.classList.remove("hidden");
       controls.classList.remove("hidden");
@@ -486,7 +486,7 @@ async function openReader(book, url) {
       };
 
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
-      // including keyboard/swipe navigation, and stop after the first two views.
+      // including keyboard/swipe navigation, and stop after the first five views.
       rendition.on("relocated", location => {
         const reader = activeReader;
         if (!reader || reader.rendition !== rendition || !reader.preview) return;
@@ -499,20 +499,20 @@ async function openReader(book, url) {
           return;
         }
 
-        if (reader.allowedCfis.length < 2) {
+        if (reader.allowedCfis.length < 5) {
           reader.allowedCfis.push(cfi);
           reader.page = reader.allowedCfis.length;
           updateReaderControls();
           return;
         }
 
-        // The embedded EPUB view itself cannot advance into a third location.
+        // The embedded EPUB view itself cannot advance beyond the fifth location.
         if (!reader.rejectingNavigation) {
           reader.rejectingNavigation = true;
-          rendition.display(reader.allowedCfis[1]).finally(() => {
+          rendition.display(reader.allowedCfis[reader.allowedCfis.length - 1]).finally(() => {
             reader.rejectingNavigation = false;
             if (activeReader === reader) {
-              reader.page = 2;
+              reader.page = 5;
               updateReaderControls();
             }
           });
@@ -571,9 +571,9 @@ function updateReaderControls() {
       ? `გვერდი ${activeReader.page} / ${activeReader.totalPages} · გადახედვა`
       : `გვერდი ${activeReader.page} / ${activeReader.totalPages}`;
   } else {
-    next.disabled = activeReader.preview && activeReader.page >= 2;
+    next.disabled = activeReader.preview && activeReader.page >= 5;
     label.textContent = activeReader.preview
-      ? `ეკრანი ${activeReader.page} / 2 · გადახედვა`
+      ? `ეკრანი ${activeReader.page} / 5 · გადახედვა`
       : `ეკრანი ${activeReader.page} · სრული წაკითხვა`;
   }
 }
@@ -1004,7 +1004,7 @@ document.querySelector("#previewToggle").addEventListener("change", async event 
     nextValue,
     previousValue:previewEnabled,
     toggle,
-    label:"2-გვერდიანი გადახედვა",
+    label:"5-გვერდიანი გადახედვა",
     onSaved:value => { previewEnabled = value; }
   });
 });
