@@ -29,6 +29,10 @@ let activeReader = null;
 let readerResizeTimer = null;
 let adminUser = null;
 let isAdmin = false;
+let currentUser = null;
+let currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
+let userAccessReady = false;
+let adminUsers = [];
 let loadingBooks = false;
 const grid = document.querySelector("#bookGrid");
 const filters = document.querySelector("#filters");
@@ -347,6 +351,207 @@ async function getAdminRecord(user) {
   return Boolean(data);
 }
 
+async function refreshCurrentUser(user) {
+  currentUser = user || null;
+  currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
+  userAccessReady = !currentUser;
+  isAdmin = false;
+  adminUser = null;
+
+  if (currentUser) {
+    try {
+      const allowed = await getAdminRecord(currentUser);
+      const {data, error} = await db.from("user_access")
+        .select("online_reading_enabled, download_enabled")
+        .eq("user_id", currentUser.id).maybeSingle();
+      if (error) throw error;
+      isAdmin = allowed;
+      adminUser = allowed ? currentUser : null;
+      currentUserAccess = {
+        onlineReadingEnabled: allowed || data?.online_reading_enabled === true,
+        downloadEnabled: allowed || data?.download_enabled === true
+      };
+    } catch (error) {
+      console.error("Could not load account permissions:", error);
+      currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
+    }
+    userAccessReady = true;
+  }
+  renderAccountState();
+}
+
+function renderAccountState() {
+  const button = document.querySelector("#userAccountOpen");
+  const loggedOut = document.querySelector("#accountLoggedOut");
+  const loggedIn = document.querySelector("#accountLoggedIn");
+  if (!button || !loggedOut || !loggedIn) return;
+
+  button.textContent = currentUser ? "ჩემი ანგარიში" : "შესვლა";
+  loggedOut.classList.toggle("hidden", Boolean(currentUser));
+  loggedIn.classList.toggle("hidden", !currentUser);
+
+  if (currentUser) {
+    document.querySelector("#userSignedInAs").textContent = currentUser.email || "მომხმარებელი";
+    const summary = document.querySelector("#userAccessSummary");
+    if (isAdmin) {
+      summary.textContent = "ადმინისტრატორის ანგარიში — სრული წვდომა.";
+    } else if (!userAccessReady) {
+      summary.textContent = "უფლებები იტვირთება...";
+    } else {
+      summary.textContent =
+        "ონლაინ კითხვა: " + (currentUserAccess.onlineReadingEnabled ? "ჩართულია" : "არ არის ჩართული") +
+        " · ჩამოტვირთვა: " + (currentUserAccess.downloadEnabled ? "ჩართულია" : "არ არის ჩართული");
+    }
+  }
+}
+
+function openAccountDialog() {
+  renderAccountState();
+  document.querySelector("#accountNotice").classList.add("hidden");
+  document.querySelector("#accountDialog").showModal();
+}
+
+async function submitUserLogin(event) {
+  event.preventDefault();
+  if (!configured) return setNotice(document.querySelector("#accountNotice"), "Supabase ჯერ კონფიგურირებული არ არის.", true);
+  const email = document.querySelector("#userEmail").value.trim();
+  const password = document.querySelector("#userPassword").value;
+  const submit = event.currentTarget.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  try {
+    const {data, error} = await db.auth.signInWithPassword({email, password});
+    if (error) throw error;
+    await refreshCurrentUser(data.user);
+    document.querySelector("#userPassword").value = "";
+    setNotice(document.querySelector("#accountNotice"), "ანგარიშში წარმატებით შეხვედი.");
+  } catch (error) {
+    setNotice(document.querySelector("#accountNotice"), error.message || "შესვლა ვერ მოხერხდა.", true);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function registerUser() {
+  if (!configured) return setNotice(document.querySelector("#accountNotice"), "Supabase ჯერ კონფიგურირებული არ არის.", true);
+  const email = document.querySelector("#userEmail").value.trim();
+  const password = document.querySelector("#userPassword").value;
+  if (!email || password.length < 6) {
+    return setNotice(document.querySelector("#accountNotice"), "შეიყვანე სწორი ელფოსტა და მინიმუმ 6-სიმბოლოიანი პაროლი.", true);
+  }
+
+  const button = document.querySelector("#userRegisterButton");
+  button.disabled = true;
+  try {
+    const {data, error} = await db.auth.signUp({email, password});
+    if (error) throw error;
+    if (data.session && data.user) {
+      await refreshCurrentUser(data.user);
+      setNotice(document.querySelector("#accountNotice"), "რეგისტრაცია დასრულდა. ახლა ადმინმა უნდა ჩაგირთოს საჭირო უფლებები.");
+    } else {
+      setNotice(document.querySelector("#accountNotice"), "რეგისტრაცია მიღებულია. ანგარიშის გასააქტიურებლად ელფოსტაზე გამოგზავნილ ბმულს მიჰყევი.");
+    }
+    document.querySelector("#userPassword").value = "";
+  } catch (error) {
+    setNotice(document.querySelector("#accountNotice"), error.message || "რეგისტრაცია ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function logoutUser() {
+  const {error} = await db.auth.signOut();
+  if (error) return setNotice(document.querySelector("#accountNotice"), error.message, true);
+  await refreshCurrentUser(null);
+  await loadBooks();
+  if (adminDialog.open) showAdminLogin("ანგარიშიდან გამოხვედი.");
+  setNotice(document.querySelector("#accountNotice"), "ანგარიშიდან გამოხვედი.");
+}
+
+async function loadAdminUsers() {
+  const list = document.querySelector("#adminUserList");
+  const notice = document.querySelector("#adminUsersNotice");
+  if (!isAdmin || !db) return;
+  list.innerHTML = '<div class="empty">მომხმარებლები იტვირთება...</div>';
+  notice.classList.add("hidden");
+  try {
+    const {data, error} = await db.functions.invoke("manage-users", {body:{action:"list"}});
+    if (error) throw error;
+    adminUsers = data?.users || [];
+    renderAdminUsers();
+  } catch (error) {
+    console.error("Could not load registered users:", error);
+    list.innerHTML = "";
+    setNotice(notice, "მომხმარებლების ჩატვირთვა ვერ მოხერხდა. შეამოწმე SQL მიგრაცია და manage-users ფუნქცია.", true);
+  }
+}
+
+function renderAdminUsers() {
+  const list = document.querySelector("#adminUserList");
+  if (!adminUsers.length) {
+    list.innerHTML = '<div class="empty">რეგისტრირებული მომხმარებლები ჯერ არ არიან.</div>';
+    return;
+  }
+  list.innerHTML = adminUsers.map(user => {
+    const created = user.created_at ? new Date(user.created_at).toLocaleDateString("ka-GE") : "—";
+    const confirmed = user.email_confirmed_at ? "ელფოსტა დადასტურებულია" : "ელფოსტა დასადასტურებელია";
+    const readChecked = user.online_reading_enabled ? " checked" : "";
+    const downloadChecked = user.download_enabled ? " checked" : "";
+    const disabled = user.is_admin ? " disabled" : "";
+    const adminLabel = user.is_admin ? '<span class="admin-user-role">ადმინისტრატორი · სრული წვდომა</span>' : "";
+    return '<article class="admin-user-row" data-user-id="' + escapeHtml(user.id) + '">' +
+      '<div class="admin-user-heading"><b>' + escapeHtml(user.email || "ელფოსტა უცნობია") + '</b>' +
+      '<small>' + created + ' · ' + confirmed + '</small>' + adminLabel + '</div>' +
+      '<div class="admin-user-permissions">' +
+        '<label class="admin-user-permission">ონლაინ კითხვა' +
+          '<span class="switch"><input type="checkbox" data-user-permission="onlineReadingEnabled"' + readChecked + disabled + ' aria-label="ონლაინ კითხვის უფლება"><span class="switch-slider"></span></span>' +
+        '</label>' +
+        '<label class="admin-user-permission">ჩამოტვირთვა' +
+          '<span class="switch"><input type="checkbox" data-user-permission="downloadEnabled"' + downloadChecked + disabled + ' aria-label="ჩამოტვირთვის უფლება"><span class="switch-slider"></span></span>' +
+        '</label>' +
+      '</div>' +
+      '<div class="admin-user-row-status muted" aria-live="polite"></div>' +
+    '</article>';
+  }).join("");
+}
+
+async function saveUserPermission(event) {
+  const toggle = event.target.closest("[data-user-permission]");
+  if (!toggle) return;
+  const row = toggle.closest("[data-user-id]");
+  const userId = row?.dataset.userId;
+  const user = adminUsers.find(item => item.id === userId);
+  if (!user) return;
+  const oldValue = !toggle.checked;
+  const previous = {
+    onlineReadingEnabled: user.online_reading_enabled,
+    downloadEnabled: user.download_enabled
+  };
+  const next = {
+    onlineReadingEnabled: row.querySelector('[data-user-permission="onlineReadingEnabled"]').checked,
+    downloadEnabled: row.querySelector('[data-user-permission="downloadEnabled"]').checked
+  };
+  row.querySelectorAll("[data-user-permission]").forEach(input => input.disabled = true);
+  const status = row.querySelector(".admin-user-row-status");
+  status.textContent = "ინახება...";
+  try {
+    const {data, error} = await db.functions.invoke("manage-users", {
+      body:{action:"update", userId, onlineReadingEnabled:next.onlineReadingEnabled, downloadEnabled:next.downloadEnabled}
+    });
+    if (error) throw error;
+    user.online_reading_enabled = data.access.online_reading_enabled;
+    user.download_enabled = data.access.download_enabled;
+    status.textContent = "უფლებები შენახულია.";
+  } catch (error) {
+    toggle.checked = oldValue;
+    row.querySelector('[data-user-permission="onlineReadingEnabled"]').checked = previous.onlineReadingEnabled;
+    row.querySelector('[data-user-permission="downloadEnabled"]').checked = previous.downloadEnabled;
+    status.textContent = "შენახვა ვერ მოხერხდა.";
+    setNotice(document.querySelector("#adminUsersNotice"), error.message || "უფლების შეცვლა ვერ მოხერხდა.", true);
+  } finally {
+    if (!user.is_admin) row.querySelectorAll("[data-user-permission]").forEach(input => input.disabled = false);
+  }
+}
+
 function showAdminWorkspace(user) {
   document.querySelector("#adminLogin").classList.add("hidden");
   document.querySelector("#adminWorkspace").classList.remove("hidden");
@@ -376,7 +581,6 @@ async function openAdminPanel() {
   try {
     const allowed = await getAdminRecord(session.user);
     if (!allowed) {
-      await db.auth.signOut();
       showAdminLogin("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.", true);
       return;
     }
@@ -395,9 +599,10 @@ function showAdminTab(tab) {
     button.classList.toggle("active", button.dataset.tab === tab)
   );
   document.querySelectorAll(".admin-pane").forEach(pane => pane.classList.add("hidden"));
-  const paneId = {manage:"adminManage", add:"adminAdd", settings:"adminSettings"}[tab];
+  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", settings:"adminSettings"}[tab];
   document.getElementById(paneId).classList.remove("hidden");
   if (tab === "manage") renderAdminBooks();
+  if (tab === "users") loadAdminUsers();
 }
 
 async function openBook(id) {
@@ -408,18 +613,24 @@ async function openBook(id) {
   if (!book) return;
   const details = document.querySelector("#bookDetails");
   const accessActions = [
+    currentUser && (isAdmin || currentUserAccess.onlineReadingEnabled) &&
     onlineReadingEnabled && book.onlineReadingEnabled !== false
-      ? `<button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">${previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗"}</button>`
+      ? '<button class="primary-btn" type="button" data-book-action="read" data-id="' + escapeHtml(book.id) + '">' +
+          (previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗") + '</button>'
       : "",
+    currentUser && (isAdmin || currentUserAccess.downloadEnabled) &&
     downloadsEnabled && book.downloadEnabled
-      ? `<button class="secondary-btn" type="button" data-book-action="download" data-id="${escapeHtml(book.id)}">ჩამოტვირთვა ↓</button>`
+      ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">ჩამოტვირთვა ↓</button>'
       : ""
   ].filter(Boolean);
   const actions = book.demo
     ? '<p class="muted">დემო ჩანაწერია და ფაილი ატვირთული არ არის.</p>'
-    : accessActions.length
-      ? `<div class="detail-actions">${accessActions.join("")}</div>`
-      : '<p class="muted">ონლაინ წაკითხვა და ჩამოტვირთვა ამჟამად გამორთულია.</p>';
+    : !currentUser
+      ? '<p class="muted">წიგნის წასაკითხად ან ჩამოსატვირთად შედი ანგარიშში ან გაიარე რეგისტრაცია.</p>' +
+        '<div class="detail-actions"><button class="primary-btn" type="button" data-open-account>შესვლა / რეგისტრაცია ↗</button></div>'
+      : accessActions.length
+        ? '<div class="detail-actions">' + accessActions.join("") + '</div>'
+        : '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>';
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
       <div class="eyebrow">${escapeHtml(book.genre)} ${book.year ? "· " + escapeHtml(book.year) : ""}</div>
@@ -965,8 +1176,7 @@ async function submitAdminLogin(event) {
 
 async function logoutAdmin() {
   await db.auth.signOut();
-  adminUser = null;
-  isAdmin = false;
+  await refreshCurrentUser(null);
   await loadBooks();
   showAdminLogin("სესიიდან გამოხვედი.");
 }
@@ -979,6 +1189,12 @@ filters.addEventListener("click", event => {
 });
 search.addEventListener("input", render);
 document.querySelector("#adminOpen").addEventListener("click", openAdminPanel);
+document.querySelector("#userAccountOpen").addEventListener("click", openAccountDialog);
+document.querySelector("#userLoginForm").addEventListener("submit", submitUserLogin);
+document.querySelector("#userRegisterButton").addEventListener("click", registerUser);
+document.querySelector("#userLogout").addEventListener("click", logoutUser);
+document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdminUsers);
+document.querySelector("#adminUserList").addEventListener("change", saveUserPermission);
 document.querySelectorAll(".admin-tab").forEach(button =>
   button.addEventListener("click", () => showAdminTab(button.dataset.tab))
 );
@@ -987,6 +1203,12 @@ document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
 document.querySelector("#uploadForm").addEventListener("submit", uploadBook);
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#bookDetails").addEventListener("click", event => {
+  const accountButton = event.target.closest("[data-open-account]");
+  if (accountButton) {
+    if (bookDialog.open) bookDialog.close();
+    openAccountDialog();
+    return;
+  }
   const button = event.target.closest("[data-book-action]");
   if (button) handleBookAction(button);
 });
@@ -1046,6 +1268,15 @@ document.querySelectorAll("[data-close]").forEach(button =>
 document.querySelectorAll("dialog").forEach(dialog =>
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); })
 );
+
+if (configured) {
+  db.auth.onAuthStateChange((_event, session) => {
+    Promise.resolve().then(() => refreshCurrentUser(session?.user || null)).catch(console.error);
+  });
+  db.auth.getSession()
+    .then(({data}) => refreshCurrentUser(data?.session?.user || null))
+    .catch(console.error);
+}
 
 if (!configured) {
   books = starterBooks.map(book => ({...book, demo:true}));
