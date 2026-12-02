@@ -361,16 +361,20 @@ async function refreshCurrentUser(user) {
   if (currentUser) {
     try {
       const allowed = await getAdminRecord(currentUser);
-      const {data, error} = await db.from("user_access")
-        .select("online_reading_enabled, download_enabled")
-        .eq("user_id", currentUser.id).maybeSingle();
-      if (error) throw error;
       isAdmin = allowed;
       adminUser = allowed ? currentUser : null;
-      currentUserAccess = {
-        onlineReadingEnabled: allowed || data?.online_reading_enabled === true,
-        downloadEnabled: allowed || data?.download_enabled === true
-      };
+      if (allowed) {
+        currentUserAccess = {onlineReadingEnabled:true, downloadEnabled:true};
+      } else {
+        const {data, error} = await db.from("user_access")
+          .select("online_reading_enabled, download_enabled")
+          .eq("user_id", currentUser.id).maybeSingle();
+        if (error) throw error;
+        currentUserAccess = {
+          onlineReadingEnabled: data?.online_reading_enabled === true,
+          downloadEnabled: data?.download_enabled === true
+        };
+      }
     } catch (error) {
       console.error("Could not load account permissions:", error);
       currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
