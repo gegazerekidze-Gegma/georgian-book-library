@@ -57,3 +57,9 @@ Run [supabase/migrations/20261203_add_personal_library_features.sql](supabase/mi
 Run [supabase/migrations/20261203_enable_admin_book_access.sql](supabase/migrations/20261203_enable_admin_book_access.sql) once in Supabase → SQL Editor. It enables online reading and downloads for `gegazerekidze@gmail.com` without changing the administrator role. In Admin → Users, switches are also available on administrator rows, so these personal book permissions can be turned on or off independently.
 
 The `book-access` Edge Function now checks `user_access` for administrator and regular accounts alike. After updating this branch, open Supabase → Edge Functions → `book-access`, replace its code with [supabase/functions/book-access/index.ts](supabase/functions/book-access/index.ts), and Deploy. The website sends the signed-in session token explicitly when requesting a book file.
+
+
+## Administrator downloads across all books
+
+An account listed in `admin_users` can download every published book when its own `user_access.download_enabled` permission and the site-wide `site_settings.downloads_enabled` switch are enabled. The per-book `books.download_enabled` flag applies only to regular users. After changing `supabase/functions/book-access/index.ts`, redeploy the Edge Function with:
+`supabase functions deploy book-access --project-ref yaeblogvsyrmpywyffkb`
