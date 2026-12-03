@@ -13,6 +13,7 @@
     <nav><a href="#about">ჩვენ შესახებ</a></nav>
     <div class="topbar-actions">
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
+      <button class="outline-btn hidden" id="myShelfOpen" type="button">ჩემი თარო</button>
       <button class="outline-btn" id="userAccountOpen">შესვლა</button>
       <button class="outline-btn" id="adminOpen">⚙ ადმინ პანელი</button>
     </div>
@@ -127,6 +128,19 @@
       <button class="secondary-btn account-register" id="userLogout" type="button">ანგარიშიდან გასვლა</button>
     </section>
     <div id="accountNotice" class="notice hidden" role="status"></div>
+  </dialog>
+
+  <dialog id="myShelfDialog" class="dialog my-shelf-dialog">
+    <button class="close" data-close="myShelfDialog" type="button" aria-label="თაროს დახურვა">×</button>
+    <div class="eyebrow">პირადი ბიბლიოთეკა</div>
+    <h2>ჩემი წიგნების თარო<span class="accent">.</span></h2>
+    <p class="muted">შეინახე წასაკითხი წიგნები, აკონტროლე პროგრესი და გააგრძელე იქიდან, სადაც შეჩერდი.</p>
+    <div class="shelf-tabs">
+      <button type="button" class="shelf-tab active" data-shelf-tab="want_to_read">წასაკითხი <b data-shelf-count>0</b></button>
+      <button type="button" class="shelf-tab" data-shelf-tab="reading">ვკითხულობ <b data-shelf-count>0</b></button>
+      <button type="button" class="shelf-tab" data-shelf-tab="read">წაკითხული <b data-shelf-count>0</b></button>
+    </div>
+    <div id="myShelfContent" class="my-shelf-content"></div>
   </dialog>
 
   <dialog id="adminDialog" class="dialog admin-dialog">
