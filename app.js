@@ -1824,6 +1824,8 @@ async function uploadBook(event) {
 
     form.reset();
     form.querySelector('[name="isPublished"]').checked = true;
+    // Keep the default download permission off for the next new-book upload.
+    form.elements.downloadEnabled.checked = false;
     await loadBooks();
     setNotice(document.querySelector("#uploadNotice"), "წიგნი წარმატებით შეინახა ბიბლიოთეკაში.");
     showAdminTab("manage");
