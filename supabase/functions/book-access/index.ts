@@ -71,6 +71,13 @@ Deno.serve(async (req) => {
       .eq("user_id", requesterId).maybeSingle();
     if (accessError) throw accessError;
 
+    const { data: adminRecord, error: adminRecordError } = await admin.from("admin_users")
+      .select("user_id")
+      .eq("user_id", requesterId)
+      .maybeSingle();
+    if (adminRecordError) throw adminRecordError;
+    const requesterIsAdmin = Boolean(adminRecord);
+
     let { data: book, error: bookError } = await admin
       .from("books")
       .select("file_path, is_published, online_reading_enabled, download_enabled")
@@ -138,7 +145,8 @@ Deno.serve(async (req) => {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
-    if (action === "download" && (!settings?.downloads_enabled || !book.download_enabled)) {
+    if (action === "download" &&
+        (!settings?.downloads_enabled || (!requesterIsAdmin && !book.download_enabled))) {
       return new Response(JSON.stringify({ error: "Downloads are disabled" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
