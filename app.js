@@ -841,7 +841,7 @@ async function openBook(id) {
     <div class="detail-layout">${cover(book)}<div>
       <div class="eyebrow">${escapeHtml(book.genre)}</div>
       <h2>${escapeHtml(book.title)}</h2><div style="font-size:12px;color:#b6b7be">${escapeHtml(book.author)}</div>
-      ${detailMetadata ? `<div class="book-detail-meta">${escapeHtml(detailMetadata)}</div>` : ""}
+      ${detailMetadata ? `<div class="book-detail-meta">${detailMetadata}</div>` : ""}
       <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}
     </div></div>`;
   bookDialog.showModal();
