@@ -44,6 +44,7 @@ const filters = document.querySelector("#filters");
 const search = document.querySelector("#search");
 const bookDialog = document.querySelector("#bookDialog");
 const adminDialog = document.querySelector("#adminDialog");
+const isAdminPage = new URLSearchParams(window.location.search).get("admin") === "1";
 
 let analyticsVisitorKey = null;
 let lastUserActivitySyncAt = 0;
@@ -807,7 +808,7 @@ async function logoutUser() {
   if (error) return setNotice(document.querySelector("#accountNotice"), error.message, true);
   await refreshCurrentUser(null);
   await loadBooks();
-  if (adminDialog.open) showAdminLogin("ანგარიშიდან გამოხვედი.");
+  if (isAdminPage) showAdminLogin("ანგარიშიდან გამოხვედი.");
   setNotice(document.querySelector("#accountNotice"), "ანგარიშიდან გამოხვედი.");
 }
 
@@ -1062,7 +1063,13 @@ async function loadAdminStats() {
 }
 
 async function openAdminPanel() {
-  adminDialog.showModal();
+  if (!isAdminPage) {
+    window.location.assign("/?admin=1");
+    return;
+  }
+  document.body.classList.add("admin-page-mode");
+  adminDialog.classList.remove("hidden");
+  document.querySelector("#adminBackToSite").classList.remove("hidden");
   if (!configured) {
     showAdminLogin("ჯერ შეავსე Supabase მისამართი და Publishable Key ფაილში supabase-config.js.", true);
     return;
@@ -1920,6 +1927,9 @@ document.querySelector("#activeFilter").addEventListener("click", event => {
 });
 search.addEventListener("input", render);
 document.querySelector("#adminOpen").addEventListener("click", openAdminPanel);
+document.querySelector("#adminBackToSite").addEventListener("click", () => {
+  window.location.assign("/");
+});
 document.querySelector("#userAccountOpen").addEventListener("click", openAccountDialog);
 document.querySelector("#userLoginForm").addEventListener("submit", submitUserLogin);
 document.querySelector("#userRegisterButton").addEventListener("click", registerUser);
@@ -2047,13 +2057,25 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void syncUserActivity();
 });
 
+if (isAdminPage) {
+  document.body.classList.add("admin-page-mode");
+  adminDialog.classList.remove("hidden");
+  document.querySelector("#adminBackToSite").classList.remove("hidden");
+}
+
 if (configured) {
   db.auth.onAuthStateChange((_event, session) => {
     Promise.resolve().then(() => refreshCurrentUser(session?.user || null)).catch(console.error);
   });
   db.auth.getSession()
-    .then(({data}) => refreshCurrentUser(data?.session?.user || null))
-    .catch(console.error);
+    .then(async ({data}) => {
+      await refreshCurrentUser(data?.session?.user || null);
+      if (isAdminPage) await openAdminPanel();
+    })
+    .catch(error => {
+      console.error(error);
+      if (isAdminPage) showAdminLogin("ავტორიზაციის შემოწმება ვერ მოხერხდა. სცადე თავიდან.", true);
+    });
 }
 
 if (!configured) {
