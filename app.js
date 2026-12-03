@@ -807,7 +807,7 @@ function renderAdminUsers() {
         '<label class="admin-user-permission">ონლაინ კითხვა' +
           '<span class="switch"><input type="checkbox" data-user-permission="onlineReadingEnabled"' + readChecked + disabled + ' aria-label="ონლაინ კითხვის უფლება"><span class="switch-slider"></span></span>' +
         '</label>' +
-        '<label class="admin-user-permission">ჩამოტვირთვა' +
+        '<label class="admin-user-permission">' + (user.is_admin ? "ყველა წიგნის ჩამოტვირთვა" : "ჩამოტვირთვა") +
           '<span class="switch"><input type="checkbox" data-user-permission="downloadEnabled"' + downloadChecked + disabled + ' aria-label="ჩამოტვირთვის უფლება"><span class="switch-slider"></span></span>' +
         '</label>' +
       '</div>' +
