@@ -196,6 +196,15 @@ Deno.serve(async (req) => {
       throw signError ?? new Error("Could not create signed URL");
     }
 
+    // Record only successful server-authorized file access attempts.
+    // Analytics failures must never block a valid reading or download.
+    const { error: analyticsError } = await admin.from("book_activity").insert({
+      book_id: bookId,
+      user_id: requesterId,
+      event_type: action,
+    });
+    if (analyticsError) console.warn("Could not record book activity:", analyticsError);
+
     return new Response(JSON.stringify({ url: signed.signedUrl }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
