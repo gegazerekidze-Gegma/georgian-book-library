@@ -45,6 +45,59 @@ const search = document.querySelector("#search");
 const bookDialog = document.querySelector("#bookDialog");
 const adminDialog = document.querySelector("#adminDialog");
 
+let analyticsVisitorKey = null;
+let lastUserActivitySyncAt = 0;
+
+function createAnalyticsUuid() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
+    const random = Math.random() * 16 | 0;
+    return (char === "x" ? random : (random & 3 | 8)).toString(16);
+  });
+}
+
+function getAnalyticsVisitorKey() {
+  if (analyticsVisitorKey) return analyticsVisitorKey;
+  const storageKey = "gegaebooks.analytics.visitor.v1";
+  try {
+    analyticsVisitorKey = localStorage.getItem(storageKey);
+    if (!analyticsVisitorKey) {
+      analyticsVisitorKey = createAnalyticsUuid();
+      localStorage.setItem(storageKey, analyticsVisitorKey);
+    }
+  } catch (_) {
+    analyticsVisitorKey = createAnalyticsUuid();
+  }
+  return analyticsVisitorKey;
+}
+
+async function recordBookView(bookId) {
+  if (!db || !bookId || String(bookId).startsWith("demo-")) return;
+  try {
+    const {error} = await db.rpc("record_book_view", {
+      p_book_id: String(bookId),
+      p_visitor_key: getAnalyticsVisitorKey()
+    });
+    if (error) console.warn("Book view analytics could not be saved:", error);
+  } catch (error) {
+    console.warn("Book view analytics could not be saved:", error);
+  }
+}
+
+async function syncUserActivity() {
+  if (!db || !currentUser || Date.now() - lastUserActivitySyncAt < 5 * 60 * 1000) return;
+  try {
+    const {error} = await db.rpc("record_user_activity");
+    if (error) {
+      console.warn("User activity could not be saved:", error);
+      return;
+    }
+    lastUserActivitySyncAt = Date.now();
+  } catch (error) {
+    console.warn("User activity could not be saved:", error);
+  }
+}
+
 function escapeHtml(value = "") {
   return String(value).replace(/[&<>"']/g, ch => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -640,6 +693,7 @@ async function refreshCurrentUser(user) {
       currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
     }
     userAccessReady = true;
+    void syncUserActivity();
     await loadPersonalLibrary();
   } else {
     userBookShelves=new Map();userBookRatings=new Map();personalLibraryReady=true;personalLibraryAvailable=true;
@@ -934,6 +988,79 @@ function showAdminLogin(message = "", isError = false) {
   else notice.classList.add("hidden");
 }
 
+function formatAnalyticsNumber(value) {
+  return new Intl.NumberFormat("ka-GE").format(Number(value) || 0);
+}
+
+async function loadAdminStats() {
+  if (!isAdmin || !db) return;
+  const range = document.querySelector("#adminStatsRange");
+  const days = Number(range?.value || 30);
+  const notice = document.querySelector("#adminStatsNotice");
+  const refresh = document.querySelector("#adminStatsRefresh");
+  const topBooks = document.querySelector("#adminTopBooks");
+
+  if (refresh) refresh.disabled = true;
+  if (topBooks) topBooks.innerHTML = '<div class="empty">სტატისტიკა იტვირთება...</div>';
+  notice.classList.add("hidden");
+
+  try {
+    const {data, error} = await db.rpc("get_admin_analytics", {p_days:days});
+    if (error) throw error;
+    const stats = data || {};
+
+    document.querySelector("#statsRegisteredUsers").textContent =
+      formatAnalyticsNumber(stats.registrations_total);
+    document.querySelector("#statsNewRegistrations").textContent =
+      `არჩეულ პერიოდში ახალი: ${formatAnalyticsNumber(stats.registrations_period)}`;
+    document.querySelector("#statsActiveUsers").textContent =
+      formatAnalyticsNumber(stats.active_users_period);
+    document.querySelector("#statsBookViews").textContent =
+      formatAnalyticsNumber(stats.views_period);
+    document.querySelector("#statsBookDownloads").textContent =
+      formatAnalyticsNumber(stats.downloads_period);
+    document.querySelector("#statsOnlineReads").textContent =
+      formatAnalyticsNumber(stats.reads_period);
+    document.querySelector("#statsPeriodLabel").textContent = `ბოლო ${days} დღე`;
+    document.querySelector("#statsAllTimeSummary").textContent =
+      `სულ ნახვები: ${formatAnalyticsNumber(stats.views_total)} · სულ ჩამოტვირთვები: ${formatAnalyticsNumber(stats.downloads_total)}`;
+
+    const items = Array.isArray(stats.top_books) ? stats.top_books : [];
+    if (!items.length) {
+      topBooks.innerHTML = '<div class="admin-stats-empty">ამ პერიოდში წიგნების აქტივობა ჯერ არ დაფიქსირებულა.</div>';
+    } else {
+      const maxScore = Math.max(1, ...items.map(item =>
+        (Number(item.views) || 0) + (Number(item.downloads) || 0) + (Number(item.reads) || 0)
+      ));
+      topBooks.innerHTML = items.map((item, index) => {
+        const views = Number(item.views) || 0;
+        const downloads = Number(item.downloads) || 0;
+        const reads = Number(item.reads) || 0;
+        const score = views + downloads + reads;
+        const width = Math.max(score > 0 ? 2 : 0, Math.round(score / maxScore * 100));
+        return `<article class="admin-stats-book">
+          <div class="admin-stats-book-heading">
+            <span class="admin-stats-rank">${String(index + 1).padStart(2, "0")}</span>
+            <div class="admin-stats-book-title"><b>${escapeHtml(item.title || "უსათაურო წიგნი")}</b><small>${escapeHtml(item.author || "")}</small></div>
+          </div>
+          <div class="admin-stats-book-counts">
+            <span><b>${formatAnalyticsNumber(views)}</b> ნახვა</span>
+            <span><b>${formatAnalyticsNumber(downloads)}</b> ჩამოტვირთვა</span>
+            <span><b>${formatAnalyticsNumber(reads)}</b> კითხვა</span>
+          </div>
+          <div class="admin-stats-bar"><i style="width:${width}%"></i></div>
+        </article>`;
+      }).join("");
+    }
+  } catch (error) {
+    console.error("Could not load admin analytics:", error);
+    topBooks.innerHTML = "";
+    setNotice(notice, "სტატისტიკის ჩატვირთვა ვერ მოხერხდა. შეამოწმე Supabase-ში 20261203_add_admin_analytics.sql მიგრაცია. დეტალი: " + (error.message || "უცნობი შეცდომა"), true);
+  } finally {
+    if (refresh) refresh.disabled = false;
+  }
+}
+
 async function openAdminPanel() {
   adminDialog.showModal();
   if (!configured) {
@@ -968,10 +1095,11 @@ function showAdminTab(tab) {
     button.classList.toggle("active", button.dataset.tab === tab)
   );
   document.querySelectorAll(".admin-pane").forEach(pane => pane.classList.add("hidden"));
-  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", settings:"adminSettings"}[tab];
+  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", settings:"adminSettings"}[tab];
   document.getElementById(paneId).classList.remove("hidden");
   if (tab === "manage") renderAdminBooks();
   if (tab === "users") loadAdminUsers();
+  if (tab === "stats") loadAdminStats();
 }
 
 async function openBook(id) {
@@ -989,6 +1117,7 @@ async function openBook(id) {
   }
   const book = books.find(item => String(item.id) === String(id));
   if (!book) return;
+  if (!book.demo) void recordBookView(book.id);
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   if(!book.demo)await loadBookRatingSummary(book.id);
   const details = document.querySelector("#bookDetails");
@@ -1796,6 +1925,8 @@ document.querySelector("#userLoginForm").addEventListener("submit", submitUserLo
 document.querySelector("#userRegisterButton").addEventListener("click", registerUser);
 document.querySelector("#userLogout").addEventListener("click", logoutUser);
 document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdminUsers);
+document.querySelector("#adminStatsRefresh").addEventListener("click", loadAdminStats);
+document.querySelector("#adminStatsRange").addEventListener("change", loadAdminStats);
 document.querySelector("#adminUserList").addEventListener("change", saveUserPermission);
 document.querySelector("#adminUserList").addEventListener("click", deleteRegisteredUser);
 document.querySelectorAll(".admin-tab").forEach(button =>
@@ -1911,6 +2042,10 @@ document.querySelectorAll("[data-close]").forEach(button =>
 document.querySelectorAll("dialog").forEach(dialog =>
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); })
 );
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void syncUserActivity();
+});
 
 if (configured) {
   db.auth.onAuthStateChange((_event, session) => {
