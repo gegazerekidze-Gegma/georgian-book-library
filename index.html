@@ -167,6 +167,7 @@
         <button type="button" class="admin-tab active" data-tab="manage">წიგნების მართვა</button>
         <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
         <button type="button" class="admin-tab" data-tab="users">მომხმარებლები</button>
+        <button type="button" class="admin-tab" data-tab="stats">სტატისტიკა</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
       <section id="adminManage" class="admin-pane">
@@ -179,6 +180,66 @@
         </div>
         <div id="adminUsersNotice" class="notice hidden" role="status"></div>
         <div id="adminUserList" class="admin-user-list"></div>
+      </section>
+      <section id="adminStats" class="admin-pane hidden">
+        <div class="admin-stats-toolbar">
+          <div>
+            <b>ბიბლიოთეკის აქტივობა</b>
+            <p class="muted">მაჩვენებლები რეალური მომხმარებლის მოქმედებებიდან გროვდება.</p>
+            <small id="statsPeriodLabel" class="admin-stats-period">ბოლო 30 დღე</small>
+          </div>
+          <div class="admin-stats-controls">
+            <select id="adminStatsRange" aria-label="სტატისტიკის პერიოდი">
+              <option value="7">ბოლო 7 დღე</option>
+              <option value="30" selected>ბოლო 30 დღე</option>
+              <option value="90">ბოლო 90 დღე</option>
+              <option value="365">ბოლო 365 დღე</option>
+            </select>
+            <button class="secondary-btn" id="adminStatsRefresh" type="button">განახლება ↻</button>
+          </div>
+        </div>
+        <div id="adminStatsNotice" class="notice hidden" role="status"></div>
+        <div class="admin-stats-grid">
+          <article class="admin-stat-card">
+            <span>რეგისტრირებული ანგარიშები</span>
+            <strong id="statsRegisteredUsers">—</strong>
+            <small id="statsNewRegistrations">არჩეულ პერიოდში ახალი: —</small>
+          </article>
+          <article class="admin-stat-card">
+            <span>აქტიური მომხმარებლები</span>
+            <strong id="statsActiveUsers">—</strong>
+            <small>არჩეულ პერიოდში შესული ანგარიშები</small>
+          </article>
+          <article class="admin-stat-card">
+            <span>წიგნების ნახვები</span>
+            <strong id="statsBookViews">—</strong>
+            <small>წიგნის დეტალების გახსნა</small>
+          </article>
+          <article class="admin-stat-card">
+            <span>ჩამოტვირთვები</span>
+            <strong id="statsBookDownloads">—</strong>
+            <small>სერვერის მიერ გაცემული ფაილის ბმულები</small>
+          </article>
+          <article class="admin-stat-card">
+            <span>ონლაინ წაკითხვები</span>
+            <strong id="statsOnlineReads">—</strong>
+            <small>წიგნის წასაკითხად გახსნა</small>
+          </article>
+          <article class="admin-stat-card admin-stat-card-note">
+            <span>სულ დაგროვილი აქტივობა</span>
+            <small id="statsAllTimeSummary">სულ ნახვები: — · სულ ჩამოტვირთვები: —</small>
+          </article>
+        </div>
+        <div class="admin-stats-section">
+          <div class="admin-stats-section-heading">
+            <h3>ყველაზე პოპულარული წიგნები</h3>
+            <span>ნახვები · ჩამოტვირთვები · ონლაინ კითხვა</span>
+          </div>
+          <div id="adminTopBooks" class="admin-stats-book-list">
+            <div class="admin-stats-empty">სტატისტიკა ჯერ არ ჩატვირთულა.</div>
+          </div>
+        </div>
+        <p class="muted admin-stats-footnote">ნახვა ითვლება, როცა წიგნის დეტალები იხსნება (ერთი ანგარიშისთვის ან ბრაუზერისთვის 24 საათში ერთხელ). აქტიური მომხმარებელი ნიშნავს რეგისტრირებულ ანგარიშს, რომელიც საიტზე შესული იყო არჩეულ პერიოდში. ისტორია იწყება სტატისტიკის ფუნქციის ჩართვის დღიდან.</p>
       </section>
       <section id="adminAdd" class="admin-pane hidden">
         <form id="uploadForm">
