@@ -50,3 +50,10 @@ The Admin → Add Book and Edit Book forms support a publication year and page c
 ## 7. Personal bookshelf, reading progress and ratings
 
 Run [supabase/migrations/20261203_add_personal_library_features.sql](supabase/migrations/20261203_add_personal_library_features.sql) once in Supabase → SQL Editor. It creates per-user shelf and reading-progress records, per-user ratings, row-level security, and a public view with anonymous rating averages/counts only. Each user can access only their own shelf, progress and rating.
+
+
+## 8. Administrator's personal reading and download permissions
+
+Run [supabase/migrations/20261203_enable_admin_book_access.sql](supabase/migrations/20261203_enable_admin_book_access.sql) once in Supabase → SQL Editor. It enables online reading and downloads for `gegazerekidze@gmail.com` without changing the administrator role. In Admin → Users, switches are also available on administrator rows, so these personal book permissions can be turned on or off independently.
+
+The `book-access` Edge Function now checks `user_access` for administrator and regular accounts alike. After updating this branch, open Supabase → Edge Functions → `book-access`, replace its code with [supabase/functions/book-access/index.ts](supabase/functions/book-access/index.ts), and Deploy. The website sends the signed-in session token explicitly when requesting a book file.
