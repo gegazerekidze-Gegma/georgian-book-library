@@ -16,6 +16,7 @@
       <button class="outline-btn hidden" id="myShelfOpen" type="button">ჩემი თარო</button>
       <button class="outline-btn" id="userAccountOpen">შესვლა</button>
       <button class="outline-btn" id="adminOpen">⚙ ადმინ პანელი</button>
+      <button class="outline-btn hidden" id="adminBackToSite" type="button">← საიტზე დაბრუნება</button>
     </div>
   </header>
 
@@ -143,8 +144,7 @@
     <div id="myShelfContent" class="my-shelf-content"></div>
   </dialog>
 
-  <dialog id="adminDialog" class="dialog admin-dialog">
-    <button class="close" data-close="adminDialog">×</button>
+  <section id="adminDialog" class="admin-page admin-dialog hidden">
     <div class="eyebrow">ადმინისტრატორის ხელსაწყო</div>
     <h2>ბიბლიოთეკის მართვა<span class="accent">.</span></h2>
 
@@ -287,7 +287,7 @@
       </section>
       <div id="uploadNotice" class="notice hidden" role="status"></div>
     </section>
-  </dialog>
+  </section>
 
   <dialog id="editBookDialog" class="dialog admin-dialog edit-book-dialog">
     <button class="close" data-close="editBookDialog" type="button">×</button>
