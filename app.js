@@ -834,9 +834,9 @@ async function openBook(id) {
           ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
           : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   const detailMetadata = [
-    book.year ? `გამოცემის წელი: ${book.year}` : "",
-    book.pageCount ? `${book.pageCount} გვერდი` : ""
-  ].filter(Boolean).join(" · ");
+    book.year ? `<div>გამოცემის წელი: ${escapeHtml(book.year)}</div>` : "",
+    book.pageCount ? `<div>გვერდების რაოდენობა: ${escapeHtml(book.pageCount)}</div>` : ""
+  ].filter(Boolean).join("");
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
       <div class="eyebrow">${escapeHtml(book.genre)}</div>
