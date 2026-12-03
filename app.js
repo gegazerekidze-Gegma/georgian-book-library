@@ -21,6 +21,7 @@ let activeGenre = "ყველა";
 let activeAuthor = "";
 let authorsPanelEnabled = true;
 let authorsPanelSettingAvailable = true;
+let pageCountColumnAvailable = !configured;
 let authorsPanelSettingsReady = !configured;
 let downloadsEnabled = true;
 let onlineReadingEnabled = true;
@@ -56,7 +57,8 @@ function mapBook(row) {
     : null;
   return {
     id: row.id, title: row.title, author: row.author, description: row.description || "",
-    genre: row.genre === "შემეცნებითი ფანტასტიკა" ? "შემეცნებითი ფანტასტიკა" : (row.genre || "სხვა"), year: row.year || "", format: row.file_format || "PDF",
+    genre: row.genre === "შემეცნებითი ფანტასტიკა" ? "შემეცნებითი ფანტასტიკა" : (row.genre || "სხვა"),
+    year: row.year || "", pageCount: row.page_count ?? "", format: row.file_format || "PDF",
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
@@ -223,6 +225,13 @@ function isMissingOnlineReadingColumn(error) {
   return error?.code === "42703" || error?.code === "PGRST204" ||
     (message.includes("online_reading_enabled") &&
       (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
+}
+
+function isMissingPageCountColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return message.includes("page_count") &&
+    (error?.code === "42703" || error?.code === "PGRST204" ||
+      message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
 }
 
 function isMissingPreviewColumn(error) {
@@ -401,24 +410,41 @@ async function loadBooks() {
   if (!db) return;
   if (loadingBooks) return;
   loadingBooks = true;
-  let {data, error} = await db.from("books")
-    .select("id,title,author,description,genre,year,cover_path,file_path,file_format,online_reading_enabled,download_enabled,is_published,created_at")
-    .order("created_at", {ascending:false});
+  let includePageCount = true;
+  let includeOnlineReading = true;
+  const fetchBookRows = () => {
+    const columns = [
+      "id,title,author,description,genre,year",
+      includePageCount ? "page_count" : null,
+      "cover_path,file_path,file_format",
+      includeOnlineReading ? "online_reading_enabled" : null,
+      "download_enabled,is_published,created_at"
+    ].filter(Boolean).join(",");
+    return db.from("books").select(columns).order("created_at", {ascending:false});
+  };
+  let {data, error} = await fetchBookRows();
 
-  perBookReadingSettingAvailable = true;
-  if (error && isMissingOnlineReadingColumn(error)) {
-    // Preserve catalog availability until the per-book reading-permission migration is applied.
-    const legacy = await db.from("books")
-      .select("id,title,author,description,genre,year,cover_path,file_path,file_format,download_enabled,is_published,created_at")
-      .order("created_at", {ascending:false});
-    data = legacy.data;
-    error = legacy.error;
-    perBookReadingSettingAvailable = false;
+  // A not-yet-applied migration must not take the public catalog offline.
+  for (let attempt = 0; error && attempt < 3; attempt++) {
+    if (includePageCount && isMissingPageCountColumn(error)) {
+      includePageCount = false;
+    } else if (includeOnlineReading && isMissingOnlineReadingColumn(error)) {
+      includeOnlineReading = false;
+    } else {
+      break;
+    }
+    ({data, error} = await fetchBookRows());
   }
+  pageCountColumnAvailable = includePageCount;
+  perBookReadingSettingAvailable = includeOnlineReading;
   loadingBooks = false;
 
   const addReadToggle = document.querySelector("#addOnlineReadingToggle");
   const addReadHelp = document.querySelector("#addOnlineReadingHelp");
+  ["#addBookMetadataHelp", "#editBookMetadataHelp"].forEach(selector => {
+    const help = document.querySelector(selector);
+    if (help) help.classList.toggle("hidden", pageCountColumnAvailable);
+  });
   if (addReadToggle) addReadToggle.disabled = !perBookReadingSettingAvailable;
   if (addReadHelp && !perBookReadingSettingAvailable) {
     addReadHelp.textContent = "ჩამრთველის გამოსაყენებლად Supabase-ში ჯერ წიგნის ონლაინ წაკითხვის SQL მიგრაცია გაუშვი.";
@@ -804,10 +830,15 @@ async function openBook(id) {
         : (!isAdmin && !currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled)
           ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
           : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
+  const detailMetadata = [
+    book.year ? `გამოცემის წელი: ${book.year}` : "",
+    book.pageCount ? `${book.pageCount} გვერდი` : ""
+  ].filter(Boolean).join(" · ");
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
-      <div class="eyebrow">${escapeHtml(book.genre)} ${book.year ? "· " + escapeHtml(book.year) : ""}</div>
+      <div class="eyebrow">${escapeHtml(book.genre)}</div>
       <h2>${escapeHtml(book.title)}</h2><div style="font-size:12px;color:#b6b7be">${escapeHtml(book.author)}</div>
+      ${detailMetadata ? `<div class="book-detail-meta">${escapeHtml(detailMetadata)}</div>` : ""}
       <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}
     </div></div>`;
   bookDialog.showModal();
@@ -1149,7 +1180,7 @@ function renderAdminBooks() {
       ${book.coverUrl
         ? `<img class="mini-cover" src="${escapeHtml(book.coverUrl)}" alt="">`
         : `<div class="mini-cover ${escapeHtml(book.tone || "")}" style="display:grid;place-items:center;color:#fff;font-size:20px">✦</div>`}
-      <div><b>${escapeHtml(book.title)}</b><small>${escapeHtml(book.author)} · ${escapeHtml(book.format)} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small></div>
+      <div><b>${escapeHtml(book.title)}</b><small>${escapeHtml(book.author)} · ${escapeHtml(book.format)}${book.year ? " · " + escapeHtml(book.year) : ""}${book.pageCount ? " · " + escapeHtml(book.pageCount) + " გვ." : ""} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small></div>
       <div class="admin-actions">
         <button data-publish="${escapeHtml(book.id)}">${book.isPublished ? "დრაფტად" : "გამოქვეყნება"}</button>
         <button data-edit="${escapeHtml(book.id)}">რედაქტირება</button>
@@ -1178,6 +1209,8 @@ async function editBook(id) {
   form.elements.title.value = book.title || "";
   form.elements.author.value = book.author || "";
   form.elements.genre.value = book.genre || "სხვა";
+  form.elements.year.value = book.year || "";
+  form.elements.pageCount.value = book.pageCount || "";
   form.elements.description.value = book.description || "";
   form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
 
@@ -1213,13 +1246,25 @@ async function saveBookEdits(event) {
   const author = String(fd.get("author") || "").trim();
   const description = String(fd.get("description") || "").trim();
   const genre = String(fd.get("genre") || "სხვა");
+  const year = String(fd.get("year") || "").trim();
+  const pageCountInput = String(fd.get("pageCount") || "").trim();
+  const pageCount = pageCountInput ? Number(pageCountInput) : null;
   const allowDownload = fd.get("downloadEnabled") === "on";
   const newFile = fd.get("file");
   const newCover = fd.get("cover");
   const notice = document.querySelector("#editBookNotice");
 
+  if (!pageCountColumnAvailable) {
+    return setNotice(notice, "გვერდების რაოდენობის შესანახად ჯერ Supabase-ში SQL მიგრაცია უნდა გაუშვა (20261203_add_book_page_count.sql).", true);
+  }
   if (!title || !author) {
     return setNotice(notice, "სათაური და ავტორი სავალდებულოა.", true);
+  }
+  if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1 || Number(year) > 9999)) {
+    return setNotice(notice, "გამოცემის წელი მიუთითე 1-დან 9999-მდე.", true);
+  }
+  if (pageCountInput && (!Number.isSafeInteger(pageCount) || pageCount < 1)) {
+    return setNotice(notice, "გვერდების რაოდენობა დადებითი მთელი რიცხვი უნდა იყოს.", true);
   }
 
   let fileExt = null;
@@ -1277,6 +1322,8 @@ async function saveBookEdits(event) {
       author,
       genre,
       description,
+      year: year || null,
+      page_count: pageCount,
       download_enabled: allowDownload,
       updated_at: new Date().toISOString()
     };
@@ -1364,6 +1411,18 @@ async function uploadBook(event) {
   const coverFile = fd.get("cover");
   const title = String(fd.get("title") || "").trim();
   const author = String(fd.get("author") || "").trim();
+  const year = String(fd.get("year") || "").trim();
+  const pageCountInput = String(fd.get("pageCount") || "").trim();
+  const pageCount = pageCountInput ? Number(pageCountInput) : null;
+  if (!pageCountColumnAvailable) {
+    return alert("გამოცემის წლისა და გვერდების რაოდენობის შესანახად ჯერ Supabase-ში SQL მიგრაცია უნდა გაუშვა (20261203_add_book_page_count.sql).");
+  }
+  if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1 || Number(year) > 9999)) {
+    return alert("გამოცემის წელი მიუთითე 1-დან 9999-მდე.");
+  }
+  if (pageCountInput && (!Number.isSafeInteger(pageCount) || pageCount < 1)) {
+    return alert("გვერდების რაოდენობა დადებითი მთელი რიცხვი უნდა იყოს.");
+  }
   if (!perBookReadingSettingAvailable) {
     return alert("ახალი წიგნის დაშვების პარამეტრებისთვის ჯერ Supabase SQL მიგრაცია უნდა გაუშვა.");
   }
@@ -1402,6 +1461,7 @@ async function uploadBook(event) {
     const {error} = await db.from("books").insert({
       title, author, genre:String(fd.get("genre") || "სხვა"),
       description:String(fd.get("description") || ""),
+      year:year || null, page_count:pageCount,
       cover_path:coverPath, file_path:filePath, file_format:ext.toUpperCase(),
       online_reading_enabled:allowOnlineReading,
       download_enabled:allowDownload,

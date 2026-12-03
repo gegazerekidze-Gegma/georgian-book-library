@@ -41,3 +41,7 @@ After the config file and function are ready, the branch can be deployed to a Ve
 ## 5. Authors sidebar visibility
 
 The Admin → Settings panel includes a global toggle for the public authors sidebar. Run [supabase/migrations/20261202_add_authors_panel_setting.sql](supabase/migrations/20261202_add_authors_panel_setting.sql) once in Supabase → SQL Editor. The setting defaults to enabled and is stored in the singleton `site_settings` row.
+
+## 6. Book publication year and page count
+
+The Admin → Add Book and Edit Book forms support a publication year and page count. The publication year uses the existing `books.year` column. To store the page count, run [supabase/migrations/20261203_add_book_page_count.sql](supabase/migrations/20261203_add_book_page_count.sql) once in Supabase → SQL Editor. Existing catalog entries remain available if the migration has not yet been applied, but the metadata fields stay unavailable until it is run.
