@@ -194,6 +194,9 @@ function render() {
         <h3>${escapeHtml(book.title)}</h3>
         <button class="book-author-filter" type="button" data-author-filter="${escapeHtml(book.author)}"
           aria-label="აჩვენე ${escapeHtml(book.author)}-ის წიგნები">${escapeHtml(book.author)}</button>
+        ${bookRatingSummaries.get(String(book.id))?.ratingCount
+          ? `<div class="book-card-rating">★ ${bookRatingSummaries.get(String(book.id)).averageRating.toFixed(1)} <span>(${bookRatingSummaries.get(String(book.id)).ratingCount})</span></div>`
+          : ""}
         <div class="book-tags">
           <button class="book-genre-filter" type="button" data-genre-filter="${escapeHtml(book.genre)}"
             aria-label="აჩვენე ჟანრი: ${escapeHtml(book.genre)}">${escapeHtml(book.genre)}</button>
@@ -463,6 +466,7 @@ async function loadBooks() {
     return;
   }
   books = (data || []).map(mapBook);
+  await loadBookRatingSummaries();
   render();
   if (isAdmin) renderAdminBooks();
 }
@@ -471,6 +475,144 @@ async function getAdminRecord(user) {
     .select("user_id").eq("user_id", user.id).maybeSingle();
   if (error) throw error;
   return Boolean(data);
+}
+
+
+async function loadPersonalLibrary() {
+  userBookShelves=new Map(); userBookRatings=new Map(); personalLibraryReady=false;
+  if(!currentUser||!db){personalLibraryReady=true;personalLibraryAvailable=true;return;}
+  try{
+    const [shelves,ratings]=await Promise.all([
+      db.from("user_book_shelves").select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").eq("user_id",currentUser.id),
+      db.from("book_ratings").select("book_id,rating").eq("user_id",currentUser.id)
+    ]);
+    if(shelves.error)throw shelves.error;if(ratings.error)throw ratings.error;
+    (shelves.data||[]).forEach(row=>userBookShelves.set(String(row.book_id),row));
+    (ratings.data||[]).forEach(row=>userBookRatings.set(String(row.book_id),Number(row.rating)));
+    personalLibraryAvailable=true;
+  }catch(error){personalLibraryAvailable=false;userBookShelves.clear();userBookRatings.clear();console.warn("Personal library migration is not ready:",error);}
+  personalLibraryReady=true;
+  if(document.querySelector("#myShelfDialog")?.open)renderMyShelf();
+}
+async function loadBookRatingSummaries(){
+  if(!db)return;
+  const {data,error}=await db.from("book_rating_summary").select("book_id,average_rating,rating_count");
+  if(error){console.warn("Public book rating summaries are unavailable:",error);return;}
+  bookRatingSummaries=new Map((data||[]).map(row=>[String(row.book_id),{averageRating:Number(row.average_rating||0),ratingCount:Number(row.rating_count||0)}]));
+}
+function renderRatingStars(rating,interactive=false,bookId=""){
+  const score=Math.max(0,Math.min(5,Number(rating)||0));
+  return Array.from({length:5},(_,index)=>{
+    const value=index+1,active=value<=score;
+    if(!interactive)return `<span class="rating-star${active?" is-active":""}">★</span>`;
+    return `<button class="rating-star rating-star-button${active?" is-active":""}" type="button" data-book-rating="${value}" data-id="${escapeHtml(bookId)}" aria-label="${value} ვარსკვლავი" ${personalLibraryAvailable?"":"disabled"}>${active?"★":"☆"}</button>`;
+  }).join("");
+}
+async function loadBookRatingSummary(bookId){
+  const key=String(bookId);
+  const {data,error}=await db.from("book_rating_summary").select("average_rating,rating_count").eq("book_id",key).maybeSingle();
+  if(error){console.warn("Book rating summary is unavailable:",error);const empty={averageRating:0,ratingCount:0};bookRatingSummaries.set(key,empty);return empty;}
+  const summary={averageRating:Number(data?.average_rating||0),ratingCount:Number(data?.rating_count||0)};
+  bookRatingSummaries.set(key,summary);return summary;
+}
+function renderBookPersonalControls(book){
+  const key=String(book.id),summary=bookRatingSummaries.get(key)||{averageRating:0,ratingCount:0};
+  const myRating=userBookRatings.get(key)||0,shelf=userBookShelves.get(key);
+  const summaryText=summary.ratingCount?`${summary.averageRating.toFixed(1)} / 5 · ${summary.ratingCount} შეფასება`:"შეფასება ჯერ არ არის";
+  const ratingControls=currentUser
+    ?`<div class="rating-actions">${renderRatingStars(myRating,true,key)}</div><p class="personal-hint">${myRating?`შენი შეფასება: ${myRating} / 5 · ხელახლა არჩევით შეცვლი`:"აირჩიე ვარსკვლავები წიგნის შესაფასებლად."}</p>`
+    :`<button type="button" class="personal-login-link" data-open-account>შეფასებისთვის შედი ანგარიშში</button>`;
+  const shelfControl=currentUser
+    ?`<label class="shelf-select-label">ჩემი თარო
+      <select class="shelf-status-select" data-book-shelf-select="${escapeHtml(key)}" ${personalLibraryAvailable?"":"disabled"}>
+        <option value="" ${!shelf?"selected":""}>თაროზე დამატება</option>
+        <option value="want_to_read" ${shelf?.shelf_status==="want_to_read"?"selected":""}>წასაკითხი</option>
+        <option value="reading" ${shelf?.shelf_status==="reading"?"selected":""}>ვკითხულობ</option>
+        <option value="read" ${shelf?.shelf_status==="read"?"selected":""}>წაკითხული</option>
+      </select>
+    </label>`
+    :`<button type="button" class="personal-login-link" data-open-account>შესვლის შემდეგ დაამატებ შენს თაროზე</button>`;
+  const notice=personalLibraryAvailable?"":`<p class="personal-feature-notice">პირადი თაროებისა და შეფასებების ჩასართავად გაუშვი Supabase-ის მიგრაცია.</p>`;
+  return `<section class="book-personal-tools">
+    <div class="book-personal-heading"><div><div class="book-personal-title">მკითხველების შეფასება</div>
+      <div class="rating-summary"><span class="rating-stars-static">${renderRatingStars(summary.averageRating)}</span><span>${escapeHtml(summaryText)}</span></div>
+    </div><div class="rating-your-control">${ratingControls}</div></div>
+    ${shelfControl}${notice}
+  </section>`;
+}
+async function saveBookRating(bookId,rating){
+  if(!currentUser){openAccountDialog();return;}
+  const value=Number(rating);if(!personalLibraryAvailable||!Number.isInteger(value)||value<1||value>5)return;
+  const {data,error}=await db.from("book_ratings").upsert({user_id:currentUser.id,book_id:String(bookId),rating:value,updated_at:new Date().toISOString()},{onConflict:"user_id,book_id"}).select("book_id,rating").single();
+  if(error){alert("შეფასება ვერ შეინახა: "+error.message);return;}
+  userBookRatings.set(String(bookId),Number(data.rating));await loadBookRatingSummary(bookId);
+  const section=document.querySelector(".book-personal-tools"),book=books.find(item=>String(item.id)===String(bookId));
+  if(section&&book)section.outerHTML=renderBookPersonalControls(book);render();
+}
+async function saveShelfStatus(bookId,status){
+  if(!currentUser||!db){openAccountDialog();return;}
+  if(!personalLibraryAvailable){alert("პირადი თაროს ჩასართავად ჯერ Supabase-ის მიგრაცია უნდა გაუშვა.");return;}
+  const key=String(bookId);
+  if(!status){
+    const {error}=await db.from("user_book_shelves").delete().eq("user_id",currentUser.id).eq("book_id",key);
+    if(error){alert("წიგნის თაროდან წაშლა ვერ მოხერხდა: "+error.message);return;}userBookShelves.delete(key);
+  }else{
+    const {data,error}=await db.from("user_book_shelves").upsert({user_id:currentUser.id,book_id:key,shelf_status:status,updated_at:new Date().toISOString()},{onConflict:"user_id,book_id"}).select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").single();
+    if(error){alert("წიგნი თაროზე ვერ დაემატა: "+error.message);return;}userBookShelves.set(key,data);
+  }
+  renderMyShelf();
+  document.querySelectorAll("[data-book-shelf-select]").forEach(selector=>{if(selector.dataset.bookShelfSelect===key)selector.value=status||"";});
+}
+async function ensureBookOnReadingShelf(bookId){
+  const key=String(bookId),existing=userBookShelves.get(key);
+  if(!existing)await saveShelfStatus(key,"reading");else if(existing.shelf_status==="want_to_read")await saveShelfStatus(key,"reading");
+}
+function saveReadingProgress(reader){
+  if(!currentUser||!db||!personalLibraryAvailable||!reader?.bookId||reader.preview)return Promise.resolve();
+  const key=String(reader.bookId),existing=userBookShelves.get(key);
+  const totalPages=reader.type==="pdf"?Number(reader.totalPages||0):null,page=Math.max(0,Number(reader.page||0));
+  const percent=reader.type==="pdf"?(totalPages?Math.min(100,page/totalPages*100):0):Math.max(0,Math.min(100,Number(reader.progressPercent||0)));
+  const payload={user_id:currentUser.id,book_id:key,shelf_status:percent>=99.9?"read":(existing?.shelf_status||"reading"),progress_page:page,total_pages:totalPages,progress_percent:Number(percent.toFixed(2)),reader_cfi:reader.type==="epub"?(reader.readerCfi||existing?.reader_cfi||null):null,updated_at:new Date().toISOString()};
+  reader.progressSaveQueue=(reader.progressSaveQueue||Promise.resolve()).catch(()=>{}).then(async()=>{
+    const {data,error}=await db.from("user_book_shelves").upsert(payload,{onConflict:"user_id,book_id"}).select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").single();
+    if(error){console.warn("Could not save reading progress:",error);return;}
+    userBookShelves.set(key,data);if(document.querySelector("#myShelfDialog")?.open)renderMyShelf();
+  });
+  return reader.progressSaveQueue;
+}
+function renderMyShelf(){
+  const list=document.querySelector("#myShelfContent"),tabs=document.querySelectorAll("[data-shelf-tab]");if(!list)return;
+  tabs.forEach(tab=>tab.classList.toggle("active",tab.dataset.shelfTab===currentShelfFilter));
+  if(!currentUser){list.innerHTML='<p class="muted">პირადი თაროს სანახავად შედი ანგარიშში.</p>';return;}
+  if(!personalLibraryAvailable){list.innerHTML='<p class="personal-feature-notice">პირადი თარო, კითხვის გაგრძელება და შეფასებები გასააქტიურებლად Supabase-ში ერთხელ გაუშვი <b>20261203_add_personal_library_features.sql</b> მიგრაცია.</p>';return;}
+  const all=Array.from(userBookShelves.values());
+  const counts={want_to_read:all.filter(x=>x.shelf_status==="want_to_read").length,reading:all.filter(x=>x.shelf_status==="reading").length,read:all.filter(x=>x.shelf_status==="read").length};
+  tabs.forEach(tab=>{const count=tab.querySelector("[data-shelf-count]");if(count)count.textContent=counts[tab.dataset.shelfTab]||0;});
+  const entries=all.filter(x=>x.shelf_status===currentShelfFilter).sort((a,b)=>Date.parse(b.updated_at||"")-Date.parse(a.updated_at||""));
+  if(!entries.length){list.innerHTML='<div class="shelf-empty">ამ განყოფილებაში წიგნები ჯერ არ გაქვს.<p>კატალოგიდან გახსენი წიგნი და დაამატე შენს თაროზე.</p></div>';return;}
+  list.innerHTML=entries.map(entry=>{
+    const book=books.find(item=>String(item.id)===String(entry.book_id));if(!book)return "";
+    const progress=Math.max(0,Math.min(100,Number(entry.progress_percent||0)));
+    const label=progress>0?(book.format==="PDF"&&entry.total_pages?`გვერდი ${entry.progress_page} / ${entry.total_pages}`:`წაკითხულია ${Math.round(progress)}%`):"კითხვის პროგრესი ჯერ არ არის";
+    return `<article class="shelf-book-row">
+      ${book.coverUrl?`<img class="shelf-book-cover" src="${escapeHtml(book.coverUrl)}" alt="">`:'<div class="shelf-book-cover shelf-book-cover-placeholder">✦</div>'}
+      <div class="shelf-book-main"><b>${escapeHtml(book.title)}</b><small>${escapeHtml(book.author)}</small>
+        <div class="shelf-progress-track"><span style="width:${progress}%"></span></div><small class="shelf-progress-label">${escapeHtml(label)}</small>
+        <div class="shelf-book-actions"><button class="primary-btn" type="button" data-book-action="read" data-id="${escapeHtml(book.id)}">${progress>0?"კითხვის გაგრძელება":"წიგნის გახსნა"} ↗</button>
+        <button class="secondary-btn" type="button" data-open-shelf-book="${escapeHtml(book.id)}">დეტალები</button></div>
+      </div>
+      <div class="shelf-book-side"><select aria-label="თაროს კატეგორია" data-shelf-status-change="${escapeHtml(book.id)}">
+        <option value="want_to_read" ${entry.shelf_status==="want_to_read"?"selected":""}>წასაკითხი</option>
+        <option value="reading" ${entry.shelf_status==="reading"?"selected":""}>ვკითხულობ</option>
+        <option value="read" ${entry.shelf_status==="read"?"selected":""}>წაკითხული</option>
+      </select><button class="shelf-remove" type="button" data-remove-shelf="${escapeHtml(book.id)}">თაროდან წაშლა</button></div>
+    </article>`;
+  }).join("");
+}
+async function openMyShelfDialog(){
+  if(!currentUser){openAccountDialog();return;}
+  if(!personalLibraryReady)await loadPersonalLibrary();
+  currentShelfFilter="want_to_read";renderMyShelf();document.querySelector("#myShelfDialog").showModal();
 }
 
 async function refreshCurrentUser(user) {
@@ -502,6 +644,9 @@ async function refreshCurrentUser(user) {
       currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
     }
     userAccessReady = true;
+    await loadPersonalLibrary();
+  } else {
+    userBookShelves=new Map();userBookRatings=new Map();personalLibraryReady=true;personalLibraryAvailable=true;
   }
   renderAccountState();
 }
@@ -513,6 +658,8 @@ function renderAccountState() {
   if (!button || !loggedOut || !loggedIn) return;
 
   button.textContent = currentUser ? "ჩემი ანგარიში" : "შესვლა";
+  const shelfButton=document.querySelector("#myShelfOpen");
+  if(shelfButton)shelfButton.classList.toggle("hidden",!currentUser);
   loggedOut.classList.toggle("hidden", Boolean(currentUser));
   loggedIn.classList.toggle("hidden", !currentUser);
 
@@ -811,6 +958,8 @@ async function openBook(id) {
   }
   const book = books.find(item => String(item.id) === String(id));
   if (!book) return;
+  if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
+  if(!book.demo)await loadBookRatingSummary(book.id);
   const details = document.querySelector("#bookDetails");
   const accessActions = [
     currentUser && (isAdmin || currentUserAccess.onlineReadingEnabled) &&
@@ -843,6 +992,7 @@ async function openBook(id) {
       <h2>${escapeHtml(book.title)}</h2><div style="font-size:12px;color:#b6b7be">${escapeHtml(book.author)}</div>
       ${detailMetadata ? `<div class="book-detail-meta">${detailMetadata}</div>` : ""}
       <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}
+      ${book.demo ? "" : renderBookPersonalControls(book)}
     </div></div>`;
   bookDialog.showModal();
 }
@@ -867,6 +1017,8 @@ async function openReader(book, url) {
 
   dialog.classList.remove("reader-fullscreen-fallback");
   if (bookDialog.open) bookDialog.close();
+  const savedProgress=currentUser?userBookShelves.get(String(book.id)):null;
+  if(currentUser&&!book.demo&&personalLibraryAvailable)await ensureBookOnReadingShelf(book.id);
   title.textContent = book.title || "წიგნი";
   mode.textContent = previewEnabled ? "5-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
   status.textContent = "წიგნი იტვირთება...";
@@ -887,14 +1039,16 @@ async function openReader(book, url) {
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const pdf = await window.pdfjsLib.getDocument({url, disableRange:true, disableStream:true}).promise;
       const totalPages = previewEnabled ? Math.min(5, pdf.numPages) : pdf.numPages;
-      activeReader = {type:"pdf", pdf, page:1, totalPages, preview:previewEnabled, zoom:1};
+      const resumePage=!previewEnabled&&savedProgress?.progress_page
+        ?Math.max(1,Math.min(totalPages,Number(savedProgress.progress_page))):1;
+      activeReader={type:"pdf",pdf,page:resumePage,totalPages,preview:previewEnabled,zoom:1,bookId:String(book.id),progressSaveQueue:Promise.resolve()};
       pdfReader.classList.remove("hidden");
       toolbar.classList.remove("hidden");
       controls.classList.remove("hidden");
       status.classList.add("hidden");
       updateReaderZoomControls();
       updateReaderFullscreenButton();
-      await renderPdfPage(1);
+      await renderPdfPage(resumePage);
       updateReaderControls();
       return;
     }
@@ -906,19 +1060,24 @@ async function openReader(book, url) {
         width:"100%", height:"100%", spread:"none", flow:"paginated",
         allowScriptedContent:false
       });
-      activeReader = {
-        type:"epub", book:epubBook, rendition, page:1,
-        preview:previewEnabled, allowedCfis:[], rejectingNavigation:false, zoom:1
-      };
+      activeReader={type:"epub",book:epubBook,rendition,page:1,preview:previewEnabled,
+        allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
+        readerCfi:null,progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
 
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
       // including keyboard/swipe navigation, and stop after the first five views.
       rendition.on("relocated", location => {
-        const reader = activeReader;
-        if (!reader || reader.rendition !== rendition || !reader.preview) return;
-        const cfi = location?.start?.cfi;
-        if (!cfi) return;
-
+        const reader=activeReader;
+        if(!reader||reader.rendition!==rendition)return;
+        const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
+        if(!reader.preview){
+          const displayed=location?.start?.displayed,page=Number(displayed?.page||0),total=Number(displayed?.total||0);
+          if(page>0)reader.page=page;if(total>0)reader.totalPages=total;
+          const percentage=Number(location?.start?.percentage);
+          if(Number.isFinite(percentage))reader.progressPercent=Math.max(0,Math.min(100,percentage*100));
+          updateReaderControls();saveReadingProgress(reader);return;
+        }
+        if(!cfi)return;
         if (reader.allowedCfis.includes(cfi)) {
           reader.page = reader.allowedCfis.indexOf(cfi) + 1;
           updateReaderControls();
@@ -950,7 +1109,8 @@ async function openReader(book, url) {
       status.classList.add("hidden");
       updateReaderZoomControls();
       updateReaderFullscreenButton();
-      await rendition.display();
+      const savedCfi=!previewEnabled?savedProgress?.reader_cfi:null;
+      await rendition.display(savedCfi||undefined);
       rendition.themes.fontSize("100%");
       controls.classList.remove("hidden");
       updateReaderControls();
@@ -994,6 +1154,8 @@ async function renderPdfPage(pageNumber) {
   canvas.style.height = `${Math.ceil(viewport.height)}px`;
   context.setTransform(outputScale, 0, 0, outputScale, 0, 0);
   await page.render({canvasContext:context, viewport}).promise;
+  reader.page=pageNumber;
+  saveReadingProgress(reader);
 }
 
 function updateReaderZoomControls() {
@@ -1088,15 +1250,11 @@ function updateReaderControls() {
   const label = document.querySelector("#readerPageLabel");
   previous.disabled = activeReader.page <= 1;
   if (activeReader.type === "pdf") {
-    next.disabled = activeReader.page >= activeReader.totalPages;
-    label.textContent = activeReader.preview
-      ? `გვერდი ${activeReader.page} / ${activeReader.totalPages} · გადახედვა`
-      : `გვერდი ${activeReader.page} / ${activeReader.totalPages}`;
+    next.disabled=activeReader.page>=activeReader.totalPages;
+    label.textContent=activeReader.preview?`გვერდი ${activeReader.page} / ${activeReader.totalPages} · გადახედვა`:`გვერდი ${activeReader.page} / ${activeReader.totalPages}`;
   } else {
-    next.disabled = activeReader.preview && activeReader.page >= 5;
-    label.textContent = activeReader.preview
-      ? `ეკრანი ${activeReader.page} / 5 · გადახედვა`
-      : `ეკრანი ${activeReader.page} · სრული წაკითხვა`;
+    next.disabled=activeReader.preview?activeReader.page>=5:Boolean(activeReader.totalPages&&activeReader.page>=activeReader.totalPages);
+    label.textContent=activeReader.preview?`ეკრანი ${activeReader.page} / 5 · გადახედვა`:activeReader.progressPercent>0?`წაკითხულია ${Math.round(activeReader.progressPercent)}%`:`ეკრანი ${activeReader.page} · სრული წაკითხვა`;
   }
   updateReaderZoomControls();
 }
@@ -1139,6 +1297,7 @@ async function closeReader() {
   if (document.fullscreenElement === stage) {
     try { await document.exitFullscreen(); } catch (error) { console.warn("Fullscreen cleanup:", error); }
   }
+  if(reader)await saveReadingProgress(reader);
   dialog.classList.remove("reader-fullscreen-fallback");
   activeReader = null;
   document.querySelector("#readerToolbar").classList.add("hidden");
@@ -1584,7 +1743,22 @@ document.querySelector("#adminLoginForm").addEventListener("submit", submitAdmin
 document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
 document.querySelector("#uploadForm").addEventListener("submit", uploadBook);
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
+document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
+document.querySelector("#myShelfDialog").addEventListener("click",event=>{
+  const tab=event.target.closest("[data-shelf-tab]");if(tab){currentShelfFilter=tab.dataset.shelfTab;renderMyShelf();return;}
+  const remove=event.target.closest("[data-remove-shelf]");if(remove){saveShelfStatus(remove.dataset.removeShelf,"");return;}
+  const details=event.target.closest("[data-open-shelf-book]");if(details){openBook(details.dataset.openShelfBook);return;}
+  const action=event.target.closest("[data-book-action]");if(action)handleBookAction(action);
+});
+document.querySelector("#myShelfDialog").addEventListener("change",event=>{
+  const selector=event.target.closest("[data-shelf-status-change]");if(selector)saveShelfStatus(selector.dataset.shelfStatusChange,selector.value);
+});
+document.querySelector("#bookDetails").addEventListener("change",event=>{
+  const selector=event.target.closest("[data-book-shelf-select]");if(selector)saveShelfStatus(selector.dataset.bookShelfSelect,selector.value);
+});
 document.querySelector("#bookDetails").addEventListener("click", event => {
+  const ratingButton=event.target.closest("[data-book-rating]");
+  if(ratingButton){saveBookRating(ratingButton.dataset.id,ratingButton.dataset.bookRating);return;}
   const accountButton = event.target.closest("[data-open-account]");
   if (accountButton) {
     if (bookDialog.open) bookDialog.close();
