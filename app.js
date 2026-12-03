@@ -437,6 +437,9 @@ async function loadBooks() {
   }
   pageCountColumnAvailable = includePageCount;
   perBookReadingSettingAvailable = includeOnlineReading;
+  document.querySelectorAll('input[name="pageCount"]').forEach(input => {
+    input.disabled = !pageCountColumnAvailable;
+  });
   loadingBooks = false;
 
   const addReadToggle = document.querySelector("#addOnlineReadingToggle");
@@ -1254,9 +1257,6 @@ async function saveBookEdits(event) {
   const newCover = fd.get("cover");
   const notice = document.querySelector("#editBookNotice");
 
-  if (!pageCountColumnAvailable) {
-    return setNotice(notice, "გვერდების რაოდენობის შესანახად ჯერ Supabase-ში SQL მიგრაცია უნდა გაუშვა (20261203_add_book_page_count.sql).", true);
-  }
   if (!title || !author) {
     return setNotice(notice, "სათაური და ავტორი სავალდებულოა.", true);
   }
@@ -1323,10 +1323,10 @@ async function saveBookEdits(event) {
       genre,
       description,
       year: year || null,
-      page_count: pageCount,
       download_enabled: allowDownload,
       updated_at: new Date().toISOString()
     };
+    if (pageCountColumnAvailable) changes.page_count = pageCount;
     if (newFilePath) {
       changes.file_path = newFilePath;
       changes.file_format = fileExt.toUpperCase();
@@ -1414,9 +1414,6 @@ async function uploadBook(event) {
   const year = String(fd.get("year") || "").trim();
   const pageCountInput = String(fd.get("pageCount") || "").trim();
   const pageCount = pageCountInput ? Number(pageCountInput) : null;
-  if (!pageCountColumnAvailable) {
-    return alert("გამოცემის წლისა და გვერდების რაოდენობის შესანახად ჯერ Supabase-ში SQL მიგრაცია უნდა გაუშვა (20261203_add_book_page_count.sql).");
-  }
   if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1 || Number(year) > 9999)) {
     return alert("გამოცემის წელი მიუთითე 1-დან 9999-მდე.");
   }
@@ -1461,7 +1458,8 @@ async function uploadBook(event) {
     const {error} = await db.from("books").insert({
       title, author, genre:String(fd.get("genre") || "სხვა"),
       description:String(fd.get("description") || ""),
-      year:year || null, page_count:pageCount,
+      year:year || null,
+      ...(pageCountColumnAvailable ? {page_count:pageCount} : {}),
       cover_path:coverPath, file_path:filePath, file_format:ext.toUpperCase(),
       online_reading_enabled:allowOnlineReading,
       download_enabled:allowDownload,
