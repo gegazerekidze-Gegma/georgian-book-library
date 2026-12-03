@@ -64,19 +64,12 @@ Deno.serve(async (req) => {
       });
     }
     const requesterId = authData.user.id;
-    const { data: adminRecord, error: adminCheckError } = await admin
-      .from("admin_users").select("user_id").eq("user_id", requesterId).maybeSingle();
-    if (adminCheckError) throw adminCheckError;
-    const requesterIsAdmin = Boolean(adminRecord);
-
-    let requesterAccess = null;
-    if (!requesterIsAdmin) {
-      const { data, error } = await admin.from("user_access")
-        .select("online_reading_enabled, download_enabled")
-        .eq("user_id", requesterId).maybeSingle();
-      if (error) throw error;
-      requesterAccess = data;
-    }
+    // Book-reading entitlements apply to administrators too. Website administration
+    // remains governed separately by admin_users and the manage-users function.
+    const { data: requesterAccess, error: accessError } = await admin.from("user_access")
+      .select("online_reading_enabled, download_enabled")
+      .eq("user_id", requesterId).maybeSingle();
+    if (accessError) throw accessError;
 
     let { data: book, error: bookError } = await admin
       .from("books")
@@ -129,8 +122,7 @@ Deno.serve(async (req) => {
     }
     if (settingsError) throw settingsError;
 
-    if (action === "read" &&
-        (!requesterIsAdmin && requesterAccess?.online_reading_enabled !== true)) {
+    if (action === "read" && requesterAccess?.online_reading_enabled !== true) {
       return new Response(JSON.stringify({ error: "Your account does not have online reading permission" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
@@ -141,8 +133,7 @@ Deno.serve(async (req) => {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
-    if (action === "download" &&
-        (!requesterIsAdmin && requesterAccess?.download_enabled !== true)) {
+    if (action === "download" && requesterAccess?.download_enabled !== true) {
       return new Response(JSON.stringify({ error: "Your account does not have download permission" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
@@ -201,8 +192,15 @@ Deno.serve(async (req) => {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   } catch (error) {
-    console.error("book-access error:", error);
-    return new Response(JSON.stringify({ error: "Unable to open this book right now" }), {
+    const detail = error instanceof Error ? error.message : String(error || "Unknown error");
+    console.error("book-access error:", detail);
+    const lower = detail.toLowerCase();
+    const safeMessage = lower.includes("not found") || lower.includes("object")
+      ? "წიგნის ფაილი ვერ მოიძებნა. შეამოწმე Supabase Storage-ის book-files bucket."
+      : lower.includes("server configuration")
+        ? "წიგნის სერვისის კონფიგურაცია ვერ მოიძებნა. შეამოწმე Supabase Edge Function-ის secrets."
+        : "წიგნის გახსნა ვერ მოხერხდა. Supabase-ის book-access ფუნქციის ჟურნალში გადაამოწმე შეცდომა.";
+    return new Response(JSON.stringify({ error: safeMessage }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   }
