@@ -974,6 +974,16 @@ async function openBook(id) {
       ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">ჩამოტვირთვა ↓</button>'
       : ""
   ].filter(Boolean);
+  const downloadStatus = !currentUser || accessActions.some(action => action.includes('data-book-action="download"'))
+    ? ""
+    : !currentUserAccess.downloadEnabled
+      ? '<p class="muted download-status">ამ ანგარიშზე ჩამოტვირთვის უფლება გამორთულია. ადმინმა მომხმარებლების მართვაში უნდა ჩაგირთოს.</p>'
+      : !downloadsEnabled
+        ? '<p class="muted download-status">საიტის საერთო ჩამოტვირთვის ფუნქცია გამორთულია. ჩართე ადმინ პანელი → პარამეტრები → ჩამოტვირთვის ფუნქცია.</p>'
+        : !book.downloadEnabled
+          ? '<p class="muted download-status">ამ კონკრეტული წიგნის ჩამოტვირთვა გამორთულია. ჩართე ადმინ პანელი → წიგნების მართვა → რედაქტირება → ამ წიგნის ჩამოტვირთვის დაშვება.</p>'
+          : "";
+
   const actions = book.demo
     ? '<p class="muted">დემო ჩანაწერია და ფაილი ატვირთული არ არის.</p>'
     : !currentUser
@@ -993,7 +1003,7 @@ async function openBook(id) {
       <div class="eyebrow">${escapeHtml(book.genre)}</div>
       <h2>${escapeHtml(book.title)}</h2><div style="font-size:12px;color:#b6b7be">${escapeHtml(book.author)}</div>
       ${detailMetadata ? `<div class="book-detail-meta">${detailMetadata}</div>` : ""}
-      <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}
+      <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}${downloadStatus}
       ${book.demo ? "" : renderBookPersonalControls(book)}
     </div></div>`;
   bookDialog.showModal();
@@ -1363,7 +1373,7 @@ function renderAdminBooks() {
       ${book.coverUrl
         ? `<img class="mini-cover" src="${escapeHtml(book.coverUrl)}" alt="">`
         : `<div class="mini-cover ${escapeHtml(book.tone || "")}" style="display:grid;place-items:center;color:#fff;font-size:20px">✦</div>`}
-      <div><b>${escapeHtml(book.title)}</b><small>${escapeHtml(book.author)} · ${escapeHtml(book.format)}${book.year ? " · " + escapeHtml(book.year) : ""}${book.pageCount ? " · " + escapeHtml(book.pageCount) + " გვ." : ""} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small></div>
+      <div><b>${escapeHtml(book.title)}</b><small>${escapeHtml(book.author)} · ${escapeHtml(book.format)}${book.year ? " · " + escapeHtml(book.year) : ""}${book.pageCount ? " · " + escapeHtml(book.pageCount) + " გვ." : ""} · ჩამოტვირთვა: ${book.downloadEnabled ? "ჩართულია" : "გამორთულია"} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small></div>
       <div class="admin-actions">
         <button data-publish="${escapeHtml(book.id)}">${book.isPublished ? "დრაფტად" : "გამოქვეყნება"}</button>
         <button data-edit="${escapeHtml(book.id)}">რედაქტირება</button>
