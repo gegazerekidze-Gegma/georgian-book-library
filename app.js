@@ -647,6 +647,24 @@ async function refreshCurrentUser(user) {
   renderAccountState();
 }
 
+async function ensureCurrentUserContext() {
+  if (!db) return;
+  const {data, error} = await db.auth.getSession();
+  if (error) throw error;
+
+  const sessionUser = data?.session?.user || null;
+  if (!sessionUser) {
+    if (currentUser) await refreshCurrentUser(null);
+    return;
+  }
+
+  // Opening a book must never rely on permissions that are still loading
+  // or on a stale account left over from a previous auth state.
+  if (currentUser?.id !== sessionUser.id || !userAccessReady) {
+    await refreshCurrentUser(sessionUser);
+  }
+}
+
 function renderAccountState() {
   const button = document.querySelector("#userAccountOpen");
   const loggedOut = document.querySelector("#accountLoggedOut");
@@ -933,6 +951,8 @@ async function openAdminPanel() {
       showAdminLogin("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.", true);
       return;
     }
+    // Load the administrator's own book permissions before enabling book actions.
+    await refreshCurrentUser(session.user);
     adminUser = session.user;
     isAdmin = true;
     showAdminWorkspace(session.user);
@@ -955,6 +975,15 @@ function showAdminTab(tab) {
 }
 
 async function openBook(id) {
+  // Resolve the active Supabase session and wait for its account permissions
+  // before deciding whether to show reading or download actions.
+  if (db) {
+    try {
+      await ensureCurrentUserContext();
+    } catch (error) {
+      console.error("Could not confirm the current account before opening a book:", error);
+    }
+  }
   if (db && !siteSettingsLoaded) {
     await loadSettings();
   }
@@ -1688,6 +1717,8 @@ async function submitAdminLogin(event) {
       showAdminLogin("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.", true);
       return;
     }
+    // Wait for this administrator's per-account permissions to load as well.
+    await refreshCurrentUser(data.user);
     adminUser = data.user;
     isAdmin = true;
     document.querySelector("#adminPassword").value = "";
