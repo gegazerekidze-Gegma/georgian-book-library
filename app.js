@@ -627,18 +627,14 @@ async function refreshCurrentUser(user) {
       const allowed = await getAdminRecord(currentUser);
       isAdmin = allowed;
       adminUser = allowed ? currentUser : null;
-      if (allowed) {
-        currentUserAccess = {onlineReadingEnabled:true, downloadEnabled:true};
-      } else {
-        const {data, error} = await db.from("user_access")
-          .select("online_reading_enabled, download_enabled")
-          .eq("user_id", currentUser.id).maybeSingle();
-        if (error) throw error;
-        currentUserAccess = {
-          onlineReadingEnabled: data?.online_reading_enabled === true,
-          downloadEnabled: data?.download_enabled === true
-        };
-      }
+      const {data, error} = await db.from("user_access")
+        .select("online_reading_enabled, download_enabled")
+        .eq("user_id", currentUser.id).maybeSingle();
+      if (error) throw error;
+      currentUserAccess = {
+        onlineReadingEnabled: data?.online_reading_enabled === true,
+        downloadEnabled: data?.download_enabled === true
+      };
     } catch (error) {
       console.error("Could not load account permissions:", error);
       currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
@@ -666,14 +662,13 @@ function renderAccountState() {
   if (currentUser) {
     document.querySelector("#userSignedInAs").textContent = currentUser.email || "მომხმარებელი";
     const summary = document.querySelector("#userAccessSummary");
-    if (isAdmin) {
-      summary.textContent = "ადმინისტრატორის ანგარიში — სრული წვდომა.";
-    } else if (!userAccessReady) {
-      summary.textContent = "უფლებები იტვირთება...";
+    if (!userAccessReady) {
+      summary.textContent = isAdmin ? "ადმინისტრატორის ანგარიში · უფლებები იტვირთება..." : "უფლებები იტვირთება...";
     } else {
       summary.textContent =
-        "ონლაინ კითხვა: " + (currentUserAccess.onlineReadingEnabled ? "ჩართულია" : "არ არის ჩართული") +
-        " · ჩამოტვირთვა: " + (currentUserAccess.downloadEnabled ? "ჩართულია" : "არ არის ჩართული");
+        (isAdmin ? "ადმინისტრატორი · " : "") +
+        "ონლაინ კითხვა: " + (currentUserAccess.onlineReadingEnabled ? "ჩართულია" : "გამორთულია") +
+        " · ჩამოტვირთვა: " + (currentUserAccess.downloadEnabled ? "ჩართულია" : "გამორთულია");
     }
   }
 }
@@ -801,8 +796,8 @@ function renderAdminUsers() {
     const confirmed = user.email_confirmed_at ? "ელფოსტა დადასტურებულია" : "ელფოსტა დასადასტურებელია";
     const readChecked = user.online_reading_enabled ? " checked" : "";
     const downloadChecked = user.download_enabled ? " checked" : "";
-    const disabled = user.is_admin ? " disabled" : "";
-    const adminLabel = user.is_admin ? '<span class="admin-user-role">ადმინისტრატორი · სრული წვდომა</span>' : "";
+    const disabled = "";
+    const adminLabel = user.is_admin ? '<span class="admin-user-role">ადმინისტრატორი · უფლებების მართვა შესაძლებელია</span>' : "";
     const deleteButton = user.is_admin ? "" :
       '<button type="button" class="admin-user-delete" data-delete-user="' + escapeHtml(user.id) + '">მომხმარებლის წაშლა</button>';
     return '<article class="admin-user-row" data-user-id="' + escapeHtml(user.id) + '">' +
@@ -856,7 +851,14 @@ async function saveUserPermission(event) {
     status.textContent = "შენახვა ვერ მოხერხდა.";
     setNotice(document.querySelector("#adminUsersNotice"), error.message || "უფლების შეცვლა ვერ მოხერხდა.", true);
   } finally {
-    if (!user.is_admin) row.querySelectorAll("[data-user-permission]").forEach(input => input.disabled = false);
+    row.querySelectorAll("[data-user-permission]").forEach(input => input.disabled = false);
+    if (currentUser?.id === userId) {
+      currentUserAccess = {
+        onlineReadingEnabled:user.online_reading_enabled,
+        downloadEnabled:user.download_enabled
+      };
+      renderAccountState();
+    }
   }
 }
 
@@ -962,12 +964,12 @@ async function openBook(id) {
   if(!book.demo)await loadBookRatingSummary(book.id);
   const details = document.querySelector("#bookDetails");
   const accessActions = [
-    currentUser && (isAdmin || currentUserAccess.onlineReadingEnabled) &&
+    currentUser && currentUserAccess.onlineReadingEnabled &&
     onlineReadingEnabled && book.onlineReadingEnabled !== false
       ? '<button class="primary-btn" type="button" data-book-action="read" data-id="' + escapeHtml(book.id) + '">' +
           (previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗") + '</button>'
       : "",
-    currentUser && (isAdmin || currentUserAccess.downloadEnabled) &&
+    currentUser && currentUserAccess.downloadEnabled &&
     downloadsEnabled && book.downloadEnabled
       ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">ჩამოტვირთვა ↓</button>'
       : ""
@@ -979,7 +981,7 @@ async function openBook(id) {
         '<div class="detail-actions"><button class="primary-btn" type="button" data-open-account>შესვლა / რეგისტრაცია ↗</button></div>'
       : accessActions.length
         ? '<div class="detail-actions">' + accessActions.join("") + '</div>'
-        : (!isAdmin && !currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled)
+        : (!currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled)
           ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
           : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   const detailMetadata = [
@@ -998,9 +1000,28 @@ async function openBook(id) {
 }
 
 async function getBookAccess(bookId, action) {
-  const {data, error} = await db.functions.invoke("book-access", {body:{bookId, action}});
-  if (error) throw error;
-  if (!data?.url) throw new Error("ფაილის ბმული ვერ მივიღეთ.");
+  const {data:sessionData, error:sessionError} = await db.auth.getSession();
+  if (sessionError) throw new Error("ანგარიშის სესიის შემოწმება ვერ მოხერხდა: " + sessionError.message);
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) throw new Error("წიგნის გასახსნელად ანგარიშში ხელახლა შესვლა არის საჭირო.");
+
+  const {data, error} = await db.functions.invoke("book-access", {
+    body:{bookId, action},
+    headers:{Authorization:"Bearer " + accessToken}
+  });
+  if (error) {
+    let detail = error.message || "წიგნის სერვისთან კავშირი ვერ დამყარდა.";
+    try {
+      const response = error.context;
+      const body = response?.clone ? await response.clone().json() : await response?.json?.();
+      if (body?.error) detail = body.error;
+    } catch (_) {
+      // Keep the function error when no JSON response body is available.
+    }
+    throw new Error(detail);
+  }
+  if (data?.error) throw new Error(data.error);
+  if (!data?.url) throw new Error("წიგნის ფაილის ბმული ვერ მივიღეთ. Supabase-ის book-access ფუნქცია გადაამოწმე.");
   return data.url;
 }
 
