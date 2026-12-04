@@ -22,6 +22,8 @@ let activeAuthor = "";
 let authorsPanelEnabled = true;
 let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
+let bookMetadataColumnsAvailable = !configured;
+let bookMetadataMatches = [];
 let authorsPanelSettingsReady = !configured;
 let downloadsEnabled = true;
 let onlineReadingEnabled = true;
@@ -108,11 +110,14 @@ function escapeHtml(value = "") {
 function mapBook(row) {
   const coverUrl = row.cover_path
     ? db.storage.from("book-covers").getPublicUrl(row.cover_path).data.publicUrl
-    : null;
+    : (row.cover_url || null);
   return {
     id: row.id, title: row.title, author: row.author, description: row.description || "",
     genre: row.genre === "შემეცნებითი ფანტასტიკა" ? "შემეცნებითი ფანტასტიკა" : (row.genre || "სხვა"),
-    year: row.year || "", pageCount: row.page_count ?? "", format: row.file_format || "PDF",
+    year: row.year || "", publishedDate: row.published_date || "", publisher: row.publisher || "",
+    isbn: row.isbn || "", language: row.language || "", metadataSource: row.metadata_source || "",
+    metadataSourceUrl: row.metadata_source_url || "", metadataCoverUrl: row.cover_url || "",
+    pageCount: row.page_count ?? "", format: row.file_format || "PDF",
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
@@ -287,6 +292,14 @@ function isMissingOnlineReadingColumn(error) {
 function isMissingPageCountColumn(error) {
   const message = String(error?.message || "").toLowerCase();
   return message.includes("page_count") &&
+    (error?.code === "42703" || error?.code === "PGRST204" ||
+      message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
+}
+
+function isMissingBookMetadataColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  const columns = ["publisher", "published_date", "isbn", "language", "metadata_source", "metadata_source_url", "cover_url"];
+  return columns.some(column => message.includes(column)) &&
     (error?.code === "42703" || error?.code === "PGRST204" ||
       message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
 }
@@ -469,10 +482,12 @@ async function loadBooks() {
   loadingBooks = true;
   let includePageCount = true;
   let includeOnlineReading = true;
+  let includeBookMetadata = true;
   const fetchBookRows = () => {
     const columns = [
       "id,title,author,description,genre,year",
       includePageCount ? "page_count" : null,
+      includeBookMetadata ? "publisher,published_date,isbn,language,metadata_source,metadata_source_url,cover_url" : null,
       "cover_path,file_path,file_format",
       includeOnlineReading ? "online_reading_enabled" : null,
       "download_enabled,is_published,created_at"
@@ -481,9 +496,10 @@ async function loadBooks() {
   };
   let {data, error} = await fetchBookRows();
 
-  // A not-yet-applied migration must not take the public catalog offline.
-  for (let attempt = 0; error && attempt < 3; attempt++) {
-    if (includePageCount && isMissingPageCountColumn(error)) {
+  for (let attempt = 0; error && attempt < 4; attempt++) {
+    if (includeBookMetadata && isMissingBookMetadataColumn(error)) {
+      includeBookMetadata = false;
+    } else if (includePageCount && isMissingPageCountColumn(error)) {
       includePageCount = false;
     } else if (includeOnlineReading && isMissingOnlineReadingColumn(error)) {
       includeOnlineReading = false;
@@ -493,6 +509,7 @@ async function loadBooks() {
     ({data, error} = await fetchBookRows());
   }
   pageCountColumnAvailable = includePageCount;
+  bookMetadataColumnsAvailable = includeBookMetadata;
   perBookReadingSettingAvailable = includeOnlineReading;
   document.querySelectorAll('input[name="pageCount"]').forEach(input => {
     input.disabled = !pageCountColumnAvailable;
@@ -503,7 +520,13 @@ async function loadBooks() {
   const addReadHelp = document.querySelector("#addOnlineReadingHelp");
   ["#addBookMetadataHelp", "#editBookMetadataHelp"].forEach(selector => {
     const help = document.querySelector(selector);
-    if (help) help.classList.toggle("hidden", pageCountColumnAvailable);
+    if (!help) return;
+    help.classList.toggle("hidden", pageCountColumnAvailable && bookMetadataColumnsAvailable);
+    if (!pageCountColumnAvailable || !bookMetadataColumnsAvailable) {
+      help.textContent = !bookMetadataColumnsAvailable
+        ? "წიგნის ავტომატური მონაცემების შესანახად Supabase-ში გაუშვი 20261204_add_book_metadata.sql მიგრაცია."
+        : "გვერდების რაოდენობის ველის ჩასართავად გაუშვი 20261203_add_book_page_count.sql მიგრაცია.";
+    }
   });
   if (addReadToggle) addReadToggle.disabled = !perBookReadingSettingAvailable;
   if (addReadHelp && !perBookReadingSettingAvailable) {
@@ -1173,8 +1196,12 @@ async function openBook(id) {
           ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
           : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   const detailMetadata = [
-    book.year ? `<div>გამოცემის წელი: ${escapeHtml(book.year)}</div>` : "",
-    book.pageCount ? `<div>გვერდების რაოდენობა: ${escapeHtml(book.pageCount)}</div>` : ""
+    book.publishedDate ? `<div>გამოცემის თარიღი: ${escapeHtml(book.publishedDate)}</div>` : (book.year ? `<div>გამოცემის წელი: ${escapeHtml(book.year)}</div>` : ""),
+    book.publisher ? `<div>გამომცემლობა: ${escapeHtml(book.publisher)}</div>` : "",
+    book.pageCount ? `<div>გვერდების რაოდენობა: ${escapeHtml(book.pageCount)}</div>` : "",
+    book.isbn ? `<div>ISBN: ${escapeHtml(book.isbn)}</div>` : "",
+    book.language ? `<div>ენა: ${escapeHtml(book.language)}</div>` : "",
+    book.metadataSourceUrl ? `<div>მონაცემების წყარო: <a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
@@ -1544,6 +1571,165 @@ async function handleBookAction(button) {
     button.textContent = original;
   }
 }
+
+function metadataGenre(categories) {
+  const value = (Array.isArray(categories) ? categories : [categories || ""]).join(" ").toLowerCase();
+  if (/science fiction|sci[- ]?fi|სამეცნიერო ფანტასტიკა|სამეცნიერო/.test(value)) return "შემეცნებითი ფანტასტიკა";
+  if (/fantasy|ფენტეზი|fantastic/.test(value)) return "ფანტასტიკა";
+  if (/detective|crime|thriller|mystery|დეტექტივ|კრიმინალ/.test(value)) return /mystery/.test(value) ? "მისტიკა" : "დეტექტივი";
+  if (/drama|romance|fiction|novel|დრამა|რომანი/.test(value)) return "დრამა";
+  if (/history|science|education|philosophy|nonfiction|ისტორია|მეცნიერ/.test(value)) return "შემეცნებითი";
+  return "სხვა";
+}
+function setMetadataLookupStatus(message, isError = false) {
+  const status = document.querySelector("#bookMetadataLookupStatus");
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle("error", isError);
+  status.classList.toggle("hidden", !message);
+}
+async function getMetadataFunctionData(payload) {
+  const sessionResult = await db.auth.getSession();
+  if (sessionResult.error) throw sessionResult.error;
+  const token = sessionResult.data?.session?.access_token;
+  if (!token) throw new Error("მეტამონაცემების მოსაძებნად ადმინისტრატორის ანგარიშში ხელახლა შედი.");
+  const result = await db.functions.invoke("book-metadata", {
+    body:payload,
+    headers:{Authorization:"Bearer " + token}
+  });
+  if (result.error) {
+    let detail = result.error.message || "მეტამონაცემების სერვისთან კავშირი ვერ დამყარდა.";
+    try {
+      const response = result.error.context;
+      const body = response?.clone ? await response.clone().json() : await response?.json?.();
+      if (body?.error) detail = body.error;
+    } catch (_) {}
+    throw new Error(detail);
+  }
+  if (result.data?.error) throw new Error(result.data.error);
+  return result.data || {};
+}
+function renderBookMetadataResults(results) {
+  const container = document.querySelector("#bookMetadataResults");
+  if (!container) return;
+  if (!results.length) {
+    container.innerHTML = '<p class="metadata-empty">ამ მონაცემებით წიგნი ვერ მოიძებნა. სცადე ISBN ან სათაური ინგლისურად.</p>';
+    return;
+  }
+  container.innerHTML = results.map((item,index) =>
+    '<article class="metadata-result">' +
+      (item.coverUrl ? '<img class="metadata-result-cover" src="' + escapeHtml(item.coverUrl) + '" alt="">' : '<div class="metadata-result-cover metadata-result-cover-empty">✦</div>') +
+      '<div class="metadata-result-info">' +
+        '<b>' + escapeHtml(item.title || "უსათაურო წიგნი") + '</b>' +
+        '<small>' + escapeHtml((item.authors || []).join(", ") || "ავტორი მითითებული არ არის") + '</small>' +
+        '<small>' + escapeHtml(item.sourceLabel || "") + (item.publishedDate ? " · " + escapeHtml(item.publishedDate) : "") + (item.publisher ? " · " + escapeHtml(item.publisher) : "") + '</small>' +
+        '<div class="metadata-result-actions">' +
+          (item.sourceUrl ? '<a href="' + escapeHtml(item.sourceUrl) + '" target="_blank" rel="noopener noreferrer">წყაროს ნახვა ↗</a>' : '') +
+          '<button type="button" class="secondary-btn" data-book-metadata-use="' + index + '">ამ მონაცემების გამოყენება</button>' +
+        '</div>' +
+      '</div></article>'
+  ).join("");
+}
+async function searchBookMetadata() {
+  if (!isAdmin || !adminUser || !db) return setMetadataLookupStatus("მეტამონაცემების მოძიება მხოლოდ ადმინისტრატორს შეუძლია.", true);
+  const input = document.querySelector("#bookMetadataSearch");
+  const button = document.querySelector("#bookMetadataSearchButton");
+  const query = String(input?.value || "").trim();
+  if (query.length < 2) return setMetadataLookupStatus("შეიყვანე ISBN ან მინიმუმ 2 სიმბოლოიანი სათაური.", true);
+  const cacheKey = "gegaebooks.book-metadata.search.v1";
+  try {
+    const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+    if (cached && String(cached.query || "").toLowerCase() === query.toLowerCase() &&
+        Date.now() - cached.savedAt < 12 * 60 * 60 * 1000 && Array.isArray(cached.results)) {
+      bookMetadataMatches = cached.results;
+      renderBookMetadataResults(bookMetadataMatches);
+      setMetadataLookupStatus("შედეგები ქეშიდან ჩაიტვირთა. წყაროები: Open Library და Google Books.");
+      return;
+    }
+  } catch (_) {}
+  button.disabled = true;
+  button.textContent = "ვეძებ...";
+  setMetadataLookupStatus("ვეძებ Open Library-სა და Google Books-ში...");
+  document.querySelector("#bookMetadataResults").innerHTML = "";
+  try {
+    const data = await getMetadataFunctionData({action:"search", query});
+    bookMetadataMatches = Array.isArray(data.results) ? data.results : [];
+    renderBookMetadataResults(bookMetadataMatches);
+    try { localStorage.setItem(cacheKey, JSON.stringify({query,results:bookMetadataMatches,savedAt:Date.now()})); } catch (_) {}
+    const providers = (data.providers || []).filter(item => item.count > 0).map(item => item.label);
+    setMetadataLookupStatus(bookMetadataMatches.length
+      ? "მოიძებნა " + bookMetadataMatches.length + " შედეგი" + (providers.length ? " · " + providers.join(" / ") : "") + ". აირჩიე სწორი გამოცემა."
+      : "შედეგი ვერ მოიძებნა. სცადე ISBN-ით ან სხვა სათაურით.");
+  } catch (error) {
+    console.error("Book metadata search failed:", error);
+    setMetadataLookupStatus(error.message || "წიგნის მოძიება ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "ინტერნეტში მოძებნა";
+  }
+}
+async function translateBookDescription(automatic = false) {
+  const field = document.querySelector('#uploadForm [name="description"]');
+  const sourceText = String(field?.value || "").trim();
+  if (!sourceText) {
+    if (!automatic) setMetadataLookupStatus("თარგმნისთვის ჯერ აღწერა უნდა იყოს შევსებული.", true);
+    return;
+  }
+  if ((sourceText.match(/[\u10A0-\u10FF]/g) || []).length >= 3) {
+    if (!automatic) setMetadataLookupStatus("აღწერა უკვე შეიცავს ქართულ ტექსტს.");
+    return;
+  }
+  const button = document.querySelector("#translateBookDescription");
+  button.disabled = true;
+  button.textContent = "ითარგმნება...";
+  setMetadataLookupStatus("აღწერა ქართულად ითარგმნება...");
+  try {
+    const data = await getMetadataFunctionData({action:"translate", text:sourceText});
+    if (!data.translatedText) throw new Error("თარგმნილი ტექსტი ცარიელია.");
+    field.value = data.translatedText;
+    setMetadataLookupStatus("აღწერა ქართულად ითარგმნა. გამოქვეყნებამდე გადაამოწმე ტექსტი.");
+  } catch (error) {
+    console.error("Book description translation failed:", error);
+    setMetadataLookupStatus((automatic ? "მონაცემები შეივსო, მაგრამ " : "") + (error.message || "თარგმნა ვერ მოხერხდა."), true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "აღწერის ქართულად თარგმნა";
+  }
+}
+async function useBookMetadata(index) {
+  const item = bookMetadataMatches[Number(index)];
+  if (!item) return;
+  const form = document.querySelector("#uploadForm");
+  form.elements.title.value = item.title || "";
+  form.elements.author.value = (item.authors || []).join(", ");
+  form.elements.genre.value = metadataGenre(item.categories);
+  form.elements.year.value = item.year || "";
+  form.elements.publishedDate.value = item.publishedDate || "";
+  form.elements.pageCount.value = item.pageCount || "";
+  form.elements.publisher.value = item.publisher || "";
+  form.elements.isbn.value = item.isbn || "";
+  form.elements.language.value = item.language || "";
+  form.elements.metadataSource.value = item.source || "";
+  form.elements.metadataSourceUrl.value = item.sourceUrl || "";
+  form.elements.coverUrl.value = item.coverUrl || "";
+  const source = document.querySelector("#bookMetadataSelectedSource");
+  if (source) source.innerHTML = item.sourceUrl
+    ? 'მონაცემების წყარო: <a href="' + escapeHtml(item.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.sourceLabel || "წყაროს ნახვა") + ' ↗</a>'
+    : "";
+  const preview = document.querySelector("#addMetadataCoverPreview");
+  const previewWrap = document.querySelector("#addMetadataCoverPreviewWrap");
+  if (preview && previewWrap) {
+    if (item.coverUrl) { preview.src = item.coverUrl; previewWrap.classList.remove("hidden"); }
+    else { preview.removeAttribute("src"); previewWrap.classList.add("hidden"); }
+  }
+  if (item.description) {
+    form.elements.description.value = item.description;
+    await translateBookDescription(true);
+  } else {
+    setMetadataLookupStatus("მონაცემები შეივსო, მაგრამ ამ წყაროში აღწერა არ იყო. შეგიძლია ხელით ჩაწერო.");
+  }
+}
+
 function renderAdminBooks() {
   const list = document.querySelector("#adminBookList");
   list.innerHTML = books.map(book => `
@@ -1583,6 +1769,13 @@ async function editBook(id) {
   form.elements.year.value = book.year || "";
   form.elements.pageCount.value = book.pageCount || "";
   form.elements.description.value = book.description || "";
+  form.elements.publisher.value = book.publisher || "";
+  form.elements.publishedDate.value = book.publishedDate || "";
+  form.elements.isbn.value = book.isbn || "";
+  form.elements.language.value = book.language || "";
+  form.elements.metadataSource.value = book.metadataSource || "";
+  form.elements.metadataSourceUrl.value = book.metadataSourceUrl || "";
+  form.elements.coverUrl.value = book.metadataCoverUrl || "";
   form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
 
   const coverPreview = document.querySelector("#editCoverPreview");
@@ -1695,11 +1888,23 @@ async function saveBookEdits(event) {
       updated_at: new Date().toISOString()
     };
     if (pageCountColumnAvailable) changes.page_count = pageCount;
+    if (bookMetadataColumnsAvailable) {
+      changes.publisher = String(fd.get("publisher") || "").trim() || null;
+      changes.published_date = String(fd.get("publishedDate") || "").trim() || null;
+      changes.isbn = String(fd.get("isbn") || "").trim() || null;
+      changes.language = String(fd.get("language") || "").trim() || null;
+      changes.metadata_source = String(fd.get("metadataSource") || "").trim() || null;
+      changes.metadata_source_url = String(fd.get("metadataSourceUrl") || "").trim() || null;
+      changes.cover_url = String(fd.get("coverUrl") || "").trim() || null;
+    }
     if (newFilePath) {
       changes.file_path = newFilePath;
       changes.file_format = fileExt.toUpperCase();
     }
-    if (newCoverPath) changes.cover_path = newCoverPath;
+    if (newCoverPath) {
+      changes.cover_path = newCoverPath;
+      if (bookMetadataColumnsAvailable) changes.cover_url = null;
+    }
 
     // Select the updated row so an RLS mismatch or zero-row update is not reported as success.
     const {data, error} = await db.from("books")
@@ -1827,6 +2032,15 @@ async function uploadBook(event) {
       title, author, genre:String(fd.get("genre") || "სხვა"),
       description:String(fd.get("description") || ""),
       year:year || null,
+      ...(bookMetadataColumnsAvailable ? {
+        published_date:String(fd.get("publishedDate") || "").trim() || null,
+        publisher:String(fd.get("publisher") || "").trim() || null,
+        isbn:String(fd.get("isbn") || "").trim() || null,
+        language:String(fd.get("language") || "").trim() || null,
+        metadata_source:String(fd.get("metadataSource") || "").trim() || null,
+        metadata_source_url:String(fd.get("metadataSourceUrl") || "").trim() || null,
+        cover_url:coverPath ? null : (String(fd.get("coverUrl") || "").trim() || null)
+      } : {}),
       ...(pageCountColumnAvailable ? {page_count:pageCount} : {}),
       cover_path:coverPath, file_path:filePath, file_format:ext.toUpperCase(),
       online_reading_enabled:allowOnlineReading,
@@ -1839,6 +2053,11 @@ async function uploadBook(event) {
     form.querySelector('[name="isPublished"]').checked = true;
     // Keep the default download permission off for the next new-book upload.
     form.elements.downloadEnabled.checked = false;
+    const metadataPreview = document.querySelector("#addMetadataCoverPreviewWrap");
+    if (metadataPreview) metadataPreview.classList.add("hidden");
+    const metadataResults = document.querySelector("#bookMetadataResults");
+    if (metadataResults) metadataResults.innerHTML = "";
+    setMetadataLookupStatus("");
     await loadBooks();
     setNotice(document.querySelector("#uploadNotice"), "წიგნი წარმატებით შეინახა ბიბლიოთეკაში.");
     showAdminTab("manage");
@@ -1963,6 +2182,15 @@ document.querySelectorAll(".admin-tab").forEach(button =>
 document.querySelector("#adminLoginForm").addEventListener("submit", submitAdminLogin);
 document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
 document.querySelector("#uploadForm").addEventListener("submit", uploadBook);
+document.querySelector("#bookMetadataSearchButton").addEventListener("click", searchBookMetadata);
+document.querySelector("#bookMetadataSearch").addEventListener("keydown", event => {
+  if (event.key === "Enter") { event.preventDefault(); searchBookMetadata(); }
+});
+document.querySelector("#bookMetadataResults").addEventListener("click", event => {
+  const button = event.target.closest("[data-book-metadata-use]");
+  if (button) void useBookMetadata(button.dataset.bookMetadataUse);
+});
+document.querySelector("#translateBookDescription").addEventListener("click", () => translateBookDescription(false));
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
 document.querySelector("#myShelfDialog").addEventListener("click",event=>{
