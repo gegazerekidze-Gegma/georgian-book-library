@@ -1693,9 +1693,16 @@ async function translateBookDescription(automatic = false) {
     if (!automatic) setMetadataLookupStatus("თარგმნისთვის ჯერ აღწერა უნდა იყოს შევსებული.", true);
     return;
   }
-  if ((sourceText.match(/[\u10A0-\u10FF]/g) || []).length >= 3) {
-    if (!automatic) setMetadataLookupStatus("აღწერა უკვე შეიცავს ქართულ ტექსტს.");
+  const characters = Array.from(sourceText);
+  const georgianLetters = characters.filter(character => {
+    const codePoint = character.codePointAt(0) || 0;
+    return codePoint >= 0x10D0 && codePoint <= 0x10F0;
+  }).length;
+  const letterCount = characters.filter(character => /\\p{L}/u.test(character)).length;
+  if (georgianLetters >= 3 && georgianLetters >= letterCount * 0.45) {
+    report("აღწერა უკვე ქართულადაა. საჭიროების შემთხვევაში გადაამოწმე ტექსტი.");
     return;
+  }
   }
   const button = document.querySelector("#translateBookDescription");
   button.disabled = true;
