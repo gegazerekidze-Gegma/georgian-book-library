@@ -63,3 +63,15 @@ The `book-access` Edge Function now checks `user_access` for administrator and r
 
 An account listed in `admin_users` can download every published book when its own `user_access.download_enabled` permission and the site-wide `site_settings.downloads_enabled` switch are enabled. The per-book `books.download_enabled` flag applies only to regular users. After changing `supabase/functions/book-access/index.ts`, redeploy the Edge Function with:
 `supabase functions deploy book-access --project-ref yaeblogvsyrmpywyffkb`
+
+
+## წიგნის მონაცემების მოძიება და თარგმნა (GegaEbooks)
+ადმინისტრატორს შეუძლია გამოცემის მოძიება ISBN-ით ან სათაურით. ძებნა იყენებს Open Library-სა და Google Books-ს. არჩეული ჩანაწერი ავსებს სათაურს, ავტორს, ჟანრს, გამოცემის თარიღს/წელს, გამომცემლობას, ISBN-ს, ენას, გვერდების რაოდენობასა და ყდის ბმულს. მონაცემები რჩება რედაქტირებადი და ინახება წიგნის დამატებისას. Google Books-ის აღწერა ავტომატურად ითარგმნება ქართულად, თუ Google Cloud Translation secret დაყენებულია.
+
+### ჩართვა
+1. Supabase SQL Editor-ში გაუშვი supabase/migrations/20261204_add_book_metadata.sql.
+2. Supabase Dashboard → Edge Functions-ში შექმენი book-metadata ფუნქცია, ჩასვი supabase/functions/book-metadata/index.ts ფაილის სრული კოდი და დააჭირე Deploy.
+3. Google Cloud Console-ში ჩართე Cloud Translation API, დააყენე Billing და შექმენი API key. Supabase Dashboard → Edge Function Secrets-ში დაამატე GOOGLE_TRANSLATE_API_KEY და ჩასვი გასაღები. ის არ ჩასვა საჯარო საიტის კოდში ან GitHub-ში.
+4. წიგნების ძებნა იმუშავებს თარგმნის გასაღების გარეშეც; ქართული თარგმნა გააქტიურდება secret-ის დამატების შემდეგ.
+
+Open Library-ის ძებნა ხდება ადმინისტრატორის ხელით მოთხოვნისას. მოძიებული შედეგი გადაამოწმე ზუსტ გამოცემასთან — ერთსა და იმავე სათაურს რამდენიმე გამოცემა შეიძლება ჰქონდეს.
