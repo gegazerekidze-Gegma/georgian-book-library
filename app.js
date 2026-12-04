@@ -1696,6 +1696,59 @@ async function translateBookDescription(automatic = false) {
     button.textContent = "აღწერის ქართულად თარგმნა";
   }
 }
+
+async function translateBookField(button) {
+  const formId = button.dataset.translateForm;
+  const fieldName = button.dataset.translateField;
+  const fieldLabel = button.dataset.translateLabel || "ველი";
+  const form = document.getElementById(formId);
+  const field = form?.elements?.namedItem(fieldName);
+  const isEditForm = formId === "editBookForm";
+  const editStatus = document.querySelector("#editBookTranslationNotice");
+  const report = (message, isError = false) => {
+    if (isEditForm && editStatus) {
+      editStatus.textContent = message;
+      editStatus.classList.toggle("hidden", !message);
+      editStatus.classList.toggle("error", isError);
+    } else {
+      setMetadataLookupStatus(message, isError);
+    }
+  };
+
+  if (!isAdmin || !adminUser || !db) {
+    report("თარგმნა მხოლოდ ადმინისტრატორს შეუძლია.", true);
+    return;
+  }
+  const sourceText = String(field?.value || "").trim();
+  if (!sourceText) {
+    report("ჯერ შეავსე " + fieldLabel + ".", true);
+    return;
+  }
+  const georgianLetters = (sourceText.match(/[\u10A0-\u10FF]/g) || []).length;
+  if (georgianLetters >= 2) {
+    report(fieldLabel + " უკვე შეიცავს ქართულ ტექსტს. საჭიროების შემთხვევაში გადაამოწმე ხელით.");
+    return;
+  }
+
+  const defaultLabel = button.dataset.defaultLabel || button.textContent;
+  button.dataset.defaultLabel = defaultLabel;
+  button.disabled = true;
+  button.textContent = "ითარგმნება...";
+  report(fieldLabel + " ქართულად ითარგმნება...");
+  try {
+    const data = await getMetadataFunctionData({action:"translate", text:sourceText});
+    if (!data.translatedText) throw new Error("თარგმნილი ტექსტი ცარიელია.");
+    field.value = data.translatedText;
+    report(fieldLabel + " ქართულად ითარგმნა. შენახვამდე გადაამოწმე მართლწერა და სახელის ფორმა.");
+  } catch (error) {
+    console.error("Book field translation failed:", error);
+    report(error.message || fieldLabel + "-ის თარგმნა ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = defaultLabel;
+  }
+}
+
 async function useBookMetadata(index) {
   const item = bookMetadataMatches[Number(index)];
   if (!item) return;
@@ -2191,6 +2244,9 @@ document.querySelector("#bookMetadataResults").addEventListener("click", event =
   if (button) void useBookMetadata(button.dataset.bookMetadataUse);
 });
 document.querySelector("#translateBookDescription").addEventListener("click", () => translateBookDescription(false));
+document.querySelectorAll("[data-translate-book-field]").forEach(button => {
+  button.addEventListener("click", () => void translateBookField(button));
+});
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
 document.querySelector("#myShelfDialog").addEventListener("click",event=>{
