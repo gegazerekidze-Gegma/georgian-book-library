@@ -1902,3 +1902,30 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   }
 }
 
+/* Find and insert the matching book description from metadata sources. */
+.edit-metadata-description-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.edit-metadata-description-row > button {
+  align-self: end;
+  margin: 0 0 1px;
+  padding: 11px 12px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+#editBookDescriptionNotice {
+  margin-top: -4px;
+}
+#editBookDescriptionSource {
+  margin-top: -5px;
+}
+@media (max-width: 560px) {
+  .edit-metadata-description-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .edit-metadata-description-row > button {
+    justify-self: start;
+  }
+}
+
