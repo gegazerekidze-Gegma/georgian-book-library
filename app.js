@@ -1715,6 +1715,120 @@ async function translateBookDescription(automatic = false) {
   }
 }
 
+
+function normalizeBookMatchText(value) {
+  return String(value || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    .toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+}
+function normalizeBookIsbn(value) {
+  return String(value || "").toUpperCase().replace(/[^0-9X]/g, "");
+}
+function scoreBookDescriptionMatch(item, expected) {
+  const candidateTitle = normalizeBookMatchText(item.title);
+  const expectedTitle = normalizeBookMatchText(expected.title);
+  const candidateAuthors = (item.authors || []).map(normalizeBookMatchText);
+  const expectedAuthor = normalizeBookMatchText(expected.author);
+  const candidateIsbn = normalizeBookIsbn(item.isbn);
+  const expectedIsbn = normalizeBookIsbn(expected.isbn);
+  let score = 0;
+
+  if (expectedIsbn && candidateIsbn && expectedIsbn === candidateIsbn) score += 250;
+  if (expectedTitle && candidateTitle === expectedTitle) score += 110;
+  else if (expectedTitle && candidateTitle && (candidateTitle.includes(expectedTitle) || expectedTitle.includes(candidateTitle))) score += 65;
+  if (expectedAuthor && candidateAuthors.some(author =>
+    author === expectedAuthor || author.includes(expectedAuthor) || expectedAuthor.includes(author)
+  )) score += 45;
+
+  const expectedYear = String(expected.year || "").trim();
+  if (expectedYear && String(item.year || item.publishedDate || "").includes(expectedYear)) score += 5;
+  return score;
+}
+async function findEditBookDescription() {
+  const form = document.querySelector("#editBookForm");
+  const button = document.querySelector("#editFindBookDescription");
+  const status = document.querySelector("#editBookDescriptionNotice");
+  const sourceElement = document.querySelector("#editBookDescriptionSource");
+  const field = form?.elements?.description;
+  const report = (message, isError = false) => {
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("hidden", !message);
+    status.classList.toggle("error", isError);
+  };
+
+  if (!isAdmin || !adminUser || !db) {
+    report("აღწერის მოძიება მხოლოდ ადმინისტრატორს შეუძლია.", true);
+    return;
+  }
+  const expected = {
+    title: String(form?.elements?.title?.value || "").trim(),
+    author: String(form?.elements?.author?.value || "").trim(),
+    isbn: String(form?.elements?.isbn?.value || "").trim(),
+    year: String(form?.elements?.year?.value || "").trim()
+  };
+  if (!expected.isbn && expected.title.length < 2) {
+    report("აღწერის მოსაძებნად წიგნის სათაური ან ISBN შეავსე.", true);
+    return;
+  }
+  const existingDescription = String(field?.value || "").trim();
+  if (existingDescription && !window.confirm("აღწერის ველში უკვე არის ტექსტი. მოძიებული აღწერით ჩავანაცვლო?")) return;
+
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "ვეძებ...";
+  if (sourceElement) sourceElement.textContent = "";
+  report("ვეძებ ამ წიგნის შესაბამის აღწერას Open Library-სა და Google Books-ში...");
+
+  try {
+    const queries = [];
+    if (expected.isbn) queries.push(expected.isbn);
+    const titleAuthorQuery = [expected.title, expected.author].filter(Boolean).join(" ").trim();
+    if (titleAuthorQuery && !queries.some(query => query.toLowerCase() === titleAuthorQuery.toLowerCase())) {
+      queries.push(titleAuthorQuery);
+    }
+
+    const combined = new Map();
+    for (const query of queries) {
+      const data = await getMetadataFunctionData({action:"search", query});
+      for (const item of (Array.isArray(data.results) ? data.results : [])) {
+        const key = String(item.id || item.sourceUrl || (item.title + "|" + (item.authors || []).join(",")));
+        const previous = combined.get(key);
+        if (!previous || (!previous.description && item.description)) combined.set(key, item);
+      }
+      const best = [...combined.values()]
+        .filter(item => String(item.description || "").trim())
+        .map(item => ({item, score:scoreBookDescriptionMatch(item, expected)}))
+        .sort((a,b) => b.score - a.score)[0];
+      if (best && ((expected.isbn && normalizeBookIsbn(best.item.isbn) === normalizeBookIsbn(expected.isbn)) ||
+          best.score >= 100)) break;
+    }
+
+    const best = [...combined.values()]
+      .filter(item => String(item.description || "").trim())
+      .map(item => ({item, score:scoreBookDescriptionMatch(item, expected)}))
+      .sort((a,b) => b.score - a.score)[0];
+
+    if (!best || !((expected.isbn && normalizeBookIsbn(best.item.isbn) === normalizeBookIsbn(expected.isbn)) || best.score >= 100)) {
+      throw new Error("ამ სათაურისა და ავტორის შესაბამისი აღწერა ვერ მოიძებნა. გადაამოწმე ISBN ან სცადე სათაურის ინგლისურად მითითება.");
+    }
+
+    field.value = String(best.item.description).trim();
+    if (sourceElement) {
+      sourceElement.innerHTML = best.item.sourceUrl
+        ? 'აღწერის წყარო: <a href="' + escapeHtml(best.item.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' +
+          escapeHtml(best.item.sourceLabel || best.item.source || "წყაროს ნახვა") + ' ↗</a>'
+        : "აღწერის წყარო: " + escapeHtml(best.item.sourceLabel || best.item.source || "მონაცემთა ბაზა");
+    }
+    report("წიგნის შესაბამისი აღწერა მოიძებნა და ველში დაემატა. შენახვამდე გადაამოწმე ტექსტი.");
+  } catch (error) {
+    console.error("Book description lookup failed:", error);
+    report(error.message || "წიგნის აღწერის მოძიება ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+}
+
 async function translateBookField(button) {
   const formId = button.dataset.translateForm;
   const fieldName = button.dataset.translateField;
@@ -2266,6 +2380,7 @@ document.querySelector("#translateBookDescription").addEventListener("click", ()
 document.querySelectorAll("[data-translate-book-field]").forEach(button => {
   button.addEventListener("click", () => void translateBookField(button));
 });
+document.querySelector("#editFindBookDescription").addEventListener("click", () => void findEditBookDescription());
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
 document.querySelector("#myShelfDialog").addEventListener("click",event=>{
