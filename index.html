@@ -244,17 +244,39 @@
       </section>
       <section id="adminAdd" class="admin-pane hidden">
         <form id="uploadForm">
+          <div class="metadata-lookup-panel">
+            <div class="metadata-lookup-heading"><b>წიგნის მონაცემების ავტომატური მოძიება</b><small>Open Library · Google Books</small></div>
+            <div class="metadata-search-row">
+              <input id="bookMetadataSearch" type="search" placeholder="ISBN ან წიგნის სათაური / ავტორი">
+              <button id="bookMetadataSearchButton" class="secondary-btn" type="button">ინტერნეტში მოძებნა</button>
+            </div>
+            <p class="muted">მოძებნე ISBN-ით ან სათაურით. აირჩიე სწორი გამოცემა — მონაცემები შეივსება და შემდეგ შეგიძლია ჩაასწორო.</p>
+            <div id="bookMetadataLookupStatus" class="metadata-lookup-status hidden" role="status"></div>
+            <div id="bookMetadataResults" class="metadata-results"></div>
+            <div id="bookMetadataSelectedSource" class="metadata-selected-source"></div>
+          </div>
           <label>წიგნის სათაური<input name="title" required placeholder="მაგ. დაკარგული დრო"></label>
           <label>ავტორი<input name="author" required placeholder="ავტორის სახელი"></label>
           <label>ჟანრი<select name="genre"><option>ფანტასტიკა</option><option>მისტიკა</option><option>შემეცნებითი</option><option>დეტექტივი</option><option>დრამა</option><option>შემეცნებითი ფანტასტიკა</option><option>სხვა</option></select></label>
           <div class="book-metadata-fields">
             <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1" placeholder="მაგ. 2024"></label>
+            <label>გამოცემის ზუსტი თარიღი<input name="publishedDate" type="text" placeholder="მაგ. 2024-05-12 ან 2024"></label>
             <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1" placeholder="მაგ. 320"></label>
+            <label>გამომცემლობა<input name="publisher" type="text" placeholder="გამომცემლობა"></label>
+            <label>ISBN<input name="isbn" type="text" placeholder="ISBN-10 ან ISBN-13"></label>
+            <label>გამოცემის ენა<input name="language" type="text" placeholder="მაგ. English ან ka"></label>
           </div>
-          <p id="addBookMetadataHelp" class="muted hidden">გამოცემის წელი ხელმისაწვდომია. გვერდების რაოდენობის ველის ჩასართავად გაუშვი SQL მიგრაცია: 20261203_add_book_page_count.sql.</p>
-          <label>მოკლე აღწერა<textarea name="description" rows="3" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
+          <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden"><input name="coverUrl" type="hidden">
+          <p id="addBookMetadataHelp" class="muted hidden">მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql მიგრაცია.</p>
+          <div class="metadata-description-row">
+            <label>მოკლე აღწერა<textarea name="description" rows="4" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
+            <button id="translateBookDescription" class="secondary-btn" type="button">აღწერის ქართულად თარგმნა</button>
+          </div>
           <label>წიგნის ფაილი <small>(PDF ან EPUB)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
-          <label>ყდის სურათი <small>(არასავალდებულო)</small><input name="cover" type="file" accept="image/*"></label>
+          <label>ყდის სურათი <small>(არასავალდებულო — მოძიებული ყდაც ავტომატურად გამოჩნდება)</small><input name="cover" type="file" accept="image/*"></label>
+          <div id="addMetadataCoverPreviewWrap" class="metadata-cover-preview hidden">
+            <img id="addMetadataCoverPreview" alt="მოძიებული ყდის წინასწარი ხედი"><small>მოძიებული ყდა · ატვირთული ყდა უპირატესობას მიიღებს</small>
+          </div>
           <div class="setting-row">
             <div><b>ონლაინ წაკითხვის დაშვება</b><p class="muted" id="addOnlineReadingHelp">ამ წიგნის ონლაინ წაკითხვა შესაძლებელი იქნება.</p></div>
             <label class="switch"><input id="addOnlineReadingToggle" name="onlineReadingEnabled" type="checkbox" checked aria-label="ონლაინ წაკითხვის დაშვება"><span class="switch-slider"></span></label>
@@ -310,11 +332,16 @@
         </select>
       </label>
       <div class="book-metadata-fields">
-        <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1" placeholder="მაგ. 2024"></label>
-        <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1" placeholder="მაგ. 320"></label>
+        <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1"></label>
+        <label>გამოცემის ზუსტი თარიღი<input name="publishedDate" type="text"></label>
+        <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1"></label>
+        <label>გამომცემლობა<input name="publisher" type="text"></label>
+        <label>ISBN<input name="isbn" type="text"></label>
+        <label>გამოცემის ენა<input name="language" type="text"></label>
       </div>
-      <p id="editBookMetadataHelp" class="muted hidden">გამოცემის წელი ხელმისაწვდომია. გვერდების რაოდენობის ველის ჩასართავად გაუშვი SQL მიგრაცია: 20261203_add_book_page_count.sql.</p>
-      <label>აღწერა<textarea name="description" rows="3"></textarea></label>
+      <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden"><input name="coverUrl" type="hidden">
+      <p id="editBookMetadataHelp" class="muted hidden">დამატებითი მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql.</p>
+      <label>აღწერა<textarea name="description" rows="4"></textarea></label>
 
       <div class="edit-current-assets">
         <div id="editCoverCurrent" class="edit-current-cover hidden">
