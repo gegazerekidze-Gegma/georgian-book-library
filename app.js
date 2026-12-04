@@ -1717,8 +1717,8 @@ async function translateBookDescription(automatic = false) {
 
 
 function normalizeBookMatchText(value) {
-  return String(value || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+  return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
 function normalizeBookIsbn(value) {
   return String(value || "").toUpperCase().replace(/[^0-9X]/g, "");
