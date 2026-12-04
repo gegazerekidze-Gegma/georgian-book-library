@@ -1743,6 +1743,55 @@ function scoreBookDescriptionMatch(item, expected) {
   if (expectedYear && String(item.year || item.publishedDate || "").includes(expectedYear)) score += 5;
   return score;
 }
+
+async function translateEditBookDescription() {
+  const form = document.querySelector("#editBookForm");
+  const button = document.querySelector("#editTranslateBookDescription");
+  const field = form?.elements?.description;
+  const status = document.querySelector("#editBookDescriptionNotice");
+  const report = (message, isError = false) => {
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("hidden", !message);
+    status.classList.toggle("error", isError);
+  };
+
+  if (!isAdmin || !adminUser || !db) {
+    report("აღწერის თარგმნა მხოლოდ ადმინისტრატორს შეუძლია.", true);
+    return;
+  }
+  const sourceText = String(field?.value || "").trim();
+  if (!sourceText) {
+    report("ჯერ მოძებნე ან ჩაწერე წიგნის აღწერა.", true);
+    return;
+  }
+  if ((sourceText.match(/[\\u10A0-\\u10FF]/g) || []).length >= 3) {
+    report("აღწერა უკვე შეიცავს ქართულ ტექსტს. საჭიროების შემთხვევაში გადაამოწმე ხელით.");
+    return;
+  }
+  if (sourceText.length > 6000) {
+    report("აღწერა ძალიან გრძელია თარგმნისთვის (მაქსიმუმ 6000 სიმბოლო).", true);
+    return;
+  }
+
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "ითარგმნება...";
+  report("აღწერა ქართულად ითარგმნება...");
+  try {
+    const data = await getMetadataFunctionData({action:"translate", text:sourceText});
+    if (!data.translatedText) throw new Error("თარგმნილი ტექსტი ცარიელია.");
+    field.value = data.translatedText;
+    report("აღწერა ქართულად ითარგმნა. ცვლილებების შენახვამდე გადაამოწმე ტექსტი.");
+  } catch (error) {
+    console.error("Edit book description translation failed:", error);
+    report(error.message || "აღწერის ქართულად თარგმნა ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+}
+
 async function findEditBookDescription() {
   const form = document.querySelector("#editBookForm");
   const button = document.querySelector("#editFindBookDescription");
@@ -2381,6 +2430,7 @@ document.querySelectorAll("[data-translate-book-field]").forEach(button => {
   button.addEventListener("click", () => void translateBookField(button));
 });
 document.querySelector("#editFindBookDescription").addEventListener("click", () => void findEditBookDescription());
+document.querySelector("#editTranslateBookDescription").addEventListener("click", () => void translateEditBookDescription());
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
 document.querySelector("#myShelfDialog").addEventListener("click",event=>{
