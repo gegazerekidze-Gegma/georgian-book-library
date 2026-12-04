@@ -33,6 +33,7 @@ let previewEnabled = false;
 let previewSettingAvailable = true;
 let siteSettingsLoaded = false;
 let activeReader = null;
+let readerReturnTarget = "details";
 let readerResizeTimer = null;
 let adminUser = null;
 let isAdmin = false;
@@ -1263,7 +1264,10 @@ async function getBookAccess(bookId, action) {
 }
 
 async function openReader(book, url) {
-  const dialog = document.querySelector("#readerDialog");
+  const readerView = document.querySelector("#readerInlineView");
+  const bookView = document.querySelector("#bookInlineView");
+  const catalogBrowse = document.querySelector("#catalogBrowse");
+  const shelfDialog = document.querySelector("#myShelfDialog");
   const toolbar = document.querySelector("#readerToolbar");
   const title = document.querySelector("#readerTitle");
   const mode = document.querySelector("#readerMode");
@@ -1273,8 +1277,21 @@ async function openReader(book, url) {
   const controls = document.querySelector("#readerControls");
   const canvas = document.querySelector("#readerCanvas");
 
-  dialog.classList.remove("reader-fullscreen-fallback");
-  closeInlineBook({scroll:false});
+  if (shelfDialog?.open) {
+    readerReturnTarget = "shelf";
+    shelfDialog.close();
+  } else if (!bookView.classList.contains("hidden")) {
+    readerReturnTarget = "details";
+  } else if (!catalogBrowse.classList.contains("hidden")) {
+    readerReturnTarget = "catalog";
+  } else {
+    readerReturnTarget = "details";
+  }
+  readerView.classList.remove("reader-fullscreen-fallback");
+  bookView.classList.add("hidden");
+  catalogBrowse.classList.add("hidden");
+  readerView.classList.remove("hidden");
+  readerView.scrollIntoView({behavior:"smooth", block:"start"});
   const savedProgress=currentUser?userBookShelves.get(String(book.id)):null;
   if(currentUser&&!book.demo&&personalLibraryAvailable)await ensureBookOnReadingShelf(book.id);
   title.textContent = book.title || "წიგნი";
@@ -1288,7 +1305,7 @@ async function openReader(book, url) {
   document.querySelector("#epubViewer").innerHTML = "";
   canvas.width = 0;
   canvas.height = 0;
-  if (!dialog.open) dialog.showModal();
+  document.querySelector("#readerBack").disabled = false;
 
   try {
     if (book.format === "PDF") {
@@ -1446,17 +1463,17 @@ async function setReaderZoom(nextZoom) {
 }
 
 function updateReaderFullscreenButton() {
-  const dialog = document.querySelector("#readerDialog");
+  const readerView = document.querySelector("#readerInlineView");
   const stage = document.querySelector("#readerFullscreenStage");
   const button = document.querySelector("#readerFullscreen");
   const isFullscreen = document.fullscreenElement === stage ||
-    dialog.classList.contains("reader-fullscreen-fallback");
+    readerView.classList.contains("reader-fullscreen-fallback");
   button.textContent = isFullscreen ? "⤢ ფანჯრის რეჟიმი" : "⛶ სრულ ეკრანზე";
   button.setAttribute("aria-pressed", String(isFullscreen));
 }
 
 async function toggleReaderFullscreen() {
-  const dialog = document.querySelector("#readerDialog");
+  const readerView = document.querySelector("#readerInlineView");
   const stage = document.querySelector("#readerFullscreenStage");
   let nativeFullscreenChange = false;
 
@@ -1467,8 +1484,8 @@ async function toggleReaderFullscreen() {
     } catch (error) {
       console.error("Could not exit fullscreen:", error);
     }
-  } else if (dialog.classList.contains("reader-fullscreen-fallback")) {
-    dialog.classList.remove("reader-fullscreen-fallback");
+  } else if (readerView.classList.contains("reader-fullscreen-fallback")) {
+    readerView.classList.remove("reader-fullscreen-fallback");
   } else {
     try {
       if (typeof stage.requestFullscreen !== "function") {
@@ -1478,7 +1495,7 @@ async function toggleReaderFullscreen() {
       nativeFullscreenChange = true;
     } catch (error) {
       console.warn("Fullscreen API unavailable; using expanded reader:", error);
-      dialog.classList.add("reader-fullscreen-fallback");
+      readerView.classList.add("reader-fullscreen-fallback");
     }
   }
 
@@ -1550,28 +1567,50 @@ async function changeReaderPage(direction) {
 
 async function closeReader() {
   const reader = activeReader;
-  const dialog = document.querySelector("#readerDialog");
+  const readerView = document.querySelector("#readerInlineView");
   const stage = document.querySelector("#readerFullscreenStage");
+  const shelfDialog = document.querySelector("#myShelfDialog");
+
   if (document.fullscreenElement === stage) {
     try { await document.exitFullscreen(); } catch (error) { console.warn("Fullscreen cleanup:", error); }
   }
-  if(reader)await saveReadingProgress(reader);
-  dialog.classList.remove("reader-fullscreen-fallback");
+  if (reader) await saveReadingProgress(reader);
+  readerView.classList.remove("reader-fullscreen-fallback");
   activeReader = null;
   document.querySelector("#readerToolbar").classList.add("hidden");
+  document.querySelector("#readerControls").classList.add("hidden");
   document.querySelector("#epubViewer").innerHTML = "";
   const canvas = document.querySelector("#readerCanvas");
   canvas.width = 0;
   canvas.height = 0;
-  if (!reader) return;
-  try {
-    if (reader.type === "pdf") await reader.pdf.destroy();
-    if (reader.type === "epub") reader.book.destroy();
-  } catch (error) {
-    console.warn("Reader cleanup:", error);
+
+  if (reader) {
+    try {
+      if (reader.type === "pdf") await reader.pdf.destroy();
+      if (reader.type === "epub") reader.book.destroy();
+    } catch (error) {
+      console.warn("Reader cleanup:", error);
+    }
+  }
+
+  readerView.classList.add("hidden");
+  const bookView = document.querySelector("#bookInlineView");
+  const catalogBrowse = document.querySelector("#catalogBrowse");
+
+  if (readerReturnTarget === "shelf") {
+    if (!personalLibraryReady) await loadPersonalLibrary();
+    renderMyShelf();
+    shelfDialog.showModal();
+  } else if (readerReturnTarget === "catalog") {
+    bookView.classList.add("hidden");
+    catalogBrowse.classList.remove("hidden");
+    document.querySelector("#catalog").scrollIntoView({behavior:"smooth", block:"start"});
+  } else {
+    catalogBrowse.classList.add("hidden");
+    bookView.classList.remove("hidden");
+    document.querySelector("#catalog").scrollIntoView({behavior:"smooth", block:"start"});
   }
 }
-
 async function handleBookAction(button) {
   const {id, bookAction} = button.dataset;
   const book = books.find(item => String(item.id) === String(id));
@@ -2557,7 +2596,7 @@ document.querySelector("#readerZoomIn").addEventListener("click", () =>
 document.querySelector("#readerZoomReset").addEventListener("click", () => setReaderZoom(1));
 document.querySelector("#readerFullscreen").addEventListener("click", toggleReaderFullscreen);
 document.addEventListener("fullscreenchange", handleReaderFullscreenChange);
-document.querySelector("#readerDialog").addEventListener("close", closeReader);
+document.querySelector("#readerBack").addEventListener("click", () => void closeReader());
 window.addEventListener("resize", () => {
   if (activeReader?.type !== "pdf") return;
   window.clearTimeout(readerResizeTimer);
