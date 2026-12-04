@@ -176,6 +176,82 @@
       </div>
       <section id="adminManage" class="admin-pane">
         <div id="adminBookList" class="admin-book-list"></div>
+        <section id="adminBookEditPanel" class="admin-book-edit-panel hidden">
+          <div class="admin-edit-heading">
+            <div>
+              <div class="eyebrow">წიგნის მართვა</div>
+              <h3>წიგნის რედაქტირება</h3>
+            </div>
+            <button id="adminBookEditCancel" class="secondary-btn" type="button">← წიგნების სიაში დაბრუნება</button>
+          </div>
+          <form id="editBookForm">
+            <input name="id" type="hidden">
+            <div class="metadata-translate-field">
+              <label>წიგნის სათაური<input name="title" required></label>
+              <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="editBookForm" data-translate-field="title" data-translate-label="სათაური">ქართულად თარგმნა</button>
+            </div>
+            <div class="metadata-translate-field">
+              <label>ავტორი<input name="author" required></label>
+              <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="editBookForm" data-translate-field="author" data-translate-label="ავტორი">ქართულად თარგმნა</button>
+            </div>
+            <div id="editBookTranslationNotice" class="notice hidden" role="status"></div>
+            <label>ჟანრი
+              <select name="genre">
+                <option>ფანტასტიკა</option>
+                <option>მისტიკა</option>
+                <option>შემეცნებითი</option>
+                <option>დეტექტივი</option>
+                <option>დრამა</option>
+                <option>შემეცნებითი ფანტასტიკა</option>
+                <option>სხვა</option>
+              </select>
+            </label>
+            <div class="book-metadata-fields">
+              <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1"></label>
+              <label>გამოცემის ზუსტი თარიღი<input name="publishedDate" type="text"></label>
+              <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1"></label>
+              <label>გამომცემლობა<input name="publisher" type="text"></label>
+              <label>ISBN<input name="isbn" type="text"></label>
+              <label>გამოცემის ენა<input name="language" type="text"></label>
+            </div>
+            <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden"><input name="coverUrl" type="hidden">
+            <p id="editBookMetadataHelp" class="muted hidden">დამატებითი მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql.</p>
+            <div class="metadata-description-row edit-metadata-description-row">
+              <label>აღწერა<textarea name="description" rows="4"></textarea></label>
+              <div class="edit-description-actions">
+                <button id="editFindBookDescription" class="secondary-btn" type="button">აღწერის მოძებნა</button>
+                <button id="editTranslateBookDescription" class="secondary-btn" type="button">ქართულად თარგმნა</button>
+              </div>
+            </div>
+            <div id="editBookDescriptionSource" class="metadata-selected-source"></div>
+            <div id="editBookDescriptionNotice" class="notice hidden" role="status"></div>
+
+            <div class="edit-current-assets">
+              <div id="editCoverCurrent" class="edit-current-cover hidden">
+                <span class="muted">მიმდინარე ყდა</span>
+                <img id="editCoverPreview" alt="მიმდინარე წიგნის ყდა">
+              </div>
+              <div id="editCurrentFile" class="muted">მიმდინარე ფაილი</div>
+            </div>
+
+            <label>ახალი ყდის სურათი <small>(არასავალდებულო — ძველი ყდა შეიცვლება)</small>
+              <input name="cover" type="file" accept="image/*">
+            </label>
+            <label>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
+              <input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip">
+            </label>
+            <label class="publish-label">
+              <input name="downloadEnabled" type="checkbox">
+              ჩვეულებრივი მომხმარებლებისთვის ამ წიგნის ჩამოტვირთვის დაშვება
+            </label>
+
+            <div id="editBookNotice" class="notice hidden" role="status"></div>
+            <div class="edit-actions">
+              <button id="adminBookEditCancelBottom" class="secondary-btn" type="button">გაუქმება</button>
+              <button class="primary-btn" type="submit">ცვლილებების შენახვა <span>↗</span></button>
+            </div>
+          </form>
+        </section>
       </section>
       <section id="adminUsers" class="admin-pane hidden">
         <div class="admin-users-toolbar">
@@ -321,78 +397,6 @@
     </section>
   </section>
 
-  <dialog id="editBookDialog" class="dialog admin-dialog edit-book-dialog">
-    <button class="close" data-close="editBookDialog" type="button">×</button>
-    <div class="eyebrow">წიგნის რედაქტირება</div>
-    <h2>შეცვალე წიგნი<span class="accent">.</span></h2>
-    <form id="editBookForm">
-      <input name="id" type="hidden">
-      <div class="metadata-translate-field">
-        <label>წიგნის სათაური<input name="title" required></label>
-        <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="editBookForm" data-translate-field="title" data-translate-label="სათაური">ქართულად თარგმნა</button>
-      </div>
-      <div class="metadata-translate-field">
-        <label>ავტორი<input name="author" required></label>
-        <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="editBookForm" data-translate-field="author" data-translate-label="ავტორი">ქართულად თარგმნა</button>
-      </div>
-      <div id="editBookTranslationNotice" class="notice hidden" role="status"></div>
-      <label>ჟანრი
-        <select name="genre">
-          <option>ფანტასტიკა</option>
-          <option>მისტიკა</option>
-          <option>შემეცნებითი</option>
-          <option>დეტექტივი</option>
-          <option>დრამა</option>
-          <option>შემეცნებითი ფანტასტიკა</option>
-          <option>სხვა</option>
-        </select>
-      </label>
-      <div class="book-metadata-fields">
-        <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1"></label>
-        <label>გამოცემის ზუსტი თარიღი<input name="publishedDate" type="text"></label>
-        <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1"></label>
-        <label>გამომცემლობა<input name="publisher" type="text"></label>
-        <label>ISBN<input name="isbn" type="text"></label>
-        <label>გამოცემის ენა<input name="language" type="text"></label>
-      </div>
-      <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden"><input name="coverUrl" type="hidden">
-      <p id="editBookMetadataHelp" class="muted hidden">დამატებითი მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql.</p>
-      <div class="metadata-description-row edit-metadata-description-row">
-        <label>აღწერა<textarea name="description" rows="4"></textarea></label>
-        <div class="edit-description-actions">
-          <button id="editFindBookDescription" class="secondary-btn" type="button">აღწერის მოძებნა</button>
-          <button id="editTranslateBookDescription" class="secondary-btn" type="button">ქართულად თარგმნა</button>
-        </div>
-      </div>
-      <div id="editBookDescriptionSource" class="metadata-selected-source"></div>
-      <div id="editBookDescriptionNotice" class="notice hidden" role="status"></div>
-
-      <div class="edit-current-assets">
-        <div id="editCoverCurrent" class="edit-current-cover hidden">
-          <span class="muted">მიმდინარე ყდა</span>
-          <img id="editCoverPreview" alt="მიმდინარე წიგნის ყდა">
-        </div>
-        <div id="editCurrentFile" class="muted">მიმდინარე ფაილი</div>
-      </div>
-
-      <label>ახალი ყდის სურათი <small>(არასავალდებულო — ძველი ყდა შეიცვლება)</small>
-        <input name="cover" type="file" accept="image/*">
-      </label>
-      <label>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
-        <input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip">
-      </label>
-      <label class="publish-label">
-        <input name="downloadEnabled" type="checkbox">
-        ჩვეულებრივი მომხმარებლებისთვის ამ წიგნის ჩამოტვირთვის დაშვება
-      </label>
-
-      <div id="editBookNotice" class="notice hidden" role="status"></div>
-      <div class="edit-actions">
-        <button class="secondary-btn" type="button" data-close="editBookDialog">გაუქმება</button>
-        <button class="primary-btn" type="submit">ცვლილებების შენახვა <span>↗</span></button>
-      </div>
-    </form>
-  </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
