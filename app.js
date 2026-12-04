@@ -40,6 +40,7 @@ let currentUser = null;
 let currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
 let userAccessReady = false;
 let adminUsers = [];
+let pendingDeleteBookId = null;
 let loadingBooks = false;
 const grid = document.querySelector("#bookGrid");
 const filters = document.querySelector("#filters");
@@ -1133,6 +1134,9 @@ async function openAdminPanel() {
 }
 
 function showAdminTab(tab) {
+  if (tab !== "manage" && !document.querySelector("#adminBookEditPanel")?.classList.contains("hidden")) {
+    closeAdminBookEditor({scroll:false});
+  }
   document.querySelectorAll(".admin-tab").forEach(button =>
     button.classList.toggle("active", button.dataset.tab === tab)
   );
@@ -1974,7 +1978,9 @@ function renderAdminBooks() {
       <div class="admin-actions">
         <button data-publish="${escapeHtml(book.id)}">${book.isPublished ? "დრაფტად" : "გამოქვეყნება"}</button>
         <button data-edit="${escapeHtml(book.id)}">რედაქტირება</button>
-        <button class="danger" data-delete="${escapeHtml(book.id)}">წაშლა</button>
+        ${pendingDeleteBookId === String(book.id)
+          ? '<span class="admin-delete-prompt">დარწმუნებული ხარ?</span><button class="danger" data-delete-confirm="${escapeHtml(book.id)}">დიახ, წაშლა</button><button data-delete-cancel>გაუქმება</button>'
+          : '<button class="danger" data-delete="${escapeHtml(book.id)}">წაშლა</button>'}
       </div>
     </div>`).join("") || '<p class="muted">ჯერ წიგნები არ არის დამატებული.</p>';
 
@@ -1982,11 +1988,32 @@ function renderAdminBooks() {
     button.addEventListener("click", () => editBook(button.dataset.edit))
   );
   list.querySelectorAll("[data-delete]").forEach(button =>
-    button.addEventListener("click", () => deleteBook(button.dataset.delete))
+    button.addEventListener("click", () => { pendingDeleteBookId = String(button.dataset.delete); renderAdminBooks(); })
+  );
+  list.querySelectorAll("[data-delete-cancel]").forEach(button =>
+    button.addEventListener("click", () => { pendingDeleteBookId = null; renderAdminBooks(); })
+  );
+  list.querySelectorAll("[data-delete-confirm]").forEach(button =>
+    button.addEventListener("click", () => deleteBook(button.dataset.deleteConfirm))
   );
   list.querySelectorAll("[data-publish]").forEach(button =>
     button.addEventListener("click", () => togglePublished(button.dataset.publish))
   );
+}
+
+function closeAdminBookEditor(options = {}) {
+  const panel = document.querySelector("#adminBookEditPanel");
+  const list = document.querySelector("#adminBookList");
+  if (!panel || !list) return;
+  panel.classList.add("hidden");
+  list.classList.remove("hidden");
+  if (options.reset !== false) {
+    document.querySelector("#editBookForm")?.reset();
+    document.querySelector("#editBookNotice")?.classList.add("hidden");
+  }
+  if (options.scroll !== false) {
+    list.scrollIntoView({behavior:"smooth", block:"start"});
+  }
 }
 
 async function editBook(id) {
@@ -2024,7 +2051,13 @@ async function editBook(id) {
   document.querySelector("#editCurrentFile").textContent =
     book.format ? `მიმდინარე ფაილი: ${book.format}` : "მიმდინარე ფაილი მითითებული არ არის";
   document.querySelector("#editBookNotice").classList.add("hidden");
-  document.querySelector("#editBookDialog").showModal();
+  document.querySelector("#editBookTranslationNotice").classList.add("hidden");
+  document.querySelector("#editBookDescriptionNotice").classList.add("hidden");
+  document.querySelector("#editBookDescriptionSource").textContent = "";
+  document.querySelector("#adminBookList").classList.add("hidden");
+  const editPanel = document.querySelector("#adminBookEditPanel");
+  editPanel.classList.remove("hidden");
+  editPanel.scrollIntoView({behavior:"smooth", block:"start"});
 }
 
 async function saveBookEdits(event) {
@@ -2168,7 +2201,7 @@ async function saveBookEdits(event) {
     });
 
     await loadBooks();
-    document.querySelector("#editBookDialog").close();
+    closeAdminBookEditor({scroll:false});
     setNotice(document.querySelector("#uploadNotice"), "წიგნის ცვლილებები წარმატებით შეინახა.");
     showAdminTab("manage");
   } catch (error) {
@@ -2198,13 +2231,14 @@ async function togglePublished(id) {
 
 async function deleteBook(id) {
   const book = books.find(item => String(item.id) === String(id));
-  if (!book || !confirm(`წავშალოთ „${book.title}“?`)) return;
+  if (!book) return;
   const {error} = await db.from("books").delete().eq("id", id);
   if (error) return alert("წაშლა ვერ მოხერხდა: " + error.message);
   const paths = [];
   if (book.filePath) paths.push(db.storage.from("book-files").remove([book.filePath]));
   if (book.coverPath) paths.push(db.storage.from("book-covers").remove([book.coverPath]));
   await Promise.all(paths);
+  pendingDeleteBookId = null;
   await loadBooks();
 }
 
@@ -2430,6 +2464,8 @@ document.querySelectorAll("[data-translate-book-field]").forEach(button => {
 });
 document.querySelector("#editFindBookDescription").addEventListener("click", () => void findEditBookDescription());
 document.querySelector("#editTranslateBookDescription").addEventListener("click", () => void translateEditBookDescription());
+document.querySelector("#adminBookEditCancel").addEventListener("click", () => closeAdminBookEditor());
+document.querySelector("#adminBookEditCancelBottom").addEventListener("click", () => closeAdminBookEditor());
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
 document.querySelector("#myShelfDialog").addEventListener("click",event=>{
