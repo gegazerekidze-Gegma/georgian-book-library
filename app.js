@@ -44,7 +44,6 @@ let loadingBooks = false;
 const grid = document.querySelector("#bookGrid");
 const filters = document.querySelector("#filters");
 const search = document.querySelector("#search");
-const bookDialog = document.querySelector("#bookDialog");
 const adminDialog = document.querySelector("#adminDialog");
 const isAdminPage = new URLSearchParams(window.location.search).get("admin") === "1";
 
@@ -1145,6 +1144,19 @@ function showAdminTab(tab) {
   if (tab === "stats") loadAdminStats();
 }
 
+function closeInlineBook(options = {}) {
+  const browse = document.querySelector("#catalogBrowse");
+  const view = document.querySelector("#bookInlineView");
+  const details = document.querySelector("#bookDetails");
+  if (!browse || !view) return;
+  view.classList.add("hidden");
+  browse.classList.remove("hidden");
+  if (details) details.innerHTML = "";
+  if (options.scroll !== false) {
+    document.querySelector("#catalog")?.scrollIntoView({behavior:"smooth", block:"start"});
+  }
+}
+
 async function openBook(id) {
   // Resolve the active Supabase session and wait for its account permissions
   // before deciding whether to show reading or download actions.
@@ -1211,7 +1223,11 @@ async function openBook(id) {
       <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}${downloadStatus}
       ${book.demo ? "" : renderBookPersonalControls(book)}
     </div></div>`;
-  bookDialog.showModal();
+  const shelfDialog = document.querySelector("#myShelfDialog");
+  if (shelfDialog?.open) shelfDialog.close();
+  document.querySelector("#catalogBrowse").classList.add("hidden");
+  document.querySelector("#bookInlineView").classList.remove("hidden");
+  document.querySelector("#catalog").scrollIntoView({behavior:"smooth", block:"start"});
 }
 
 async function getBookAccess(bookId, action) {
@@ -1252,7 +1268,7 @@ async function openReader(book, url) {
   const canvas = document.querySelector("#readerCanvas");
 
   dialog.classList.remove("reader-fullscreen-fallback");
-  if (bookDialog.open) bookDialog.close();
+  closeInlineBook({scroll:false});
   const savedProgress=currentUser?userBookShelves.get(String(book.id)):null;
   if(currentUser&&!book.demo&&personalLibraryAvailable)await ensureBookOnReadingShelf(book.id);
   title.textContent = book.title || "წიგნი";
@@ -2235,6 +2251,7 @@ document.querySelectorAll(".admin-tab").forEach(button =>
 document.querySelector("#adminLoginForm").addEventListener("submit", submitAdminLogin);
 document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
 document.querySelector("#uploadForm").addEventListener("submit", uploadBook);
+document.querySelector("#bookInlineBack").addEventListener("click", () => closeInlineBook());
 document.querySelector("#bookMetadataSearchButton").addEventListener("click", searchBookMetadata);
 document.querySelector("#bookMetadataSearch").addEventListener("keydown", event => {
   if (event.key === "Enter") { event.preventDefault(); searchBookMetadata(); }
@@ -2266,7 +2283,7 @@ document.querySelector("#bookDetails").addEventListener("click", event => {
   if(ratingButton){saveBookRating(ratingButton.dataset.id,ratingButton.dataset.bookRating);return;}
   const accountButton = event.target.closest("[data-open-account]");
   if (accountButton) {
-    if (bookDialog.open) bookDialog.close();
+    closeInlineBook({scroll:false});
     openAccountDialog();
     return;
   }
