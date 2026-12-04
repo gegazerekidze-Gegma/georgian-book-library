@@ -975,6 +975,7 @@ async function deleteRegisteredUser(event) {
 }
 
 function showAdminWorkspace(user) {
+  document.querySelector("#adminChecking").classList.add("hidden");
   document.querySelector("#adminLogin").classList.add("hidden");
   document.querySelector("#adminWorkspace").classList.remove("hidden");
   document.querySelector("#adminSignedInAs").textContent = user.email || "ადმინისტრატორი";
@@ -982,6 +983,7 @@ function showAdminWorkspace(user) {
 }
 
 function showAdminLogin(message = "", isError = false) {
+  document.querySelector("#adminChecking").classList.add("hidden");
   document.querySelector("#adminWorkspace").classList.add("hidden");
   document.querySelector("#adminLogin").classList.remove("hidden");
   const notice = document.querySelector("#adminAuthNotice");
