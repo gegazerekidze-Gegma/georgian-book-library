@@ -77,6 +77,32 @@
         </div>
         <div id="bookDetails"></div>
       </section>
+      <section id="readerInlineView" class="reader-inline-view hidden" aria-live="polite">
+        <div id="readerFullscreenStage" class="reader-fullscreen-stage">
+          <button id="readerBack" class="close reader-back-button" type="button" aria-label="წიგნის დეტალებზე დაბრუნება">← უკან</button>
+          <div class="reader-heading">
+            <div class="eyebrow" id="readerMode">ონლაინ მკითხველი</div>
+            <h2 id="readerTitle">წიგნი</h2>
+          </div>
+          <div id="readerToolbar" class="reader-toolbar hidden">
+            <div class="reader-zoom">
+              <span class="reader-toolbar-label">მასშტაბი</span>
+              <button id="readerZoomOut" class="secondary-btn reader-tool-button" type="button" aria-label="მასშტაბის შემცირება" title="შემცირება">−</button>
+              <button id="readerZoomReset" class="secondary-btn reader-zoom-value" type="button" title="საწყის მასშტაბზე დაბრუნება">100%</button>
+              <button id="readerZoomIn" class="secondary-btn reader-tool-button" type="button" aria-label="მასშტაბის გაზრდა" title="გაზრდა">+</button>
+            </div>
+            <button id="readerFullscreen" class="secondary-btn reader-fullscreen-button" type="button">⛶ სრულ ეკრანზე</button>
+          </div>
+          <div id="readerStatus" class="notice" role="status">წიგნი იტვირთება...</div>
+          <div id="pdfReader" class="reader-page-wrap hidden"><canvas id="readerCanvas"></canvas></div>
+          <div id="epubReader" class="epub-reader hidden"><div id="epubViewer"></div></div>
+          <div id="readerControls" class="reader-controls hidden">
+            <button id="readerPrev" class="secondary-btn" type="button">← წინა</button>
+            <span id="readerPageLabel" aria-live="polite"></span>
+            <button id="readerNext" class="secondary-btn" type="button">შემდეგი →</button>
+          </div>
+        </div>
+      </section>
     </section>
 
     <section class="quote-band" id="about">
@@ -86,32 +112,7 @@
 
   <footer><a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a><span>გეგა ზერეკიძე · © 2026 · ქართული ელექტრონული ბიბლიოთეკა</span><a href="#catalog">ზემოთ ↑</a></footer>
 
-  <dialog id="readerDialog" class="dialog reader-dialog">
-    <div id="readerFullscreenStage" class="reader-fullscreen-stage">
-      <button class="close" data-close="readerDialog" type="button" aria-label="მკითხველის დახურვა">×</button>
-      <div class="reader-heading">
-        <div class="eyebrow" id="readerMode">ონლაინ მკითხველი</div>
-        <h2 id="readerTitle">წიგნი</h2>
-      </div>
-      <div id="readerToolbar" class="reader-toolbar hidden">
-        <div class="reader-zoom">
-          <span class="reader-toolbar-label">მასშტაბი</span>
-          <button id="readerZoomOut" class="secondary-btn reader-tool-button" type="button" aria-label="მასშტაბის შემცირება" title="შემცირება">−</button>
-          <button id="readerZoomReset" class="secondary-btn reader-zoom-value" type="button" title="საწყის მასშტაბზე დაბრუნება">100%</button>
-          <button id="readerZoomIn" class="secondary-btn reader-tool-button" type="button" aria-label="მასშტაბის გაზრდა" title="გაზრდა">+</button>
-        </div>
-        <button id="readerFullscreen" class="secondary-btn reader-fullscreen-button" type="button">⛶ სრულ ეკრანზე</button>
-      </div>
-      <div id="readerStatus" class="notice" role="status">წიგნი იტვირთება...</div>
-      <div id="pdfReader" class="reader-page-wrap hidden"><canvas id="readerCanvas"></canvas></div>
-      <div id="epubReader" class="epub-reader hidden"><div id="epubViewer"></div></div>
-      <div id="readerControls" class="reader-controls hidden">
-        <button id="readerPrev" class="secondary-btn" type="button">← წინა</button>
-        <span id="readerPageLabel" aria-live="polite"></span>
-        <button id="readerNext" class="secondary-btn" type="button">შემდეგი →</button>
-      </div>
-    </div>
-  </dialog>
+
 
   <dialog id="accountDialog" class="dialog account-dialog">
     <button class="close" data-close="accountDialog" type="button">×</button>
