@@ -1929,3 +1929,29 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   }
 }
 
+.edit-description-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 1px;
+}
+.edit-description-actions > button {
+  padding: 11px 12px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.edit-description-actions > button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+@media (max-width: 560px) {
+  .edit-description-actions {
+    width: 100%;
+  }
+  .edit-description-actions > button {
+    flex: 1 1 160px;
+  }
+}
+
