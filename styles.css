@@ -1836,3 +1836,69 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   }
 }
 
+/* Clear, spacious bibliographic details on the inline book page. */
+.book-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 10px;
+  margin-top: 18px;
+  color: var(--text);
+  font-size: 12px;
+}
+.book-detail-meta-item {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(161, 141, 101, .22);
+  border-radius: 7px;
+  background: linear-gradient(145deg, rgba(35, 31, 39, .78), rgba(20, 21, 26, .92));
+}
+.book-detail-meta-item > span {
+  color: #a99da6;
+  font-size: 9px;
+  line-height: 1.4;
+  letter-spacing: .25px;
+}
+.book-detail-meta-item > b {
+  color: #e8e2dc;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.book-detail-meta-source a {
+  color: var(--lime);
+  text-decoration: none;
+}
+.book-detail-meta-source a:hover {
+  text-decoration: underline;
+}
+.shelf-select-control {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 2px;
+}
+.shelf-select-control .shelf-status-select {
+  width: min(230px, 100%);
+  max-width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  font-size: 11px;
+}
+@media (max-width: 620px) {
+  .book-detail-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 14px;
+  }
+  .book-detail-meta-item {
+    padding: 9px 10px;
+  }
+}
+@media (max-width: 380px) {
+  .book-detail-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
