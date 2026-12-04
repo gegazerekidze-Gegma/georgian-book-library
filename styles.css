@@ -1934,13 +1934,16 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   align-items: center;
   justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 5px;
   padding-bottom: 1px;
 }
 .edit-description-actions > button {
-  padding: 11px 12px;
-  font-size: 10px;
+  min-height: 30px;
+  padding: 6px 8px;
+  font-size: 9px;
+  line-height: 1.25;
   white-space: nowrap;
+  border-radius: 6px;
 }
 .edit-description-actions > button:disabled {
   opacity: .55;
@@ -1951,7 +1954,7 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
     width: 100%;
   }
   .edit-description-actions > button {
-    flex: 1 1 160px;
+    flex: 0 1 auto;
   }
 }
 
