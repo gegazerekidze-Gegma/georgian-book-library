@@ -726,7 +726,9 @@ function renderAccountState() {
   const loggedIn = document.querySelector("#accountLoggedIn");
   if (!button || !loggedOut || !loggedIn) return;
 
-  button.textContent = currentUser ? "ჩემი ანგარიში" : "შესვლა";
+  button.textContent = currentUser ? "ჩემი ანგარიში" : "შესვლა / რეგისტრაცია";
+  const adminButton = document.querySelector("#adminOpen");
+  if (adminButton) adminButton.classList.toggle("hidden", !isAdmin);
   const shelfButton=document.querySelector("#myShelfOpen");
   if(shelfButton)shelfButton.classList.toggle("hidden",!currentUser);
   loggedOut.classList.toggle("hidden", Boolean(currentUser));
@@ -807,8 +809,11 @@ async function logoutUser() {
   const {error} = await db.auth.signOut();
   if (error) return setNotice(document.querySelector("#accountNotice"), error.message, true);
   await refreshCurrentUser(null);
+  if (isAdminPage) {
+    window.location.replace("/");
+    return;
+  }
   await loadBooks();
-  if (isAdminPage) showAdminLogin("ანგარიშიდან გამოხვედი.");
   setNotice(document.querySelector("#accountNotice"), "ანგარიშიდან გამოხვედი.");
 }
 
@@ -1066,36 +1071,42 @@ async function loadAdminStats() {
 
 async function openAdminPanel() {
   if (!isAdminPage) {
-    window.location.assign("/?admin=1");
+    if (isAdmin) window.location.assign("/?admin=1");
     return;
   }
-  document.body.classList.add("admin-page-mode");
-  adminDialog.classList.remove("hidden");
-  document.querySelector("#adminBackToSite").classList.remove("hidden");
+
   if (!configured) {
-    showAdminLogin("ჯერ შეავსე Supabase მისამართი და Publishable Key ფაილში supabase-config.js.", true);
+    window.location.replace("/");
     return;
   }
-  const {data:{session}} = await db.auth.getSession();
-  if (!session?.user) {
-    showAdminLogin();
-    return;
-  }
+
   try {
-    const allowed = await getAdminRecord(session.user);
-    if (!allowed) {
-      showAdminLogin("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.", true);
+    const {data, error} = await db.auth.getSession();
+    if (error) throw error;
+    const sessionUser = data?.session?.user || null;
+    if (!sessionUser) {
+      window.location.replace("/");
       return;
     }
-    // Load the administrator's own book permissions before enabling book actions.
-    await refreshCurrentUser(session.user);
-    adminUser = session.user;
+
+    const allowed = await getAdminRecord(sessionUser);
+    if (!allowed) {
+      window.location.replace("/");
+      return;
+    }
+
+    // Load the administrator's own permissions before showing the management UI.
+    await refreshCurrentUser(sessionUser);
+    adminUser = sessionUser;
     isAdmin = true;
-    showAdminWorkspace(session.user);
+    document.body.classList.add("admin-page-mode");
+    adminDialog.classList.remove("hidden");
+    document.querySelector("#adminBackToSite").classList.remove("hidden");
+    showAdminWorkspace(sessionUser);
     await Promise.all([loadBooks(), loadSettings()]);
   } catch (error) {
-    console.error(error);
-    showAdminLogin("ავტორიზაციის შემოწმება ვერ მოხერხდა. სცადე თავიდან.", true);
+    console.error("Admin session validation failed:", error);
+    window.location.replace("/");
   }
 }
 
@@ -1872,10 +1883,13 @@ async function submitAdminLogin(event) {
 }
 
 async function logoutAdmin() {
-  await db.auth.signOut();
+  const {error} = await db.auth.signOut();
+  if (error) {
+    console.error("Admin sign-out failed:", error);
+    return;
+  }
   await refreshCurrentUser(null);
-  await loadBooks();
-  showAdminLogin("სესიიდან გამოხვედი.");
+  window.location.replace("/");
 }
 
 filters.addEventListener("click", event => {
@@ -2060,12 +2074,6 @@ document.querySelectorAll("dialog").forEach(dialog =>
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void syncUserActivity();
 });
-
-if (isAdminPage) {
-  document.body.classList.add("admin-page-mode");
-  adminDialog.classList.remove("hidden");
-  document.querySelector("#adminBackToSite").classList.remove("hidden");
-}
 
 if (configured) {
   db.auth.onAuthStateChange((_event, session) => {
