@@ -1741,3 +1741,32 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
 .metadata-cover-preview{display:flex;align-items:center;gap:12px}.metadata-cover-preview img{width:64px;height:90px;object-fit:contain;background:#0b0d11;border:1px solid var(--line);border-radius:4px;padding:3px}
 .metadata-cover-preview small{color:var(--muted);font-size:9px;line-height:1.5}.metadata-lookup-panel button:disabled{opacity:.5;cursor:wait}
 @media(max-width:520px){.metadata-search-row{grid-template-columns:1fr}.metadata-search-row button{width:100%}.metadata-lookup-panel{padding:11px}}
+
+/* Inline Georgian translation controls for book title and author */
+.metadata-translate-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.metadata-translate-field > label {
+  min-width: 0;
+}
+.metadata-translate-field > button {
+  align-self: end;
+  margin: 0 0 1px;
+  padding: 10px 11px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .metadata-translate-field {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .metadata-translate-field > button {
+    padding: 9px 8px;
+    font-size: 9px;
+  }
+}
+
