@@ -357,7 +357,12 @@
       </div>
       <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden"><input name="coverUrl" type="hidden">
       <p id="editBookMetadataHelp" class="muted hidden">დამატებითი მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql.</p>
-      <label>აღწერა<textarea name="description" rows="4"></textarea></label>
+      <div class="metadata-description-row edit-metadata-description-row">
+        <label>აღწერა<textarea name="description" rows="4"></textarea></label>
+        <button id="editFindBookDescription" class="secondary-btn" type="button">აღწერის მოძებნა და დამატება</button>
+      </div>
+      <div id="editBookDescriptionSource" class="metadata-selected-source"></div>
+      <div id="editBookDescriptionNotice" class="notice hidden" role="status"></div>
 
       <div class="edit-current-assets">
         <div id="editCoverCurrent" class="edit-current-cover hidden">
