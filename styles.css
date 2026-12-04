@@ -1770,3 +1770,69 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   }
 }
 
+/* Inline book details view: use the catalog area instead of a modal popup. */
+.book-inline-view {
+  width: 100%;
+  min-height: 360px;
+  padding: 0;
+}
+.book-inline-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0 0 24px;
+}
+.book-inline-toolbar .secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.book-inline-view .detail-layout {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 12px 0 30px;
+  grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+  gap: clamp(22px, 4vw, 48px);
+}
+.book-inline-view .detail-layout .cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+.book-inline-view .detail-layout .cover:has(.book-poster) {
+  width: 100%;
+  height: auto;
+}
+.book-inline-view .detail-layout .cover .book-poster {
+  height: 100%;
+  object-fit: contain;
+}
+.book-inline-view .detail-layout h2 {
+  margin: 8px 0;
+  font-size: clamp(25px, 3vw, 36px);
+  line-height: 1.25;
+  letter-spacing: -.8px;
+}
+.book-inline-view .detail-layout > div > p {
+  max-width: 720px;
+  line-height: 1.9;
+}
+@media (max-width: 620px) {
+  .book-inline-view .detail-layout {
+    grid-template-columns: minmax(105px, 34%) minmax(0, 1fr);
+    gap: 15px;
+  }
+  .book-inline-view .detail-layout h2 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 420px) {
+  .book-inline-view .detail-layout {
+    grid-template-columns: 1fr;
+  }
+  .book-inline-view .detail-layout .cover {
+    width: min(65%, 220px);
+  }
+}
+
