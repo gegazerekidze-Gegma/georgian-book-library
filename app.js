@@ -599,14 +599,14 @@ function renderBookPersonalControls(book){
     ?`<div class="rating-actions">${renderRatingStars(myRating,true,key)}</div><p class="personal-hint">${myRating?`შენი შეფასება: ${myRating} / 5 · ხელახლა არჩევით შეცვლი`:"აირჩიე ვარსკვლავები წიგნის შესაფასებლად."}</p>`
     :`<button type="button" class="personal-login-link" data-open-account>შეფასებისთვის შედი ანგარიშში</button>`;
   const shelfControl=currentUser
-    ?`<label class="shelf-select-label">ჩემი თარო
-      <select class="shelf-status-select" data-book-shelf-select="${escapeHtml(key)}" ${personalLibraryAvailable?"":"disabled"}>
+    ?`<div class="shelf-select-control">
+      <select class="shelf-status-select" aria-label="წიგნის თაროს სტატუსი" data-book-shelf-select="${escapeHtml(key)}" ${personalLibraryAvailable?"":"disabled"}>
         <option value="" ${!shelf?"selected":""}>თაროზე დამატება</option>
         <option value="want_to_read" ${shelf?.shelf_status==="want_to_read"?"selected":""}>წასაკითხი</option>
         <option value="reading" ${shelf?.shelf_status==="reading"?"selected":""}>ვკითხულობ</option>
         <option value="read" ${shelf?.shelf_status==="read"?"selected":""}>წაკითხული</option>
       </select>
-    </label>`
+    </div>`
     :`<button type="button" class="personal-login-link" data-open-account>შესვლის შემდეგ დაამატებ შენს თაროზე</button>`;
   const notice=personalLibraryAvailable?"":`<p class="personal-feature-notice">პირადი თაროებისა და შეფასებების ჩასართავად გაუშვი Supabase-ის მიგრაცია.</p>`;
   return `<section class="book-personal-tools">
@@ -1208,12 +1208,14 @@ async function openBook(id) {
           ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
           : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   const detailMetadata = [
-    book.publishedDate ? `<div>გამოცემის თარიღი: ${escapeHtml(book.publishedDate)}</div>` : (book.year ? `<div>გამოცემის წელი: ${escapeHtml(book.year)}</div>` : ""),
-    book.publisher ? `<div>გამომცემლობა: ${escapeHtml(book.publisher)}</div>` : "",
-    book.pageCount ? `<div>გვერდების რაოდენობა: ${escapeHtml(book.pageCount)}</div>` : "",
-    book.isbn ? `<div>ISBN: ${escapeHtml(book.isbn)}</div>` : "",
-    book.language ? `<div>ენა: ${escapeHtml(book.language)}</div>` : "",
-    book.metadataSourceUrl ? `<div>მონაცემების წყარო: <a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></div>` : ""
+    book.publishedDate
+      ? `<div class="book-detail-meta-item"><span>გამოცემის თარიღი</span><b>${escapeHtml(book.publishedDate)}</b></div>`
+      : (book.year ? `<div class="book-detail-meta-item"><span>გამოცემის წელი</span><b>${escapeHtml(book.year)}</b></div>` : ""),
+    book.publisher ? `<div class="book-detail-meta-item"><span>გამომცემლობა</span><b>${escapeHtml(book.publisher)}</b></div>` : "",
+    book.pageCount ? `<div class="book-detail-meta-item"><span>გვერდების რაოდენობა</span><b>${escapeHtml(book.pageCount)}</b></div>` : "",
+    book.isbn ? `<div class="book-detail-meta-item"><span>ISBN</span><b>${escapeHtml(book.isbn)}</b></div>` : "",
+    book.language ? `<div class="book-detail-meta-item"><span>გამოცემის ენა</span><b>${escapeHtml(book.language)}</b></div>` : "",
+    book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
