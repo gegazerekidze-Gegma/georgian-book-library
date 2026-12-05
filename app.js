@@ -81,29 +81,13 @@ function renderAdminBooks(){
  list.querySelectorAll("[data-delete]").forEach(btn=>btn.addEventListener("click",()=>deleteBook(Number(btn.dataset.delete))));
 }
 function escapeHtml(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-let editingBookId=null;
 function editBook(id){
  const b=books.find(x=>x.id===id);if(!b)return;
- const form=document.querySelector("#editBookForm");
- const genreSelect=form.elements.genre;
- const genres=["ფანტასტიკა","ფენტეზი","დეტექტივი","დრამა","სამეცნიერო ფანტასტიკა","სხვა"];
- genreSelect.innerHTML=genres.map(g=>`<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
- if(b.genre&&!genres.includes(b.genre)){
-   genreSelect.add(new Option(b.genre,b.genre));
- }
- form.elements.title.value=b.title||"";
- form.elements.author.value=b.author||"";
- genreSelect.value=b.genre||"ფენტეზი";
- form.elements.description.value=b.description||"";
- editingBookId=id;
- form.classList.remove("hidden");
- form.scrollIntoView({behavior:"smooth",block:"nearest"});
-}
-function cancelEditBook(){
- const form=document.querySelector("#editBookForm");
- form.reset();
- form.classList.add("hidden");
- editingBookId=null;
+ const title=prompt("წიგნის სათაური:",b.title);if(title===null)return;
+ const author=prompt("ავტორი:",b.author);if(author===null)return;
+ const description=prompt("აღწერა:",b.description||"");if(description===null)return;
+ b.title=title.trim()||b.title;b.author=author.trim()||b.author;b.description=description;
+ render();renderAdminBooks();
 }
 function deleteBook(id){
  const b=books.find(x=>x.id===id);if(!b)return;
@@ -118,21 +102,6 @@ document.querySelector("#downloadsToggle").checked=downloadsEnabled;
 document.querySelector("#downloadsToggle").addEventListener("change",e=>{downloadsEnabled=e.target.checked;localStorage.setItem("shelf_downloads",String(downloadsEnabled));const n=document.querySelector("#uploadNotice");n.textContent=downloadsEnabled?"ჩამოტვირთვა ჩართულია.":"ჩამოტვირთვა გამორთულია.";n.classList.remove("hidden");});
 document.querySelectorAll("[data-close]").forEach(btn=>btn.addEventListener("click",()=>document.getElementById(btn.dataset.close).close()));
 document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{if(e.target===d)d.close()}));
-document.querySelector("#editBookForm").addEventListener("submit",e=>{
- e.preventDefault();
- const b=books.find(x=>x.id===editingBookId);if(!b)return;
- const fd=new FormData(e.target);
- b.title=String(fd.get("title")||"").trim()||b.title;
- b.author=String(fd.get("author")||"").trim()||b.author;
- b.genre=String(fd.get("genre")||b.genre);
- b.description=String(fd.get("description")||"");
- cancelEditBook();
- render();renderAdminBooks();
- const n=document.querySelector("#uploadNotice");
- n.textContent="წიგნის მონაცემები განახლდა ამ ბრაუზერის მიმდინარე სესიაში.";
- n.classList.remove("hidden");
-});
-document.querySelector("#cancelEditBook").addEventListener("click",cancelEditBook);
 document.querySelector("#uploadForm").addEventListener("submit",e=>{
  e.preventDefault(); const fd=new FormData(e.target),file=fd.get("file"),coverFile=fd.get("cover");
  if(!file)return;
