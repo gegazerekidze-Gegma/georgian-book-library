@@ -220,6 +220,11 @@
               <label>ISBN<input name="isbn" type="text"></label>
               <label>გამოცემის ენა<input name="language" type="text"></label>
             </div>
+            <div class="book-series-fields">
+              <label>წიგნების სერია<input name="seriesName" type="text" placeholder="მაგ. ნარნიის ქრონიკები"></label>
+              <label>სერიაში რიგითი ნომერი<input name="seriesNumber" type="number" min="1" step="1" placeholder="მაგ. 2"></label>
+            </div>
+            <p id="editBookSeriesHelp" class="muted hidden"></p>
             <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden"><input name="coverUrl" type="hidden">
             <p id="editBookMetadataHelp" class="muted hidden">დამატებითი მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql.</p>
             <div class="metadata-description-row edit-metadata-description-row">
@@ -357,6 +362,11 @@
             <label>ISBN<input name="isbn" type="text" placeholder="ISBN-10 ან ISBN-13"></label>
             <label>გამოცემის ენა<input name="language" type="text" placeholder="მაგ. English ან ka"></label>
           </div>
+          <div class="book-series-fields">
+            <label>წიგნების სერია<input name="seriesName" type="text" placeholder="მაგ. ნარნიის ქრონიკები"></label>
+            <label>სერიაში რიგითი ნომერი<input name="seriesNumber" type="number" min="1" step="1" placeholder="მაგ. 2"></label>
+          </div>
+          <p id="addBookSeriesHelp" class="muted hidden"></p>
           <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden"><input name="coverUrl" type="hidden">
           <p id="addBookMetadataHelp" class="muted hidden">მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql მიგრაცია.</p>
           <div class="metadata-description-row">
