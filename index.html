@@ -75,6 +75,26 @@
     </div>
     <section id="adminManage" class="admin-pane">
       <div id="adminBookList" class="admin-book-list"></div>
+      <form id="editBookForm" class="hidden">
+        <h3>წიგნის რედაქტირება</h3>
+        <label>წიგნის სათაური<input name="title" required></label>
+        <label>ავტორი<input name="author" required></label>
+        <label>ჟანრი
+          <select name="genre">
+            <option>ფანტასტიკა</option>
+            <option>ფენტეზი</option>
+            <option>დეტექტივი</option>
+            <option>დრამა</option>
+            <option>სამეცნიერო ფანტასტიკა</option>
+            <option>სხვა</option>
+          </select>
+        </label>
+        <label>მოკლე აღწერა<textarea name="description" rows="3"></textarea></label>
+        <div class="detail-actions">
+          <button class="primary-btn" type="submit">ცვლილებების შენახვა</button>
+          <button class="secondary-btn" id="cancelEditBook" type="button">გაუქმება</button>
+        </div>
+      </form>
     </section>
     <section id="adminAdd" class="admin-pane hidden">
     <form id="uploadForm">
