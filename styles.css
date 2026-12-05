@@ -2117,3 +2117,82 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   }
 }
 
+/* Hide the public page immediately on the dedicated admin route, before auth loads. */
+html.admin-route-pending body > main,
+html.admin-route-pending body > footer,
+html.admin-route-pending body .topbar nav,
+html.admin-route-pending body .topbar-search,
+html.admin-route-pending body #myShelfOpen,
+html.admin-route-pending body #userAccountOpen,
+html.admin-route-pending body #adminOpen {
+  display: none !important;
+}
+html.admin-route-pending body {
+  min-height: 100vh;
+  background: var(--bg);
+}
+html.admin-route-pending body .topbar {
+  justify-content: space-between;
+}
+html.admin-route-pending body .topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html.admin-route-pending body #adminBackToSite {
+  display: inline-flex !important;
+}
+html.admin-route-pending #adminDialog.hidden {
+  display: block !important;
+  width: min(1180px, 100%);
+  max-width: none;
+  min-height: calc(100vh - 82px);
+  max-height: none;
+  overflow: visible;
+  margin: 0 auto;
+  padding: 38px clamp(18px, 5vw, 64px) 76px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html.admin-route-pending #adminChecking {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 24px;
+  color: #c8c0c8;
+  font-size: 12px;
+}
+html.admin-route-pending #adminChecking::before {
+  content: "";
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  border: 2px solid rgba(189, 202, 134, .25);
+  border-top-color: var(--lime);
+  border-radius: 50%;
+  animation: admin-route-spin .8s linear infinite;
+}
+@keyframes admin-route-spin {
+  to { transform: rotate(360deg); }
+}
+@media (max-width: 760px) {
+  html.admin-route-pending body .topbar {
+    height: 70px;
+    padding: 0 5vw;
+  }
+  html.admin-route-pending body .topbar-actions {
+    gap: 6px;
+  }
+  html.admin-route-pending body #adminBackToSite {
+    padding: 9px 11px;
+    font-size: 10px;
+  }
+  html.admin-route-pending #adminDialog.hidden {
+    min-height: calc(100vh - 70px);
+    padding: 26px 5vw 56px;
+  }
+}
+
