@@ -2196,3 +2196,69 @@ html.admin-route-pending #adminChecking::before {
   }
 }
 
+/* Book series fields and series labels across catalog and book details. */
+.book-series-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.book-series-fields label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 11px;
+}
+.book-series-fields input {
+  width: 100%;
+  min-width: 0;
+}
+.book-series-fields input:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+#addBookSeriesHelp,
+#editBookSeriesHelp {
+  margin: 0;
+  color: #c4ad80;
+  font-size: 9px;
+  line-height: 1.55;
+}
+.book-series-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 58%;
+  overflow: hidden;
+  padding: 4px 7px;
+  border: 1px solid rgba(161, 141, 101, .38);
+  border-radius: 4px;
+  background: rgba(161, 141, 101, .10);
+  color: #d0bd93;
+  font-size: 9px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.book-detail-series {
+  border-color: rgba(189, 202, 134, .42);
+  background: linear-gradient(145deg, rgba(62, 69, 43, .42), rgba(20, 21, 26, .92));
+}
+.book-detail-series > span {
+  color: #c2cd91;
+}
+@media (max-width: 560px) {
+  .book-series-fields {
+    grid-template-columns: 1fr 110px;
+    gap: 8px;
+  }
+  .book-series-badge {
+    max-width: 100%;
+  }
+}
+@media (max-width: 360px) {
+  .book-series-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
