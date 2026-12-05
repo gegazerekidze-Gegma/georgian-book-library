@@ -1666,7 +1666,7 @@ async function handleBookAction(button) {
 function metadataGenre(categories) {
   const value = (Array.isArray(categories) ? categories : [categories || ""]).join(" ").toLowerCase();
   if (/science fiction|sci[- ]?fi|სამეცნიერო ფანტასტიკა|სამეცნიერო/.test(value)) return "შემეცნებითი ფანტასტიკა";
-  if (/fantasy|ფენტეზი|fantastic/.test(value)) return "ფანტასტიკა";
+  if (/fantasy|ფენტეზი|fantastic/.test(value)) return "ფენტეზი";
   if (/detective|crime|thriller|mystery|დეტექტივ|კრიმინალ/.test(value)) return /mystery/.test(value) ? "მისტიკა" : "დეტექტივი";
   if (/drama|romance|fiction|novel|დრამა|რომანი/.test(value)) return "დრამა";
   if (/history|science|education|philosophy|nonfiction|ისტორია|მეცნიერ/.test(value)) return "შემეცნებითი";
