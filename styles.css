@@ -2225,20 +2225,32 @@ html.admin-route-pending #adminChecking::before {
   font-size: 9px;
   line-height: 1.55;
 }
+.book-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 7px 10px;
+}
 .book-series-badge {
   display: inline-flex;
   align-items: center;
-  max-width: 58%;
-  overflow: hidden;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: visible;
   padding: 4px 7px;
   border: 1px solid rgba(161, 141, 101, .38);
   border-radius: 4px;
   background: rgba(161, 141, 101, .10);
   color: #d0bd93;
   font-size: 9px;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.45;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 .book-detail-series {
   border-color: rgba(189, 202, 134, .42);
