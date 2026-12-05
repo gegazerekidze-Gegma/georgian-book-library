@@ -133,10 +133,7 @@ function cover(book) {
   const image = book.coverUrl
     ? `<img class="book-poster" src="${escapeHtml(book.coverUrl)}" alt="ყდა: ${escapeHtml(book.title)}">`
     : `<span class="cover-symbol">${escapeHtml(book.symbol || "✦")}</span><span class="cover-title">${escapeHtml(book.title)}</span><span class="cover-author">${escapeHtml(book.author)}</span>`;
-  const formatBadge = book.format
-    ? `<span class="poster-format">${escapeHtml(book.format)}</span>`
-    : "";
-  return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}${formatBadge}</div>`;
+  return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}</div>`;
 }
 
 function renderHeroPosters() {
@@ -1242,6 +1239,9 @@ async function openBook(id) {
   const detailMetadata = [
     book.seriesName
       ? `<div class="book-detail-meta-item book-detail-series"><span>წიგნების სერია</span><b>${escapeHtml(book.seriesName)}${book.seriesNumber ? " · წიგნი №" + escapeHtml(book.seriesNumber) : ""}</b></div>`
+      : "",
+    book.format
+      ? `<div class="book-detail-meta-item"><span>წიგნის ფორმატი</span><b>${escapeHtml(book.format)}</b></div>`
       : "",
     book.publishedDate
       ? `<div class="book-detail-meta-item"><span>გამოცემის თარიღი</span><b>${escapeHtml(book.publishedDate)}</b></div>`
