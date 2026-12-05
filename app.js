@@ -23,6 +23,7 @@ let authorsPanelEnabled = true;
 let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
 let bookMetadataColumnsAvailable = !configured;
+let bookSeriesColumnsAvailable = !configured;
 let bookMetadataMatches = [];
 let authorsPanelSettingsReady = !configured;
 let downloadsEnabled = true;
@@ -118,6 +119,7 @@ function mapBook(row) {
     year: row.year || "", publishedDate: row.published_date || "", publisher: row.publisher || "",
     isbn: row.isbn || "", language: row.language || "", metadataSource: row.metadata_source || "",
     metadataSourceUrl: row.metadata_source_url || "", metadataCoverUrl: row.cover_url || "",
+    seriesName: row.series_name || "", seriesNumber: row.series_number ?? "",
     pageCount: row.page_count ?? "", format: row.file_format || "PDF",
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
@@ -260,6 +262,7 @@ function render() {
         <div class="book-tags">
           <button class="book-genre-filter" type="button" data-genre-filter="${escapeHtml(book.genre)}"
             aria-label="აჩვენე ჟანრი: ${escapeHtml(book.genre)}">${escapeHtml(book.genre)}</button>
+          ${book.seriesName ? `<span class="book-series-badge">${escapeHtml(book.seriesName)}${book.seriesNumber ? " · №" + escapeHtml(book.seriesNumber) : ""}</span>` : ""}
         </div>
       </div>
     </article>`).join("");
@@ -300,6 +303,14 @@ function isMissingPageCountColumn(error) {
 function isMissingBookMetadataColumn(error) {
   const message = String(error?.message || "").toLowerCase();
   const columns = ["publisher", "published_date", "isbn", "language", "metadata_source", "metadata_source_url", "cover_url"];
+  return columns.some(column => message.includes(column)) &&
+    (error?.code === "42703" || error?.code === "PGRST204" ||
+      message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
+}
+
+function isMissingBookSeriesColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  const columns = ["series_name", "series_number"];
   return columns.some(column => message.includes(column)) &&
     (error?.code === "42703" || error?.code === "PGRST204" ||
       message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
@@ -484,11 +495,13 @@ async function loadBooks() {
   let includePageCount = true;
   let includeOnlineReading = true;
   let includeBookMetadata = true;
+  let includeBookSeries = true;
   const fetchBookRows = () => {
     const columns = [
       "id,title,author,description,genre,year",
       includePageCount ? "page_count" : null,
       includeBookMetadata ? "publisher,published_date,isbn,language,metadata_source,metadata_source_url,cover_url" : null,
+      includeBookSeries ? "series_name,series_number" : null,
       "cover_path,file_path,file_format",
       includeOnlineReading ? "online_reading_enabled" : null,
       "download_enabled,is_published,created_at"
@@ -497,8 +510,10 @@ async function loadBooks() {
   };
   let {data, error} = await fetchBookRows();
 
-  for (let attempt = 0; error && attempt < 4; attempt++) {
-    if (includeBookMetadata && isMissingBookMetadataColumn(error)) {
+  for (let attempt = 0; error && attempt < 5; attempt++) {
+    if (includeBookSeries && isMissingBookSeriesColumn(error)) {
+      includeBookSeries = false;
+    } else if (includeBookMetadata && isMissingBookMetadataColumn(error)) {
       includeBookMetadata = false;
     } else if (includePageCount && isMissingPageCountColumn(error)) {
       includePageCount = false;
@@ -511,9 +526,21 @@ async function loadBooks() {
   }
   pageCountColumnAvailable = includePageCount;
   bookMetadataColumnsAvailable = includeBookMetadata;
+  bookSeriesColumnsAvailable = includeBookSeries;
   perBookReadingSettingAvailable = includeOnlineReading;
   document.querySelectorAll('input[name="pageCount"]').forEach(input => {
     input.disabled = !pageCountColumnAvailable;
+  });
+  document.querySelectorAll('input[name="seriesName"], input[name="seriesNumber"]').forEach(input => {
+    input.disabled = !bookSeriesColumnsAvailable;
+  });
+  ["#addBookSeriesHelp", "#editBookSeriesHelp"].forEach(selector => {
+    const help = document.querySelector(selector);
+    if (!help) return;
+    help.classList.toggle("hidden", bookSeriesColumnsAvailable);
+    if (!bookSeriesColumnsAvailable) {
+      help.textContent = "სერიის მონაცემების შესანახად Supabase-ში გაუშვი 20261205_add_book_series.sql მიგრაცია.";
+    }
   });
   loadingBooks = false;
 
@@ -1213,6 +1240,9 @@ async function openBook(id) {
           ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
           : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   const detailMetadata = [
+    book.seriesName
+      ? `<div class="book-detail-meta-item book-detail-series"><span>წიგნების სერია</span><b>${escapeHtml(book.seriesName)}${book.seriesNumber ? " · წიგნი №" + escapeHtml(book.seriesNumber) : ""}</b></div>`
+      : "",
     book.publishedDate
       ? `<div class="book-detail-meta-item"><span>გამოცემის თარიღი</span><b>${escapeHtml(book.publishedDate)}</b></div>`
       : (book.year ? `<div class="book-detail-meta-item"><span>გამოცემის წელი</span><b>${escapeHtml(book.year)}</b></div>` : ""),
@@ -2072,6 +2102,8 @@ async function editBook(id) {
   form.elements.publishedDate.value = book.publishedDate || "";
   form.elements.isbn.value = book.isbn || "";
   form.elements.language.value = book.language || "";
+  form.elements.seriesName.value = book.seriesName || "";
+  form.elements.seriesNumber.value = book.seriesNumber || "";
   form.elements.metadataSource.value = book.metadataSource || "";
   form.elements.metadataSourceUrl.value = book.metadataSourceUrl || "";
   form.elements.coverUrl.value = book.metadataCoverUrl || "";
@@ -2118,6 +2150,9 @@ async function saveBookEdits(event) {
   const year = String(fd.get("year") || "").trim();
   const pageCountInput = String(fd.get("pageCount") || "").trim();
   const pageCount = pageCountInput ? Number(pageCountInput) : null;
+  const seriesName = String(fd.get("seriesName") || "").trim();
+  const seriesNumberInput = String(fd.get("seriesNumber") || "").trim();
+  const seriesNumber = seriesNumberInput ? Number(seriesNumberInput) : null;
   const allowDownload = fd.get("downloadEnabled") === "on";
   const newFile = fd.get("file");
   const newCover = fd.get("cover");
@@ -2131,6 +2166,12 @@ async function saveBookEdits(event) {
   }
   if (pageCountInput && (!Number.isSafeInteger(pageCount) || pageCount < 1)) {
     return setNotice(notice, "გვერდების რაოდენობა დადებითი მთელი რიცხვი უნდა იყოს.", true);
+  }
+  if (seriesNumberInput && (!Number.isSafeInteger(seriesNumber) || seriesNumber < 1)) {
+    return setNotice(notice, "სერიის ნომერი დადებითი მთელი რიცხვი უნდა იყოს.", true);
+  }
+  if (seriesNumberInput && !seriesName) {
+    return setNotice(notice, "სერიის ნომრის მითითებისთვის სერიის სახელიც შეავსე.", true);
   }
 
   let fileExt = null;
@@ -2193,6 +2234,10 @@ async function saveBookEdits(event) {
       updated_at: new Date().toISOString()
     };
     if (pageCountColumnAvailable) changes.page_count = pageCount;
+    if (bookSeriesColumnsAvailable) {
+      changes.series_name = seriesName || null;
+      changes.series_number = seriesNumber;
+    }
     if (bookMetadataColumnsAvailable) {
       changes.publisher = String(fd.get("publisher") || "").trim() || null;
       changes.published_date = String(fd.get("publishedDate") || "").trim() || null;
@@ -2293,11 +2338,20 @@ async function uploadBook(event) {
   const year = String(fd.get("year") || "").trim();
   const pageCountInput = String(fd.get("pageCount") || "").trim();
   const pageCount = pageCountInput ? Number(pageCountInput) : null;
+  const seriesName = String(fd.get("seriesName") || "").trim();
+  const seriesNumberInput = String(fd.get("seriesNumber") || "").trim();
+  const seriesNumber = seriesNumberInput ? Number(seriesNumberInput) : null;
   if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1 || Number(year) > 9999)) {
     return alert("გამოცემის წელი მიუთითე 1-დან 9999-მდე.");
   }
   if (pageCountInput && (!Number.isSafeInteger(pageCount) || pageCount < 1)) {
     return alert("გვერდების რაოდენობა დადებითი მთელი რიცხვი უნდა იყოს.");
+  }
+  if (seriesNumberInput && (!Number.isSafeInteger(seriesNumber) || seriesNumber < 1)) {
+    return alert("სერიის ნომერი დადებითი მთელი რიცხვი უნდა იყოს.");
+  }
+  if (seriesNumberInput && !seriesName) {
+    return alert("სერიის ნომრის მითითებისთვის სერიის სახელიც შეავსე.");
   }
   if (!perBookReadingSettingAvailable) {
     return alert("ახალი წიგნის დაშვების პარამეტრებისთვის ჯერ Supabase SQL მიგრაცია უნდა გაუშვა.");
@@ -2346,6 +2400,10 @@ async function uploadBook(event) {
         metadata_source:String(fd.get("metadataSource") || "").trim() || null,
         metadata_source_url:String(fd.get("metadataSourceUrl") || "").trim() || null,
         cover_url:coverPath ? null : (String(fd.get("coverUrl") || "").trim() || null)
+      } : {}),
+      ...(bookSeriesColumnsAvailable ? {
+        series_name:seriesName || null,
+        series_number:seriesNumber
       } : {}),
       ...(pageCountColumnAvailable ? {page_count:pageCount} : {}),
       cover_path:coverPath, file_path:filePath, file_format:ext.toUpperCase(),
