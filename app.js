@@ -246,7 +246,7 @@ function render() {
   const filtered = visibleBooks.filter(book =>
     (activeGenre === "ყველა" || book.genre === activeGenre) &&
     (!activeAuthor || book.author === activeAuthor) &&
-    (`${book.title} ${book.author} ${book.genre}`).toLocaleLowerCase().includes(query)
+    (`${book.title} ${book.author} ${book.genre} ${book.seriesName || ""}`).toLocaleLowerCase().includes(query)
   );
 
   grid.innerHTML = filtered.map(book => `
@@ -2043,7 +2043,7 @@ function renderAdminBooks() {
       ${book.coverUrl
         ? `<img class="mini-cover" src="${escapeHtml(book.coverUrl)}" alt="">`
         : `<div class="mini-cover ${escapeHtml(book.tone || "")}" style="display:grid;place-items:center;color:#fff;font-size:20px">✦</div>`}
-      <div><b>${escapeHtml(book.title)}</b><small>${escapeHtml(book.author)} · ${escapeHtml(book.format)}${book.year ? " · " + escapeHtml(book.year) : ""}${book.pageCount ? " · " + escapeHtml(book.pageCount) + " გვ." : ""} · ჩვეულებრივი მომხმარებლებისთვის ჩამოტვირთვა: ${book.downloadEnabled ? "ჩართულია" : "გამორთულია"} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small></div>
+      <div><b>${escapeHtml(book.title)}</b><small>${escapeHtml(book.author)} · ${escapeHtml(book.format)}${book.year ? " · " + escapeHtml(book.year) : ""}${book.pageCount ? " · " + escapeHtml(book.pageCount) + " გვ." : ""}${book.seriesName ? " · სერია: " + escapeHtml(book.seriesName) + (book.seriesNumber ? " · №" + escapeHtml(book.seriesNumber) : "") : ""} · ჩვეულებრივი მომხმარებლებისთვის ჩამოტვირთვა: ${book.downloadEnabled ? "ჩართულია" : "გამორთულია"} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small></div>
       <div class="admin-actions">
         <button data-publish="${escapeHtml(book.id)}">${book.isPublished ? "დრაფტად" : "გამოქვეყნება"}</button>
         <button data-edit="${escapeHtml(book.id)}">რედაქტირება</button>
