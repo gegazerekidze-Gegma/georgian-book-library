@@ -4110,3 +4110,9 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     text-align: right;
   }
 }
+
+
+/* Add comfortable space above the inline book back button. */
+.book-inline-toolbar {
+  margin-top: 24px;
+}
