@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <title>ჩემი ფიზიკური წიგნები — GegaEbooks</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="physical-books.css">
+</head>
+<body class="physical-page-body">
+  <header class="topbar physical-page-topbar">
+    <a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
+    <div class="topbar-actions">
+      <a class="outline-btn" href="/">მთავარ გვერდზე დაბრუნება</a>
+      <a class="outline-btn" href="/?admin=1&amp;tab=physical">ფიზიკური წიგნის დამატება</a>
+    </div>
+  </header>
+
+  <p id="physicalPageChecking" class="physical-page-checking" role="status">ადმინისტრატორის წვდომა მოწმდება...</p>
+
+  <main id="physicalPageContent" class="physical-page-shell hidden">
+    <div class="physical-page-heading">
+      <div>
+        <div class="eyebrow">პირადი კოლექცია</div>
+        <h1>ჩემი ფიზიკური წიგნები</h1>
+        <p>შენი პირადი ბიბლიოთეკა — მხოლოდ ადმინისტრატორისთვის ხილული.</p>
+      </div>
+      <a class="primary-btn physical-page-add-link" href="/?admin=1&amp;tab=physical">ფიზიკური წიგნის დამატება ↗</a>
+    </div>
+
+    <div class="physical-page-list-heading">
+      <div>
+        <h2>ჩემი ფიზიკური ბიბლიოთეკა</h2>
+        <span id="physicalBooksCount" class="muted">იტვირთება...</span>
+      </div>
+      <button id="physicalBooksRefresh" class="secondary-btn" type="button">განახლება ↻</button>
+    </div>
+
+    <div id="physicalBooksPageNotice" class="notice hidden" role="status"></div>
+    <div id="physicalBooksList" class="physical-books-list" aria-live="polite"></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="physical-books.js"></script>
+</body>
+</html>
