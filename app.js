@@ -19,6 +19,10 @@ const db = configured ? window.supabase.createClient(config.url, config.publisha
 let books = configured ? [] : starterBooks.map(book => ({...book}));
 let activeGenre = "ყველა";
 let activeAuthor = "";
+let activeFormat = "";
+let activeYear = "";
+let activeSort = "latest";
+let bookRatingSummaries = new Map();
 let authorsPanelEnabled = true;
 let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
@@ -42,6 +46,7 @@ let currentUser = null;
 let currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
 let userAccessReady = false;
 let adminUsers = [];
+let adminReports = [];
 let pendingDeleteBookId = null;
 let loadingBooks = false;
 let collections = [];
@@ -242,6 +247,31 @@ function renderAuthors(visibleBooks) {
     : '<p class="authors-empty">ავტორები ჯერ არ დამატებულა.</p>';
 }
 
+function renderCatalogControls(visibleBooks) {
+  const formatSelect = document.querySelector("#filterFormat");
+  const yearSelect = document.querySelector("#filterYear");
+  const sortSelect = document.querySelector("#sortBooks");
+  if (sortSelect) sortSelect.value = activeSort;
+
+  if (formatSelect) {
+    const formats = [...new Set(visibleBooks.map(book => String(book.format || "").trim().toUpperCase()).filter(Boolean))]
+      .sort((a,b) => a.localeCompare(b, "en"));
+    if (activeFormat && !formats.includes(activeFormat)) activeFormat = "";
+    formatSelect.innerHTML = '<option value="">ყველა ფორმატი</option>' +
+      formats.map(format => `<option value="${escapeHtml(format)}">${escapeHtml(format)}</option>`).join("");
+    formatSelect.value = activeFormat;
+  }
+
+  if (yearSelect) {
+    const years = [...new Set(visibleBooks.map(book => String(book.year || "").trim()).filter(year => /^\d{4}$/.test(year)))]
+      .sort((a,b) => Number(b) - Number(a));
+    if (activeYear && !years.includes(activeYear)) activeYear = "";
+    yearSelect.innerHTML = '<option value="">ყველა წელი</option>' +
+      years.map(year => `<option value="${escapeHtml(year)}">${escapeHtml(year)}</option>`).join("");
+    yearSelect.value = activeYear;
+  }
+}
+
 function render() {
   renderHeroPosters();
   renderCollectionCards();
@@ -249,20 +279,38 @@ function render() {
   renderFilters();
   const query = search.value.trim().toLocaleLowerCase();
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
+  renderCatalogControls(visibleBooks);
   renderAuthors(visibleBooks);
+
   const filtered = visibleBooks.filter(book =>
     (activeGenre === "ყველა" || book.genre === activeGenre) &&
     (!activeAuthor || book.author === activeAuthor) &&
+    (!activeFormat || String(book.format || "").trim().toUpperCase() === activeFormat) &&
+    (!activeYear || String(book.year || "").trim() === activeYear) &&
     (`${book.title} ${book.author} ${book.genre} ${book.seriesName || ""}`).toLocaleLowerCase().includes(query)
   );
+
+  const newestFirst = (a,b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0);
+  filtered.sort((a,b) => {
+    if (activeSort === "rating") {
+      const ratingA = bookRatingSummaries.get(String(a.id)) || {averageRating:0,ratingCount:0};
+      const ratingB = bookRatingSummaries.get(String(b.id)) || {averageRating:0,ratingCount:0};
+      return ratingB.averageRating - ratingA.averageRating ||
+        ratingB.ratingCount - ratingA.ratingCount || newestFirst(a,b);
+    }
+    if (activeSort === "title") return String(a.title || "").localeCompare(String(b.title || ""), "ka");
+    if (activeSort === "year_desc") return (Number(b.year) || 0) - (Number(a.year) || 0) || newestFirst(a,b);
+    if (activeSort === "year_asc") return (Number(a.year) || Number.POSITIVE_INFINITY) - (Number(b.year) || Number.POSITIVE_INFINITY) || newestFirst(a,b);
+    return newestFirst(a,b);
+  });
 
   grid.innerHTML = filtered.map(book => `
     <article class="book-card" data-id="${escapeHtml(book.id)}">
       ${cover(book)}
       <div class="book-info">
         <h3>${escapeHtml(book.title)}</h3>
-        <button class="book-author-filter" type="button" data-author-filter="${escapeHtml(book.author)}"
-          aria-label="აჩვენე ${escapeHtml(book.author)}-ის წიგნები">${escapeHtml(book.author)}</button>
+        <button class="book-author-filter" type="button" data-open-author="${escapeHtml(book.author)}"
+          aria-label="გახსენი ${escapeHtml(book.author)}-ის გვერდი">${escapeHtml(book.author)}</button>
         ${bookRatingSummaries.get(String(book.id))?.ratingCount
           ? `<div class="book-card-rating">★ ${bookRatingSummaries.get(String(book.id)).averageRating.toFixed(1)} <span>(${bookRatingSummaries.get(String(book.id)).ratingCount})</span></div>`
           : ""}
@@ -278,14 +326,15 @@ function render() {
   document.querySelector("#empty").classList.toggle("hidden", filtered.length !== 0);
 
   const activeFilter = document.querySelector("#activeFilter");
-  if (activeAuthor) {
-    activeFilter.innerHTML = `<span>ავტორი: <b>${escapeHtml(activeAuthor)}</b></span><button type="button" data-clear-filter>ფილტრის მოხსნა ×</button>`;
-  } else if (activeGenre !== "ყველა") {
-    activeFilter.innerHTML = `<span>ჟანრი: <b>${escapeHtml(activeGenre)}</b></span><button type="button" data-clear-filter>ფილტრის მოხსნა ×</button>`;
-  } else {
-    activeFilter.innerHTML = "";
-  }
-  activeFilter.classList.toggle("hidden", !activeAuthor && activeGenre === "ყველა");
+  const activeLabels = [];
+  if (activeAuthor) activeLabels.push(`ავტორი: <b>${escapeHtml(activeAuthor)}</b>`);
+  if (activeGenre !== "ყველა") activeLabels.push(`ჟანრი: <b>${escapeHtml(activeGenre)}</b>`);
+  if (activeFormat) activeLabels.push(`ფორმატი: <b>${escapeHtml(activeFormat)}</b>`);
+  if (activeYear) activeLabels.push(`წელი: <b>${escapeHtml(activeYear)}</b>`);
+  activeFilter.innerHTML = activeLabels.length
+    ? `<span>${activeLabels.join(" · ")}</span><button type="button" data-clear-filter>ფილტრების გასუფთავება ×</button>`
+    : "";
+  activeFilter.classList.toggle("hidden", activeLabels.length === 0);
 }
 function normalizeAuthorKey(name) {
   return String(name || "").trim().toLocaleLowerCase("ka");
@@ -716,6 +765,45 @@ async function deleteCollection(id) {
   await loadCollections();
 }
 
+function openAuthorPage(authorName) {
+  favoriteAuthorsPageOpen = false;
+  activeFavoriteAuthorKey = "";
+  const key = normalizeAuthorKey(authorName);
+  if (!key) return;
+  const authorBooks = books.filter(book =>
+    (book.demo || book.isPublished === true) &&
+    normalizeAuthorKey(book.author) === key
+  ).sort((a,b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
+  if (!authorBooks.length) return;
+
+  const name = String(authorBooks[0].author || authorName).trim();
+  const genres = [...new Set(authorBooks.map(book => String(book.genre || "").trim()).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b,"ka"));
+  const genreLine = genres.length
+    ? `<div class="author-page-genres"><span>ჟანრები</span>${genres.map(genre => `<span class="author-page-genre">${escapeHtml(genre)}</span>`).join("")}</div>`
+    : "";
+
+  const details = document.querySelector("#bookDetails");
+  details.innerHTML = `
+    <div class="author-page">
+      <button class="secondary-btn author-page-back" type="button" data-author-page-back>← კატალოგში დაბრუნება</button>
+      <div class="author-page-heading">
+        <div class="author-page-monogram" aria-hidden="true">${escapeHtml(name.charAt(0).toLocaleUpperCase("ka"))}</div>
+        <div class="author-page-heading-copy">
+          <div class="eyebrow">ავტორის გვერდი</div>
+          <h2>${escapeHtml(name)}</h2>
+          <p>${authorBooks.length} წიგნი GegaEbooks-ის ბიბლიოთეკაში</p>
+          ${genreLine}
+        </div>
+      </div>
+      <div class="author-page-books-heading"><h3>წიგნები</h3><span>${authorBooks.length}</span></div>
+      <div class="series-page-list">${renderDiscoveryBookCards(authorBooks)}</div>
+    </div>`;
+  document.querySelector("#catalogBrowse").classList.add("hidden");
+  document.querySelector("#bookInlineView").classList.remove("hidden");
+  document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
 function openSeriesPage(seriesName) {
   favoriteAuthorsPageOpen = false;
   const name = String(seriesName || "").trim();
@@ -800,6 +888,165 @@ function setNotice(element, message, isError = false) {
   element.classList.remove("hidden");
   element.classList.toggle("error", isError);
 }
+
+const bookReportTypeLabels = {
+  file:"PDF / EPUB არ იხსნება",
+  cover:"არასწორი ან დაზიანებული ყდა",
+  metadata:"სათაურში, ავტორში ან აღწერაში შეცდომაა",
+  other:"სხვა პრობლემა"
+};
+const bookReportStatusLabels = {
+  new:"ახალი",
+  reviewing:"განხილვაშია",
+  resolved:"მოგვარებულია"
+};
+
+function openBookReportDialog(bookId) {
+  const book = books.find(item => String(item.id) === String(bookId));
+  if (!book || book.demo) return;
+  const form = document.querySelector("#reportBookForm");
+  form.reset();
+  form.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = false);
+  document.querySelector("#reportBookId").value = String(book.id);
+  document.querySelector("#reportBookTitle").textContent = `წიგნი: ${book.title} — ${book.author}`;
+  document.querySelector("#reportEmail").value = currentUser?.email || "";
+  document.querySelector("#reportBookNotice").classList.add("hidden");
+  document.querySelector("#reportBookSubmit").textContent = "შეტყობინების გაგზავნა ↗";
+  document.querySelector("#reportBookDialog").showModal();
+}
+
+async function submitBookReport(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = document.querySelector("#reportBookSubmit");
+  const notice = document.querySelector("#reportBookNotice");
+  const bookId = document.querySelector("#reportBookId").value;
+  const book = books.find(item => String(item.id) === String(bookId));
+  const reportType = document.querySelector("#reportType").value;
+  const details = document.querySelector("#reportDetails").value.trim();
+  const email = document.querySelector("#reportEmail").value.trim();
+
+  if (!db) {
+    setNotice(notice,"შეტყობინების გაგზავნა დროებით მიუწვდომელია.",true);
+    return;
+  }
+  if (!book || book.demo || !reportType || details.length < 5) {
+    setNotice(notice,"შეამოწმე არჩეული წიგნი და შეტყობინების დეტალები.",true);
+    return;
+  }
+
+  submit.disabled = true;
+  submit.textContent = "იგზავნება...";
+  try {
+    const {error} = await db.from("book_reports").insert({
+      book_id:book.id,
+      book_title:book.title,
+      book_author:book.author,
+      report_type:reportType,
+      details,
+      reporter_email:email || currentUser?.email || "",
+      reporter_user_id:currentUser?.id || null
+    });
+    if (error) throw error;
+    setNotice(notice,"შეტყობინება წარმატებით გაიგზავნა. მადლობა, რომ ბიბლიოთეკის გაუმჯობესებაში გვეხმარები.");
+    form.querySelectorAll("input,select,textarea,button").forEach(control => control.disabled = true);
+    const closeButton = document.querySelector('#reportBookDialog [data-close="reportBookDialog"]');
+    if (closeButton) closeButton.disabled = false;
+  } catch (error) {
+    console.error("Book report could not be submitted:",error);
+    const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
+      String(error?.message || "").toLowerCase().includes("book_reports");
+    setNotice(notice,missingTable
+      ? "შეტყობინებების ფუნქციის ჩასართავად Supabase-ში გაუშვი 20261206_add_book_reports.sql მიგრაცია."
+      : "შეტყობინების გაგზავნა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"),true);
+    submit.disabled = false;
+    submit.textContent = "შეტყობინების გაგზავნა ↗";
+  }
+}
+
+async function loadAdminReports() {
+  if (!isAdmin || !db) return;
+  const list = document.querySelector("#adminReportsList");
+  const notice = document.querySelector("#adminReportsNotice");
+  const refresh = document.querySelector("#adminReportsRefresh");
+  if (refresh) refresh.disabled = true;
+  list.innerHTML = '<p class="muted">შეტყობინებები იტვირთება...</p>';
+  notice.classList.add("hidden");
+  try {
+    const {data,error} = await db.from("book_reports")
+      .select("id,book_id,book_title,book_author,report_type,details,reporter_email,status,created_at")
+      .order("created_at",{ascending:false});
+    if (error) throw error;
+    adminReports = data || [];
+    renderAdminReports();
+  } catch (error) {
+    console.error("Book reports could not be loaded:",error);
+    adminReports = [];
+    renderAdminReports();
+    const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
+      String(error?.message || "").toLowerCase().includes("book_reports");
+    setNotice(notice,missingTable
+      ? "შეტყობინებების მისაღებად Supabase SQL Editor-ში გაუშვი 20261206_add_book_reports.sql მიგრაცია."
+      : "შეტყობინებების ჩატვირთვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"),true);
+  } finally {
+    if (refresh) refresh.disabled = false;
+  }
+}
+
+function renderAdminReports() {
+  const list = document.querySelector("#adminReportsList");
+  const count = document.querySelector("#adminReportsCount");
+  if (!list || !count) return;
+  count.textContent = `${adminReports.length} შეტყობინება`;
+  list.innerHTML = adminReports.length ? adminReports.map(report => {
+    const reportDate = report.created_at
+      ? new Date(report.created_at).toLocaleString("ka-GE")
+      : "";
+    return `
+      <article class="admin-report-card">
+        <div class="admin-report-heading">
+          <div>
+            <b>${escapeHtml(report.book_title || "წიგნი")}</b>
+            <small>${escapeHtml(report.book_author || "")} · ${escapeHtml(reportDate)}</small>
+          </div>
+          <span class="admin-report-status status-${escapeHtml(report.status || "new")}">${escapeHtml(bookReportStatusLabels[report.status] || "ახალი")}</span>
+        </div>
+        <div class="admin-report-type">${escapeHtml(bookReportTypeLabels[report.report_type] || "სხვა პრობლემა")}</div>
+        <p>${escapeHtml(report.details || "")}</p>
+        ${report.reporter_email ? `<small class="admin-report-email">საკონტაქტო: ${escapeHtml(report.reporter_email)}</small>` : ""}
+        <div class="admin-report-actions">
+          <label>სტატუსი
+            <select data-report-status="${escapeHtml(report.id)}">
+              <option value="new" ${report.status==="new"?"selected":""}>ახალი</option>
+              <option value="reviewing" ${report.status==="reviewing"?"selected":""}>განხილვაშია</option>
+              <option value="resolved" ${report.status==="resolved"?"selected":""}>მოგვარებულია</option>
+            </select>
+          </label>
+          <button class="secondary-btn" type="button" data-save-report-status="${escapeHtml(report.id)}">სტატუსის შენახვა</button>
+        </div>
+      </article>`;
+  }).join("") : '<p class="muted">შეტყობინებები ჯერ არ არის.</p>';
+}
+
+async function saveAdminReportStatus(reportId) {
+  if (!isAdmin || !db) return;
+  const list = document.querySelector("#adminReportsList");
+  const select = [...list.querySelectorAll("[data-report-status]")].find(item => item.dataset.reportStatus === String(reportId));
+  if (!select || !bookReportStatusLabels[select.value]) return;
+  const button = [...list.querySelectorAll("[data-save-report-status]")].find(item => item.dataset.saveReportStatus === String(reportId));
+  if (button) button.disabled = true;
+  const {error} = await db.from("book_reports")
+    .update({status:select.value,updated_at:new Date().toISOString()})
+    .eq("id",reportId);
+  if (error) {
+    if (button) button.disabled = false;
+    setNotice(document.querySelector("#adminReportsNotice"),"სტატუსის შენახვა ვერ მოხერხდა: "+error.message,true);
+    return;
+  }
+  setNotice(document.querySelector("#adminReportsNotice"),"შეტყობინების სტატუსი განახლდა.");
+  await loadAdminReports();
+}
+
 
 function isMissingOnlineReadingColumn(error) {
   const message = String(error?.message || "").toLowerCase();
@@ -1696,11 +1943,12 @@ function showAdminTab(tab) {
     button.classList.toggle("active", button.dataset.tab === tab)
   );
   document.querySelectorAll(".admin-pane").forEach(pane => pane.classList.add("hidden"));
-  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", collections:"adminCollections", settings:"adminSettings"}[tab];
+  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", reports:"adminReports", collections:"adminCollections", settings:"adminSettings"}[tab];
   document.getElementById(paneId).classList.remove("hidden");
   if (tab === "manage") renderAdminBooks();
   if (tab === "users") loadAdminUsers();
   if (tab === "stats") loadAdminStats();
+  if (tab === "reports") void loadAdminReports();
   if (tab === "collections") {
     void loadCollections();
     renderCollectionBookChoices([]);
@@ -1798,12 +2046,13 @@ async function openBook(id) {
     <div class="detail-layout">${cover(book)}<div>
       <div class="eyebrow">${escapeHtml(book.genre)}</div>
       <h2>${escapeHtml(book.title)}</h2>
-      <div class="book-author-line"><span>${escapeHtml(book.author)}</span>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>
+      <div class="book-author-line"><button class="book-author-page-link" type="button" data-open-author="${escapeHtml(book.author)}">${escapeHtml(book.author)}</button>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>
       ${detailMetadata ? `<div class="book-detail-meta">${detailMetadata}</div>` : ""}
       <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}${downloadStatus}
       <div class="detail-actions discovery-detail-actions">
         <button class="secondary-btn" type="button" data-share-book="${escapeHtml(book.id)}">წიგნის გაზიარება ↗</button>
         ${book.seriesName ? `<button class="secondary-btn" type="button" data-open-series="${escapeHtml(book.seriesName)}">სერიის ყველა წიგნი</button>` : ""}
+        ${book.demo ? "" : `<button class="secondary-btn" type="button" data-report-book="${escapeHtml(book.id)}">შეცდომის შეტყობინება</button>`}
       </div>
       ${book.demo ? "" : renderBookPersonalControls(book)}
       ${renderSimilarBooks(book)}
@@ -3034,10 +3283,7 @@ filters.addEventListener("click", event => {
 document.querySelector("#authorList").addEventListener("click", event => {
   const button = event.target.closest("[data-sidebar-author]");
   if (!button) return;
-  activeAuthor = button.dataset.sidebarAuthor;
-  activeGenre = "ყველა";
-  search.value = "";
-  render();
+  openAuthorPage(button.dataset.sidebarAuthor);
 });
 
 grid.addEventListener("click", event => {
@@ -3046,14 +3292,11 @@ grid.addEventListener("click", event => {
     event.preventDefault(); event.stopPropagation();
     openSeriesPage(seriesButton.dataset.openSeries); return;
   }
-  const authorButton = event.target.closest("[data-author-filter]");
+  const authorButton = event.target.closest("[data-open-author]");
   if (authorButton) {
     event.preventDefault();
     event.stopPropagation();
-    activeAuthor = authorButton.dataset.authorFilter;
-    activeGenre = "ყველა";
-    search.value = "";
-    render();
+    openAuthorPage(authorButton.dataset.openAuthor);
     return;
   }
 
@@ -3091,6 +3334,12 @@ document.querySelector("#userLogout").addEventListener("click", logoutUser);
 document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdminUsers);
 document.querySelector("#adminStatsRefresh").addEventListener("click", loadAdminStats);
 document.querySelector("#adminStatsRange").addEventListener("change", loadAdminStats);
+document.querySelector("#adminReportsRefresh").addEventListener("click", loadAdminReports);
+document.querySelector("#adminReportsList").addEventListener("click", event => {
+  const button = event.target.closest("[data-save-report-status]");
+  if (button) void saveAdminReportStatus(button.dataset.saveReportStatus);
+});
+document.querySelector("#reportBookForm").addEventListener("submit", submitBookReport);
 document.querySelector("#adminUserList").addEventListener("change", saveUserPermission);
 document.querySelector("#adminUserList").addEventListener("click", deleteRegisteredUser);
 document.querySelectorAll(".admin-tab").forEach(button =>
@@ -3152,6 +3401,21 @@ document.querySelector("#bookDetails").addEventListener("change",event=>{
   const selector=event.target.closest("[data-book-shelf-select]");if(selector)saveShelfStatus(selector.dataset.bookShelfSelect,selector.value);
 });
 document.querySelector("#bookDetails").addEventListener("click", event => {
+  const authorPageButton = event.target.closest("[data-open-author]");
+  if (authorPageButton) {
+    openAuthorPage(authorPageButton.dataset.openAuthor);
+    return;
+  }
+  const authorPageBack = event.target.closest("[data-author-page-back]");
+  if (authorPageBack) {
+    closeInlineBook();
+    return;
+  }
+  const reportButton = event.target.closest("[data-report-book]");
+  if (reportButton) {
+    openBookReportDialog(reportButton.dataset.reportBook);
+    return;
+  }
   const favoriteAuthorButton = event.target.closest("[data-open-favorite-author]");
   if (favoriteAuthorButton) {
     activeFavoriteAuthorKey = normalizeAuthorKey(favoriteAuthorButton.dataset.openFavoriteAuthor);
