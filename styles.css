@@ -2892,3 +2892,391 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     font-size: 12px;
   }
 }
+
+
+/* Catalog sorting and secondary filters. */
+.catalog-control-bar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 18px;
+}
+.catalog-control {
+  display: grid;
+  gap: 6px;
+  min-width: 145px;
+  color: #aaa4a0;
+  font-size: 10px;
+}
+.catalog-control select {
+  width: 100%;
+  min-height: 39px;
+  padding: 8px 30px 8px 11px;
+  border: 1px solid rgba(161, 141, 101, .28);
+  border-radius: 6px;
+  outline: none;
+  background: #191a20;
+  color: #e7e1dc;
+  font: inherit;
+  font-size: 11px;
+}
+.catalog-control select:focus {
+  border-color: rgba(189, 202, 134, .72);
+}
+@media (max-width: 620px) {
+  .catalog-control-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .catalog-control {
+    min-width: 0;
+  }
+  .catalog-control:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Author profile pages are built from verified catalog data only. */
+.author-page {
+  padding: 4px 0 24px;
+}
+.author-page-back {
+  margin-bottom: 20px;
+}
+.author-page-heading {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0 0 28px;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid rgba(161, 141, 101, .24);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(34, 30, 38, .92), rgba(17, 19, 24, .96));
+}
+.author-page-monogram {
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  flex: 0 0 82px;
+  border: 1px solid rgba(189, 202, 134, .36);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, rgba(189, 202, 134, .22), rgba(161, 141, 101, .07));
+  color: #dce5ad;
+  font-family: 'Noto Serif Georgian', Georgia, serif;
+  font-size: 34px;
+}
+.author-page-heading-copy {
+  min-width: 0;
+}
+.author-page-heading-copy h2 {
+  margin: 5px 0 7px;
+  color: var(--text);
+  font-size: clamp(24px, 3vw, 36px);
+  overflow-wrap: anywhere;
+}
+.author-page-heading-copy > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.author-page-genres {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 13px;
+}
+.author-page-genres > span:first-child {
+  margin-right: 3px;
+  color: #a99da6;
+  font-size: 10px;
+}
+.author-page-genre {
+  padding: 5px 8px;
+  border: 1px solid rgba(161, 141, 101, .28);
+  border-radius: 20px;
+  color: #d1c3a8;
+  font-size: 9px;
+}
+.author-page-books-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.author-page-books-heading h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 18px;
+}
+.author-page-books-heading > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.author-page .series-page-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 210px));
+  justify-content: start;
+  align-items: start;
+  gap: 22px;
+}
+.author-page .series-page-list .book-card {
+  width: 100%;
+  max-width: 210px;
+  min-width: 0;
+}
+.author-page .series-page-list .book-card .cover {
+  width: min(100%, 210px);
+  height: auto;
+  aspect-ratio: 2 / 3;
+  margin: 0;
+  overflow: hidden;
+}
+.author-page .series-page-list .book-card .cover:has(.book-poster) {
+  display: block;
+  width: min(100%, 210px);
+  height: auto;
+  aspect-ratio: auto;
+  margin: 0;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+.author-page .series-page-list .book-card .cover:has(.book-poster)::before,
+.author-page .series-page-list .book-card .cover:has(.book-poster)::after {
+  display: none;
+}
+.author-page .series-page-list .book-card .cover .book-poster {
+  display: block;
+  width: 100%;
+  height: auto !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: center;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 3px;
+  background: transparent !important;
+  box-shadow: 0 12px 25px #0005;
+}
+.author-page .series-page-list .book-card .book-info {
+  width: 100%;
+  max-width: 210px;
+}
+.book-author-page-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #d9cfbf;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.book-author-page-link:hover {
+  color: var(--lime);
+  text-decoration: underline;
+}
+@media (max-width: 620px) {
+  .author-page-heading {
+    align-items: flex-start;
+    gap: 13px;
+    padding: 16px 13px;
+  }
+  .author-page-monogram {
+    width: 58px;
+    height: 58px;
+    flex-basis: 58px;
+    font-size: 25px;
+  }
+  .author-page .series-page-list {
+    grid-template-columns: repeat(2, minmax(0, 175px));
+    gap: 16px;
+  }
+  .author-page .series-page-list .book-card,
+  .author-page .series-page-list .book-card .cover,
+  .author-page .series-page-list .book-card .cover:has(.book-poster) {
+    max-width: 175px;
+    width: min(100%, 175px);
+  }
+}
+
+/* Book issue report form. */
+.report-book-dialog {
+  width: min(590px, 94vw);
+  max-width: 590px;
+  padding: clamp(20px, 4vw, 32px);
+}
+.report-book-dialog h2 {
+  margin: 8px 0 10px;
+  font-size: clamp(21px, 3vw, 29px);
+  line-height: 1.35;
+}
+.report-book-dialog > .muted {
+  line-height: 1.65;
+}
+.report-book-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+.report-book-form label {
+  display: grid;
+  gap: 7px;
+  color: #d6cfd0;
+  font-size: 11px;
+}
+.report-book-form input,
+.report-book-form select,
+.report-book-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: none;
+  background: #111318;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.report-book-form textarea {
+  min-height: 105px;
+  resize: vertical;
+  line-height: 1.65;
+}
+.report-book-form input:focus,
+.report-book-form select:focus,
+.report-book-form textarea:focus {
+  border-color: rgba(189, 202, 134, .72);
+}
+.report-book-form :disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+/* Admin inbox for visitor-submitted book reports. */
+.admin-report-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0;
+}
+.admin-reports-list {
+  display: grid;
+  gap: 10px;
+}
+.admin-report-card {
+  display: grid;
+  gap: 11px;
+  padding: 15px;
+  border: 1px solid rgba(161, 141, 101, .24);
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(31, 29, 35, .82), rgba(17, 19, 24, .92));
+}
+.admin-report-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.admin-report-heading > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.admin-report-heading b {
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.admin-report-heading small,
+.admin-report-email {
+  color: var(--muted);
+  font-size: 10px;
+}
+.admin-report-status {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border: 1px solid rgba(161, 141, 101, .3);
+  border-radius: 20px;
+  color: #dbc9a8;
+  background: rgba(161, 141, 101, .08);
+  font-size: 9px;
+}
+.admin-report-status.status-resolved {
+  border-color: rgba(189, 202, 134, .4);
+  color: #dce5ad;
+  background: rgba(189, 202, 134, .09);
+}
+.admin-report-status.status-reviewing {
+  border-color: rgba(139, 155, 211, .4);
+  color: #c9d3fa;
+  background: rgba(108, 127, 183, .1);
+}
+.admin-report-type {
+  color: #c7b58f;
+  font-size: 11px;
+  font-weight: 600;
+}
+.admin-report-card > p {
+  margin: 0;
+  color: #ddd6d4;
+  font-size: 11px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-report-actions {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.admin-report-actions label {
+  display: grid;
+  gap: 6px;
+  min-width: 170px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.admin-report-actions select {
+  min-height: 35px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #111318;
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+}
+.admin-report-actions button {
+  min-height: 35px;
+  padding: 8px 11px;
+  font-size: 10px;
+}
+.admin-tabs {
+  flex-wrap: wrap;
+}
+@media (max-width: 620px) {
+  .admin-report-heading {
+    flex-direction: column;
+  }
+  .admin-report-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .admin-report-actions label,
+  .admin-report-actions button {
+    width: 100%;
+  }
+}
