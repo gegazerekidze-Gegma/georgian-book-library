@@ -592,9 +592,21 @@
             <label class="physical-field-wide">ყდის სურათის ბმული
               <input name="coverUrl" type="url" maxlength="1000" placeholder="https://...">
             </label>
+            <div class="physical-field-wide physical-book-description-lookup">
+              <div class="physical-description-lookup-heading">
+                <div>
+                  <b>წიგნის აღწერის მოძებნა</b>
+                  <small>მოძებნა მოხდება ზემოთ მითითებული სათაურით და ავტორით</small>
+                </div>
+                <button id="physicalBookFindDescription" class="secondary-btn" type="button">აღწერის მოძებნა</button>
+              </div>
+              <div id="physicalBookDescriptionNotice" class="metadata-lookup-status hidden" role="status" aria-live="polite"></div>
+              <div id="physicalBookDescriptionResults" class="metadata-results"></div>
+            </div>
             <label class="physical-field-wide">აღწერა
               <textarea name="description" rows="3" maxlength="3000" placeholder="წიგნის მოკლე აღწერა (არასავალდებულო)"></textarea>
             </label>
+            <button id="physicalBookTranslateDescription" class="secondary-btn physical-field-wide physical-description-translate" type="button">აღწერის ქართულად თარგმნა</button>
             <label class="physical-field-wide">პირადი შენიშვნები
               <textarea name="notes" rows="3" maxlength="3000" placeholder="მაგ. როდის იყიდე, ვისგან, რა უნდა გახსოვდეს..."></textarea>
             </label>
