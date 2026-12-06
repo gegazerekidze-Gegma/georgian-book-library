@@ -3000,6 +3000,10 @@ document.querySelector("#collectionsGrid").addEventListener("click",event=>{
   const card=event.target.closest("[data-open-collection]");
   if(card)openCollectionPage(card.dataset.openCollection);
 });
+document.querySelector("#favoriteAuthorFeed").addEventListener("click",event=>{
+  const card=event.target.closest("[data-discovery-book]");
+  if(card)void openBook(card.dataset.discoveryBook);
+});
 document.querySelector("#collectionForm").addEventListener("submit",saveCollection);
 document.querySelector("#collectionFormReset").addEventListener("click",resetCollectionForm);
 document.querySelector("#collectionAdminList").addEventListener("click",event=>{
