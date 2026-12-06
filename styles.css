@@ -2598,3 +2598,27 @@ html.admin-route-pending #adminChecking::before {
   .collection-admin-actions { width: 100%; }
   .collection-admin-actions button { flex: 1 1 auto; }
 }
+
+button.book-series-badge {
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.series-open-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #dce5ad;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.series-open-link:hover {
+  text-decoration: underline;
+}
+.detail-actions.discovery-detail-actions {
+  margin-top: 15px;
+}
+html.admin-route-pending body #favoriteAuthorsOpen {
+  display: none !important;
+}
