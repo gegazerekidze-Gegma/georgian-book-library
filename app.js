@@ -53,6 +53,9 @@ let physicalBooks = [];
 let pendingDeleteBookId = null;
 let loadingBooks = false;
 let collections = [];
+let authorProfiles = new Map();
+let authorProfilesAvailable = !configured;
+let activeAuthorName = "";
 let collectionsAvailable = !configured;
 let favoriteAuthors = new Map();
 let favoriteAuthorsAvailable = !configured;
@@ -813,7 +816,27 @@ async function deleteCollection(id) {
   await loadCollections();
 }
 
-function openAuthorPage(authorName) {
+async function loadAuthorProfile(authorName) {
+  const key = normalizeAuthorKey(authorName);
+  if (!db || !key) return null;
+  try {
+    const {data, error} = await db.from("author_profiles")
+      .select("author_key,author_name,biography,image_path")
+      .eq("author_key", key)
+      .maybeSingle();
+    if (error) throw error;
+    authorProfilesAvailable = true;
+    if (data) authorProfiles.set(key, data);
+    else authorProfiles.delete(key);
+    return data || null;
+  } catch (error) {
+    authorProfilesAvailable = false;
+    console.warn("Author profiles are not available. Apply the author profiles migration:", error);
+    return null;
+  }
+}
+
+async function openAuthorPage(authorName, keepEditorOpen = false) {
   favoriteAuthorsPageOpen = false;
   activeFavoriteAuthorKey = "";
   const key = normalizeAuthorKey(authorName);
@@ -825,31 +848,169 @@ function openAuthorPage(authorName) {
   if (!authorBooks.length) return;
 
   const name = String(authorBooks[0].author || authorName).trim();
+  activeAuthorName = name;
+  const profile = await loadAuthorProfile(name);
+  const biography = String(profile?.biography || "").trim();
+  const imageUrl = profile?.image_path
+    ? db.storage.from("author-photos").getPublicUrl(profile.image_path).data.publicUrl
+    : "";
+  const photoMarkup = imageUrl
+    ? '<img class="author-page-photo" src="' + escapeHtml(imageUrl) + '" alt="' + escapeHtml(name) + '">'
+    : '<div class="author-page-monogram" aria-hidden="true">' + escapeHtml(name.charAt(0).toLocaleUpperCase("ka")) + '</div>';
   const genres = [...new Set(authorBooks.map(book => String(book.genre || "").trim()).filter(Boolean))]
     .sort((a,b) => a.localeCompare(b,"ka"));
   const genreLine = genres.length
-    ? `<div class="author-page-genres"><span>ჟანრები</span>${genres.map(genre => `<span class="author-page-genre">${escapeHtml(genre)}</span>`).join("")}</div>`
+    ? '<div class="author-page-genres"><span>ჟანრები</span>' + genres.map(genre => '<span class="author-page-genre">' + escapeHtml(genre) + '</span>').join("") + '</div>'
+    : "";
+  const biographyMarkup = biography
+    ? '<section class="author-page-biography"><h3>ბიოგრაფია</h3><p>' + escapeHtml(biography) + '</p></section>'
+    : "";
+  const editorMarkup = isAdmin
+    ? '<div class="author-page-admin-actions">' +
+        '<button class="secondary-btn" type="button" data-author-profile-edit>ავტორის მონაცემების რედაქტირება</button>' +
+      '</div>' +
+      '<section class="author-profile-editor hidden" data-author-profile-editor>' +
+        '<div class="author-profile-editor-heading"><h3>ავტორის პროფილის მართვა</h3><span>მხოლოდ ადმინისტრატორისთვის</span></div>' +
+        (!authorProfilesAvailable
+          ? '<p class="author-profile-migration-hint">პროფილის შენახვისთვის ჯერ Supabase SQL Editor-ში გაუშვი 20261206_add_author_profiles.sql მიგრაცია.</p>'
+          : '') +
+        '<form class="author-profile-form" data-author-profile-form>' +
+          '<label>ავტობიოგრაფია<textarea name="biography" rows="7" maxlength="12000" placeholder="შეიყვანე ავტორის ბიოგრაფია...">' + escapeHtml(biography) + '</textarea></label>' +
+          '<div class="author-profile-photo-field">' +
+            '<label>ავტორის ფოტო<input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>' +
+            '<img class="author-profile-preview' + (imageUrl ? '' : ' hidden') + '" data-author-profile-preview' + (imageUrl ? ' src="' + escapeHtml(imageUrl) + '"' : '') + ' alt="ფოტოს გადახედვა">' +
+          '</div>' +
+          (imageUrl ? '<label class="author-profile-remove-photo"><input type="checkbox" name="removePhoto"> არსებული ფოტოს წაშლა</label>' : '') +
+          '<div class="author-profile-form-actions">' +
+            '<button class="primary-btn" type="submit">შენახვა ↗</button>' +
+            '<button class="secondary-btn" type="button" data-author-profile-cancel>გაუქმება</button>' +
+          '</div>' +
+          '<div id="authorProfileNotice" class="notice hidden" role="status"></div>' +
+        '</form>' +
+      '</section>'
     : "";
 
   const details = document.querySelector("#bookDetails");
-  details.innerHTML = `
-    <div class="author-page">
-      <button class="secondary-btn author-page-back" type="button" data-author-page-back>← კატალოგში დაბრუნება</button>
-      <div class="author-page-heading">
-        <div class="author-page-monogram" aria-hidden="true">${escapeHtml(name.charAt(0).toLocaleUpperCase("ka"))}</div>
-        <div class="author-page-heading-copy">
-          <div class="eyebrow">ავტორის გვერდი</div>
-          <h2>${escapeHtml(name)}</h2>
-          <p>${authorBooks.length} წიგნი GegaEbooks-ის ბიბლიოთეკაში</p>
-          ${genreLine}
-        </div>
-      </div>
-      <div class="author-page-books-heading"><h3>წიგნები</h3><span>${authorBooks.length}</span></div>
-      <div class="series-page-list">${renderDiscoveryBookCards(authorBooks)}</div>
-    </div>`;
+  details.innerHTML =
+    '<div class="author-page">' +
+      '<button class="secondary-btn author-page-back" type="button" data-author-page-back>← კატალოგში დაბრუნება</button>' +
+      '<div class="author-page-heading">' +
+        photoMarkup +
+        '<div class="author-page-heading-copy">' +
+          '<div class="eyebrow">ავტორის გვერდი</div>' +
+          '<h2>' + escapeHtml(name) + '</h2>' +
+          '<p>' + authorBooks.length + ' წიგნი GegaEbooks-ის ბიბლიოთეკაში</p>' +
+          genreLine +
+        '</div>' +
+      '</div>' +
+      biographyMarkup +
+      editorMarkup +
+      '<div class="author-page-books-heading"><h3>წიგნები</h3><span>' + authorBooks.length + '</span></div>' +
+      '<div class="series-page-list">' + renderDiscoveryBookCards(authorBooks) + '</div>' +
+    '</div>';
   document.querySelector("#catalogBrowse").classList.add("hidden");
   document.querySelector("#bookInlineView").classList.remove("hidden");
+  if (keepEditorOpen) {
+    const editor = details.querySelector("[data-author-profile-editor]");
+    editor?.classList.remove("hidden");
+  }
   document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+async function saveAuthorProfile(event) {
+  event.preventDefault();
+  if (!isAdmin || !adminUser || !db) return;
+  const form = event.currentTarget;
+  const submit = form.querySelector('button[type="submit"]');
+  const notice = form.querySelector("#authorProfileNotice");
+  const fd = new FormData(form);
+  const authorName = String(activeAuthorName || "").trim();
+  const authorKey = normalizeAuthorKey(authorName);
+  const biography = String(fd.get("biography") || "").trim();
+  const photo = fd.get("photo");
+  const removePhoto = fd.get("removePhoto") === "on";
+  const existing = authorProfiles.get(authorKey) || null;
+  const oldImagePath = existing?.image_path || null;
+
+  if (!authorName || !authorKey) {
+    setNotice(notice, "ავტორის სახელი ვერ მოიძებნა. ხელახლა გახსენი ავტორის გვერდი.", true);
+    return;
+  }
+  if (biography.length > 12000) {
+    setNotice(notice, "ბიოგრაფია 12 000 სიმბოლოზე გრძელი არ უნდა იყოს.", true);
+    return;
+  }
+
+  const allowedTypes = {
+    "image/jpeg":"jpg",
+    "image/png":"png",
+    "image/webp":"webp",
+    "image/avif":"avif"
+  };
+  const hasPhoto = photo instanceof File && photo.size > 0;
+  if (hasPhoto && !allowedTypes[photo.type]) {
+    setNotice(notice, "აირჩიე JPG, PNG, WEBP ან AVIF ფორმატის ფოტო.", true);
+    return;
+  }
+  if (hasPhoto && photo.size > 5 * 1024 * 1024) {
+    setNotice(notice, "ავტორის ფოტო 5 MB-ზე დიდი არ უნდა იყოს.", true);
+    return;
+  }
+
+  submit.disabled = true;
+  const originalText = submit.textContent;
+  submit.textContent = "ინახება...";
+  let uploadedPath = null;
+  let imagePath = removePhoto ? null : oldImagePath;
+  try {
+    if (hasPhoto) {
+      uploadedPath = "authors/" + crypto.randomUUID() + "." + allowedTypes[photo.type];
+      const upload = await db.storage.from("author-photos").upload(uploadedPath, photo, {
+        contentType: photo.type,
+        cacheControl: "3600",
+        upsert: false
+      });
+      if (upload.error) throw upload.error;
+      imagePath = uploadedPath;
+    }
+
+    const {data, error} = await db.from("author_profiles").upsert({
+      author_key: authorKey,
+      author_name: authorName,
+      biography,
+      image_path: imagePath,
+      updated_by: adminUser.id,
+      updated_at: new Date().toISOString()
+    }, {onConflict:"author_key"})
+      .select("author_key,author_name,biography,image_path")
+      .single();
+    if (error) throw error;
+
+    authorProfilesAvailable = true;
+    authorProfiles.set(authorKey, data);
+    if (oldImagePath && oldImagePath !== imagePath) {
+      const removed = await db.storage.from("author-photos").remove([oldImagePath]);
+      if (removed.error) console.warn("Old author photo could not be removed:", removed.error);
+    }
+    await openAuthorPage(authorName, true);
+    const savedNotice = document.querySelector("#authorProfileNotice");
+    setNotice(savedNotice, "ავტორის მონაცემები წარმატებით შეინახა.");
+  } catch (error) {
+    if (uploadedPath) {
+      const rollback = await db.storage.from("author-photos").remove([uploadedPath]);
+      if (rollback.error) console.warn("Uploaded author photo rollback failed:", rollback.error);
+    }
+    const message = String(error?.message || "უცნობი შეცდომა");
+    const migrationMissing = error?.code === "42P01" || error?.code === "PGRST205" ||
+      message.toLowerCase().includes("author_profiles") ||
+      message.toLowerCase().includes("author-photos");
+    setNotice(notice, migrationMissing
+      ? "ავტორის პროფილის ფუნქციის ჩასართავად Supabase SQL Editor-ში გაუშვი 20261206_add_author_profiles.sql მიგრაცია."
+      : "ავტორის მონაცემების შენახვა ვერ მოხერხდა: " + message, true);
+  } finally {
+    submit.disabled = false;
+    submit.textContent = originalText;
+  }
 }
 
 function openSeriesPage(seriesName) {
@@ -3697,10 +3858,36 @@ document.querySelector("#myShelfDialog").addEventListener("click",event=>{
 document.querySelector("#myShelfDialog").addEventListener("change",event=>{
   const selector=event.target.closest("[data-shelf-status-change]");if(selector)saveShelfStatus(selector.dataset.shelfStatusChange,selector.value);
 });
-document.querySelector("#bookDetails").addEventListener("change",event=>{
-  const selector=event.target.closest("[data-book-shelf-select]");if(selector)saveShelfStatus(selector.dataset.bookShelfSelect,selector.value);
+document.querySelector("#bookDetails").addEventListener("change", event => {
+  const selector = event.target.closest("[data-book-shelf-select]");
+  if (selector) {
+    saveShelfStatus(selector.dataset.bookShelfSelect, selector.value);
+    return;
+  }
+  const photoInput = event.target.closest('input[name="photo"]');
+  if (photoInput) {
+    const preview = document.querySelector("#bookDetails [data-author-profile-preview]");
+    const file = photoInput.files?.[0];
+    if (preview && file) {
+      preview.src = URL.createObjectURL(file);
+      preview.classList.remove("hidden");
+    }
+  }
+});
+document.querySelector("#bookDetails").addEventListener("submit", event => {
+  if (event.target.closest("[data-author-profile-form]")) void saveAuthorProfile(event);
 });
 document.querySelector("#bookDetails").addEventListener("click", event => {
+  const editAuthorProfile = event.target.closest("[data-author-profile-edit]");
+  if (editAuthorProfile) {
+    document.querySelector("#bookDetails [data-author-profile-editor]")?.classList.toggle("hidden");
+    return;
+  }
+  const cancelAuthorProfile = event.target.closest("[data-author-profile-cancel]");
+  if (cancelAuthorProfile) {
+    document.querySelector("#bookDetails [data-author-profile-editor]")?.classList.add("hidden");
+    return;
+  }
   const authorPageButton = event.target.closest("[data-open-author]");
   if (authorPageButton) {
     openAuthorPage(authorPageButton.dataset.openAuthor);
