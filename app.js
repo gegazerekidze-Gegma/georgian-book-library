@@ -50,6 +50,7 @@ let favoriteAuthors = new Map();
 let favoriteAuthorsAvailable = !configured;
 let favoriteAuthorsReady = !configured;
 let favoriteAuthorsPageOpen = false;
+let activeFavoriteAuthorKey = "";
 let handledSharedBookId = "";
 const grid = document.querySelector("#bookGrid");
 const filters = document.querySelector("#filters");
@@ -395,7 +396,7 @@ function renderFavoriteAuthorsPage() {
     <div class="favorite-authors-page-heading">
       <div class="eyebrow">შენი არჩევანი</div>
       <h2>შენი საყვარელი ავტორები</h2>
-      <p>აქ თავმოყრილია შენ მიერ მონიშნული ავტორები და მათი გამოქვეყნებული წიგნები.</p>
+      <p>აირჩიე ავტორი და ნახე მისი წიგნები.</p>
     </div>`;
 
   if (!favoriteAuthorsAvailable) {
@@ -415,9 +416,17 @@ function renderFavoriteAuthorsPage() {
       name: String(entry?.name || entry?.author_name || key).trim()
     }))
     .filter(author => author.key && author.name)
+    .map(author => ({
+      ...author,
+      books: books.filter(book =>
+        (book.demo || book.isPublished === true) &&
+        normalizeAuthorKey(book.author) === author.key
+      )
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, "ka"));
 
   if (!authors.length) {
+    activeFavoriteAuthorKey = "";
     details.innerHTML = `
       <div class="favorite-authors-page">
         ${heading}
@@ -429,32 +438,47 @@ function renderFavoriteAuthorsPage() {
     return;
   }
 
-  const groups = authors.map(author => {
-    const authorBooks = books.filter(book =>
-      (book.demo || book.isPublished === true) &&
-      normalizeAuthorKey(book.author) === author.key
-    );
-    return `
-      <section class="favorite-author-page-group">
-        <div class="favorite-author-page-heading">
-          <div>
-            <h3>${escapeHtml(author.name)}</h3>
-            <span>${authorBooks.length} წიგნი</span>
-          </div>
-          <button class="favorite-author-toggle is-favorite" type="button"
-            data-favorite-author="${escapeHtml(author.name)}"
-            aria-label="${escapeHtml(author.name)}-ის რჩეულებიდან ამოღება">★ რჩეულებიდან ამოღება</button>
-        </div>
-        ${authorBooks.length
-          ? `<div class="series-page-list">${renderDiscoveryBookCards(authorBooks)}</div>`
-          : '<p class="favorite-author-no-books">ამ ავტორის გამოქვეყნებული წიგნები ჯერ არ არის.</p>'}
-      </section>`;
-  }).join("");
+  const selectedAuthor = authors.find(author => author.key === activeFavoriteAuthorKey);
+  if (!selectedAuthor) {
+    activeFavoriteAuthorKey = "";
+    const authorButtons = authors.map(author => `
+      <button class="favorite-authors-author-button" type="button"
+        data-open-favorite-author="${escapeHtml(author.key)}">
+        <span class="favorite-authors-author-name">
+          <span class="favorite-authors-author-icon" aria-hidden="true">✦</span>
+          <b>${escapeHtml(author.name)}</b>
+        </span>
+        <span class="favorite-authors-author-count">
+          ${author.books.length} წიგნი <span aria-hidden="true">›</span>
+        </span>
+      </button>`).join("");
+
+    details.innerHTML = `
+      <div class="favorite-authors-page">
+        ${heading}
+        <div class="favorite-authors-author-list">${authorButtons}</div>
+      </div>`;
+    return;
+  }
 
   details.innerHTML = `
     <div class="favorite-authors-page">
-      ${heading}
-      <div class="favorite-authors-page-groups">${groups}</div>
+      <button class="secondary-btn favorite-authors-back" type="button"
+        data-favorite-authors-back>← ყველა ავტორი</button>
+      <div class="favorite-authors-page-heading favorite-authors-selected-heading">
+        <div class="eyebrow">რჩეული ავტორი</div>
+        <h2>${escapeHtml(selectedAuthor.name)}</h2>
+        <p>${selectedAuthor.books.length} წიგნი</p>
+      </div>
+      <div class="favorite-author-page-heading">
+        <div></div>
+        <button class="favorite-author-toggle is-favorite" type="button"
+          data-favorite-author="${escapeHtml(selectedAuthor.name)}"
+          aria-label="${escapeHtml(selectedAuthor.name)}-ის რჩეულებიდან ამოღება">★ რჩეულებიდან ამოღება</button>
+      </div>
+      ${selectedAuthor.books.length
+        ? `<div class="series-page-list">${renderDiscoveryBookCards(selectedAuthor.books)}</div>`
+        : '<p class="favorite-author-no-books">ამ ავტორის გამოქვეყნებული წიგნები ჯერ არ არის.</p>'}
     </div>`;
 }
 
@@ -465,6 +489,7 @@ async function openFavoriteAuthorsPage() {
   }
 
   favoriteAuthorsPageOpen = true;
+  activeFavoriteAuthorKey = "";
   const details = document.querySelector("#bookDetails");
   details.innerHTML = `
     <div class="favorite-authors-page">
@@ -3127,6 +3152,18 @@ document.querySelector("#bookDetails").addEventListener("change",event=>{
   const selector=event.target.closest("[data-book-shelf-select]");if(selector)saveShelfStatus(selector.dataset.bookShelfSelect,selector.value);
 });
 document.querySelector("#bookDetails").addEventListener("click", event => {
+  const favoriteAuthorButton = event.target.closest("[data-open-favorite-author]");
+  if (favoriteAuthorButton) {
+    activeFavoriteAuthorKey = normalizeAuthorKey(favoriteAuthorButton.dataset.openFavoriteAuthor);
+    renderFavoriteAuthorsPage();
+    return;
+  }
+  const favoriteAuthorsBack = event.target.closest("[data-favorite-authors-back]");
+  if (favoriteAuthorsBack) {
+    activeFavoriteAuthorKey = "";
+    renderFavoriteAuthorsPage();
+    return;
+  }
   const ratingButton=event.target.closest("[data-book-rating]");
   if(ratingButton){saveBookRating(ratingButton.dataset.id,ratingButton.dataset.bookRating);return;}
   const seriesButton = event.target.closest("[data-open-series]");
