@@ -3083,9 +3083,6 @@ async function searchPhysicalBookDescription() {
     form?.elements?.title?.focus();
     return;
   }
-  const existingDescription = String(form?.elements?.description?.value || "").trim();
-  if (existingDescription && !window.confirm("აღწერის ველში უკვე არის ტექსტი. მოძიებული შედეგებით ჩანაცვლება გინდა?")) return;
-
   button.disabled = true;
   button.textContent = "ვეძებ...";
   if (resultsElement) resultsElement.innerHTML = "";
