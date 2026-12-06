@@ -3533,21 +3533,15 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 }
 
 
-/* Keep both catalog side panels pinned to the viewport while browsing. */
+/* Keep the side panels alongside the catalog and stop them at the catalog boundary. */
 @media (min-width: 761px) {
   .catalog-sidebars {
-    position: fixed;
+    position: sticky;
     top: 96px;
-    right: 10vw;
-    width: 248px;
+    right: auto;
+    width: auto;
     max-height: calc(100vh - 116px);
-    z-index: 6;
-  }
-}
-
-@media (min-width: 761px) and (max-width: 1050px) {
-  .catalog-sidebars {
-    width: 220px;
+    z-index: 2;
   }
 }
 
