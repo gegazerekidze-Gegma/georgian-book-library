@@ -2622,3 +2622,22 @@ button.book-series-badge {
 html.admin-route-pending body #favoriteAuthorsOpen {
   display: none !important;
 }
+
+
+/* Place curated collections after the catalog with a balanced transition. */
+.catalog.section {
+  padding-bottom: 34px;
+}
+#collectionsSection {
+  margin-top: 16px;
+  margin-bottom: 58px;
+}
+@media (max-width: 620px) {
+  .catalog.section {
+    padding-bottom: 24px;
+  }
+  #collectionsSection {
+    margin-top: 10px;
+    margin-bottom: 42px;
+  }
+}
