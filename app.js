@@ -1598,6 +1598,8 @@ function renderAccountState() {
   if (!button || !loggedOut || !loggedIn) return;
 
   button.textContent = currentUser ? "ჩემი ანგარიში" : "შესვლა / რეგისტრაცია";
+  const logoutButton = document.querySelector("#userLogoutTopbar");
+  if (logoutButton) logoutButton.classList.toggle("hidden", !currentUser);
   const adminButton = document.querySelector("#adminOpen");
   if (adminButton) adminButton.classList.toggle("hidden", !isAdmin);
   const physicalBooksButton = document.querySelector("#physicalBooksQuickOpen");
@@ -1682,14 +1684,16 @@ async function registerUser() {
 
 async function logoutUser() {
   const {error} = await db.auth.signOut();
-  if (error) return setNotice(document.querySelector("#accountNotice"), error.message, true);
+  if (error) {
+    openAccountDialog();
+    return setNotice(document.querySelector("#accountNotice"), error.message, true);
+  }
   await refreshCurrentUser(null);
   if (isAdminPage) {
     window.location.replace("/");
     return;
   }
   await loadBooks();
-  setNotice(document.querySelector("#accountNotice"), "ანგარიშიდან გამოხვედი.");
 }
 
 async function loadAdminUsers() {
@@ -3620,7 +3624,7 @@ document.querySelector("#adminBackToSite").addEventListener("click", () => {
 document.querySelector("#userAccountOpen").addEventListener("click", openAccountDialog);
 document.querySelector("#userLoginForm").addEventListener("submit", submitUserLogin);
 document.querySelector("#userRegisterButton").addEventListener("click", registerUser);
-document.querySelector("#userLogout").addEventListener("click", logoutUser);
+document.querySelector("#userLogoutTopbar").addEventListener("click", logoutUser);
 document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdminUsers);
 document.querySelector("#adminStatsRefresh").addEventListener("click", loadAdminStats);
 document.querySelector("#adminStatsRange").addEventListener("change", loadAdminStats);
