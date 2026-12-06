@@ -326,18 +326,11 @@ function renderCollectionCards() {
 }
 
 function renderFavoriteAuthorFeed() {
+  // Favorite authors are shown only on the dedicated page opened from the header.
   const section = document.querySelector("#favoriteAuthorFeedSection");
   const list = document.querySelector("#favoriteAuthorFeed");
-  if (!section || !list) return;
-  if (!currentUser || !favoriteAuthorsAvailable || !favoriteAuthors.size) {
-    section.classList.add("hidden");
-    list.innerHTML = "";
-    return;
-  }
-  const names = new Set([...favoriteAuthors.keys()]);
-  const matches = books.filter(book => (book.demo || book.isPublished === true) && names.has(normalizeAuthorKey(book.author)));
-  section.classList.toggle("hidden", matches.length === 0);
-  list.innerHTML = renderDiscoveryBookCards(matches.slice(0, 8));
+  if (section) section.classList.add("hidden");
+  if (list) list.innerHTML = "";
 }
 
 function renderFavoriteAuthorsDialog() {
