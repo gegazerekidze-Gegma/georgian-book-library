@@ -4044,3 +4044,69 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     justify-content: center;
   }
 }
+
+
+/* Administrator book-list search field. */
+.admin-book-list-area {
+  display: grid;
+  gap: 12px;
+}
+.admin-book-search {
+  display: grid;
+  grid-template-columns: minmax(180px, auto) minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 4px;
+  padding: 13px 15px;
+  border: 1px solid rgba(161, 141, 101, .24);
+  border-radius: 8px;
+  background: rgba(17, 19, 24, .72);
+}
+.admin-book-search-copy {
+  display: grid;
+  gap: 5px;
+}
+.admin-book-search-copy label {
+  color: #e8dcc5;
+  font-size: 11px;
+  font-weight: 700;
+}
+.admin-book-search-copy span {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+.admin-book-search-field {
+  min-width: 0;
+}
+.admin-book-search-field input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid #3b3e48;
+  border-radius: 6px;
+  outline: none;
+  background: #101216;
+  color: #eee8e2;
+  font: inherit;
+  font-size: 11px;
+}
+.admin-book-search-field input:focus {
+  border-color: rgba(189, 202, 134, .75);
+  box-shadow: 0 0 0 2px rgba(189, 202, 134, .08);
+}
+.admin-book-search-count {
+  color: #b9b19f;
+  font-size: 10px;
+  white-space: nowrap;
+}
+@media (max-width: 620px) {
+  .admin-book-search {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+  .admin-book-search-count {
+    text-align: right;
+  }
+}
