@@ -112,6 +112,7 @@
           <a href="${escapeHtml(editUrl)}">რედაქტირება</a>
           <button type="button" class="danger" data-physical-delete="${bookId}">წაშლა</button>
         </div>
+        <div class="physical-book-inline-details hidden" data-physical-details></div>
       </article>`;
     }).join("");
   }
@@ -150,32 +151,27 @@
     const book = physicalBooks.find(item => String(item.id) === String(id));
     if (!book) return;
 
-    const dialog = document.querySelector("#physicalBookDetailsDialog");
-    const cover = document.querySelector("#physicalBookDetailsCover");
-    const title = document.querySelector("#physicalBookDetailsTitle");
-    const author = document.querySelector("#physicalBookDetailsAuthor");
-    const meta = document.querySelector("#physicalBookDetailsMeta");
-    const descriptionSection = document.querySelector("#physicalBookDescriptionSection");
-    const description = document.querySelector("#physicalBookDetailsDescription");
-    const notesSection = document.querySelector("#physicalBookNotesSection");
-    const notes = document.querySelector("#physicalBookDetailsNotes");
-    const editLink = document.querySelector("#physicalBookDetailsEdit");
+    const row = Array.from(list.querySelectorAll("[data-physical-book-row]"))
+      .find(item => item.dataset.physicalBookRow === String(book.id));
+    const panel = row?.querySelector("[data-physical-details]");
+    if (!panel) return;
 
+    const wasOpen = !panel.classList.contains("hidden");
+    list.querySelectorAll("[data-physical-details]").forEach(item => {
+      item.classList.add("hidden");
+      item.innerHTML = "";
+    });
+    if (wasOpen) return;
+
+    let coverMarkup = '<div class="physical-book-cover-placeholder">✦</div>';
     if (book.cover_url) {
       try {
         const parsed = new URL(book.cover_url);
-        cover.innerHTML = parsed.protocol === "https:" || parsed.protocol === "http:"
-          ? `<img class="physical-book-details-image" src="${escapeHtml(parsed.href)}" alt="ყდა: ${escapeHtml(book.title)}">`
-          : '<div class="physical-book-cover-placeholder">✦</div>';
-      } catch {
-        cover.innerHTML = '<div class="physical-book-cover-placeholder">✦</div>';
-      }
-    } else {
-      cover.innerHTML = '<div class="physical-book-cover-placeholder">✦</div>';
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          coverMarkup = `<img class="physical-book-details-image" src="${escapeHtml(parsed.href)}" alt="ყდა: ${escapeHtml(book.title)}">`;
+        }
+      } catch {}
     }
-
-    title.textContent = book.title || "უსათაურო წიგნი";
-    author.textContent = book.author || "ავტორი მითითებული არ არის";
 
     const fields = [
       ["ჟანრი", book.genre],
@@ -189,20 +185,35 @@
       ["თაროს / შენახვის ადგილი", book.shelf_location]
     ].filter(([,value]) => value !== null && value !== undefined && String(value).trim() !== "");
 
-    meta.innerHTML = fields.length
+    const metaMarkup = fields.length
       ? fields.map(([label,value]) => `<div class="physical-book-meta-item"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("")
       : '<p class="muted">დამატებითი მონაცემები მითითებული არ არის.</p>';
 
     const descriptionText = String(book.description || "").trim();
-    description.textContent = descriptionText;
-    descriptionSection.classList.toggle("hidden", !descriptionText);
-
     const notesText = String(book.notes || "").trim();
-    notes.textContent = notesText;
-    notesSection.classList.toggle("hidden", !notesText);
+    const editUrl = "/?admin=1&tab=physical&editPhysical=" + encodeURIComponent(String(book.id));
 
-    editLink.href = "/?admin=1&tab=physical&editPhysical=" + encodeURIComponent(String(book.id));
-    if (!dialog.open) dialog.showModal();
+    panel.innerHTML = `
+      <div class="physical-book-inline-details-head">
+        <span class="eyebrow">პირადი კოლექცია · წიგნის მონაცემები</span>
+        <button class="secondary-btn" type="button" data-physical-details-close>დახურვა ×</button>
+      </div>
+      <div class="physical-book-details-layout">
+        <div class="physical-book-details-cover">${coverMarkup}</div>
+        <div class="physical-book-details-main">
+          <h2>${escapeHtml(book.title || "უსათაურო წიგნი")}</h2>
+          <p class="physical-book-details-author">${escapeHtml(book.author || "ავტორი მითითებული არ არის")}</p>
+          <div class="physical-book-details-meta">${metaMarkup}</div>
+        </div>
+      </div>
+      ${descriptionText ? `<section class="physical-book-details-section"><h3>აღწერა</h3><p>${escapeHtml(descriptionText)}</p></section>` : ""}
+      ${notesText ? `<section class="physical-book-details-section"><h3>პირადი შენიშვნები</h3><p>${escapeHtml(notesText)}</p></section>` : ""}
+      <div class="physical-book-details-actions">
+        <a class="secondary-btn" href="${escapeHtml(editUrl)}">რედაქტირება ↗</a>
+      </div>
+    `;
+    panel.classList.remove("hidden");
+    panel.scrollIntoView({behavior:"smooth", block:"nearest"});
   }
 
   async function deleteBook(id) {
@@ -260,6 +271,13 @@
 
   refresh.addEventListener("click", () => void loadBooks());
   list.addEventListener("click", event => {
+    const closeDetails = event.target.closest("[data-physical-details-close]");
+    if (closeDetails) {
+      const panel = closeDetails.closest("[data-physical-details]");
+      panel?.classList.add("hidden");
+      if (panel) panel.innerHTML = "";
+      return;
+    }
     const view = event.target.closest("[data-physical-view]");
     if (view) {
       openBookDetails(view.dataset.physicalView);
@@ -269,12 +287,6 @@
     if (remove) void deleteBook(remove.dataset.physicalDelete);
   });
 
-  const detailsDialog = document.querySelector("#physicalBookDetailsDialog");
-  document.querySelector("#physicalBookDetailsClose").addEventListener("click", () => detailsDialog.close());
-  document.querySelector("#physicalBookDetailsCloseBottom").addEventListener("click", () => detailsDialog.close());
-  detailsDialog.addEventListener("click", event => {
-    if (event.target === detailsDialog) detailsDialog.close();
-  });
 
   if (configured) {
     db = window.supabase.createClient(config.url, config.publishableKey);
