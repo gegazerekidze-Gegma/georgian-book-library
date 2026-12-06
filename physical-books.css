@@ -288,3 +288,99 @@
     flex: 0 0 auto;
   }
 }
+
+
+/* Keep the expanded details panel spanning the full book row grid. */
+.physical-book-row > .physical-book-inline-details {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  justify-self: stretch;
+  overflow-wrap: anywhere;
+}
+.physical-book-inline-details,
+.physical-book-inline-details * {
+  box-sizing: border-box;
+}
+.physical-book-inline-details .physical-book-details-layout {
+  display: grid;
+  grid-template-columns: minmax(110px, 170px) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+  width: 100%;
+  min-width: 0;
+}
+.physical-book-inline-details .physical-book-details-main {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.physical-book-inline-details .physical-book-details-main h2 {
+  margin: 0 0 9px;
+  font-size: clamp(19px, 2.2vw, 26px);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.physical-book-inline-details .physical-book-details-author {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.physical-book-inline-details .physical-book-details-meta {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+}
+.physical-book-inline-details .physical-book-meta-item {
+  min-width: 0;
+}
+.physical-book-inline-details .physical-book-meta-item span {
+  font-size: 10px;
+  line-height: 1.5;
+}
+.physical-book-inline-details .physical-book-meta-item b {
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.physical-book-inline-details .physical-book-details-section p {
+  font-size: 13px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.physical-book-inline-details .physical-book-details-cover {
+  min-width: 0;
+  width: 100%;
+}
+.physical-book-inline-details .physical-book-details-image,
+.physical-book-inline-details .physical-book-details-cover .physical-book-cover-placeholder {
+  display: block;
+  width: 100%;
+  max-width: 170px;
+  height: auto;
+  max-height: 280px;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+}
+@media (max-width: 650px) {
+  .physical-book-row > .physical-book-inline-details {
+    grid-column: 1 / -1;
+  }
+  .physical-book-inline-details .physical-book-details-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .physical-book-inline-details .physical-book-details-cover {
+    width: min(150px, 48%);
+  }
+  .physical-book-inline-details .physical-book-details-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
