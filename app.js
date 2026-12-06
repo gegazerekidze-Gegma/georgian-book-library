@@ -1601,6 +1601,8 @@ function renderAccountState() {
   button.textContent = currentUser ? "ჩემი ანგარიში" : "შესვლა / რეგისტრაცია";
   const adminButton = document.querySelector("#adminOpen");
   if (adminButton) adminButton.classList.toggle("hidden", !isAdmin);
+  const physicalBooksButton = document.querySelector("#physicalBooksQuickOpen");
+  if (physicalBooksButton) physicalBooksButton.classList.toggle("hidden", !isAdmin);
   const shelfButton=document.querySelector("#myShelfOpen");
   if(shelfButton)shelfButton.classList.toggle("hidden",!currentUser);
   const favoriteButton=document.querySelector("#favoriteAuthorsOpen");
@@ -1858,7 +1860,8 @@ function showAdminWorkspace(user) {
   document.querySelector("#adminLogin").classList.add("hidden");
   document.querySelector("#adminWorkspace").classList.remove("hidden");
   document.querySelector("#adminSignedInAs").textContent = user.email || "ადმინისტრატორი";
-  showAdminTab("manage");
+  const requestedTab = new URLSearchParams(window.location.search).get("tab");
+  showAdminTab(requestedTab === "physical" ? "physical" : "manage");
 }
 
 function showAdminLogin(message = "", isError = false) {
@@ -3031,7 +3034,7 @@ async function loadPhysicalBooks() {
 
   try {
     const {data,error} = await db.from("physical_books")
-      .select("id,title,author,genre,year,page_count,publisher,language,isbn,series_name,series_number,status,condition,shelf_location,cover_url,description,notes,created_at,updated_at")
+      .select("id,title,author,genre,year,page_count,publisher,language,series_name,series_number,status,condition,shelf_location,cover_url,description,notes,created_at,updated_at")
       .order("created_at",{ascending:false});
     if (error) throw error;
     physicalBooks = data || [];
@@ -3081,7 +3084,6 @@ function editPhysicalBook(id) {
     form.elements.language.value = "სხვა";
     form.elements.languageCustom.value = book.language || "";
   }
-  form.elements.isbn.value = book.isbn || "";
   form.elements.seriesName.value = book.series_name || "";
   form.elements.seriesNumber.value = book.series_number ?? "";
   form.elements.shelfLocation.value = book.shelf_location || "";
@@ -3169,7 +3171,6 @@ async function savePhysicalBook(event) {
     page_count:pageCount,
     publisher:String(fd.get("publisher") || "").trim() || null,
     language:language || null,
-    isbn:String(fd.get("isbn") || "").trim() || null,
     series_name:String(fd.get("seriesName") || "").trim() || null,
     series_number:seriesNumber,
     status:String(fd.get("status") || "owned"),
@@ -3712,6 +3713,9 @@ document.querySelector("#catalogPagination").addEventListener("click", event => 
   document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
 });
 document.querySelector("#adminOpen").addEventListener("click", openAdminPanel);
+document.querySelector("#physicalBooksQuickOpen").addEventListener("click", () => {
+  window.location.assign("/?admin=1&tab=physical");
+});
 document.querySelector("#adminBackToSite").addEventListener("click", () => {
   window.location.assign("/");
 });
