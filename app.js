@@ -3319,7 +3319,21 @@ document.querySelector("#activeFilter").addEventListener("click", event => {
   if (!event.target.closest("[data-clear-filter]")) return;
   activeGenre = "ყველა";
   activeAuthor = "";
+  activeFormat = "";
+  activeYear = "";
   search.value = "";
+  render();
+});
+document.querySelector("#sortBooks").addEventListener("change", event => {
+  activeSort = event.currentTarget.value || "latest";
+  render();
+});
+document.querySelector("#filterFormat").addEventListener("change", event => {
+  activeFormat = event.currentTarget.value || "";
+  render();
+});
+document.querySelector("#filterYear").addEventListener("change", event => {
+  activeYear = event.currentTarget.value || "";
   render();
 });
 search.addEventListener("input", render);
