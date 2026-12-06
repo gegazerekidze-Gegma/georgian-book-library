@@ -908,6 +908,23 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
       '<div class="author-page-books-heading"><h3>წიგნები</h3><span>' + authorBooks.length + '</span></div>' +
       '<div class="series-page-list">' + renderDiscoveryBookCards(authorBooks) + '</div>' +
     '</div>';
+  const profileForm = details.querySelector("[data-author-profile-form]");
+  if (profileForm) {
+    profileForm.addEventListener("submit", saveAuthorProfile);
+    const photoInput = profileForm.querySelector('input[name="photo"]');
+    photoInput?.addEventListener("change", () => {
+      const preview = profileForm.querySelector("[data-author-profile-preview]");
+      const selectedFile = photoInput.files?.[0];
+      if (preview && selectedFile) {
+        if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+        const objectUrl = URL.createObjectURL(selectedFile);
+        preview.dataset.objectUrl = objectUrl;
+        preview.src = objectUrl;
+        preview.classList.remove("hidden");
+      }
+    });
+  }
+
   document.querySelector("#catalogBrowse").classList.add("hidden");
   document.querySelector("#bookInlineView").classList.remove("hidden");
   if (keepEditorOpen) {
@@ -919,10 +936,19 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
 
 async function saveAuthorProfile(event) {
   event.preventDefault();
-  if (!isAdmin || !adminUser || !db) return;
+  event.stopPropagation();
   const form = event.currentTarget;
-  const submit = form.querySelector('button[type="submit"]');
-  const notice = form.querySelector("#authorProfileNotice");
+  const submit = form?.querySelector('button[type="submit"]');
+  const notice = form?.querySelector("#authorProfileNotice");
+  if (!form || !submit || !notice) {
+    console.error("Author profile form elements are missing.");
+    return;
+  }
+  if (!db) {
+    setNotice(notice, "Supabase-თან კავშირი ვერ მოიძებნა. განაახლე გვერდი და სცადე თავიდან.", true);
+    return;
+  }
+
   const fd = new FormData(form);
   const authorName = String(activeAuthorName || "").trim();
   const authorKey = normalizeAuthorKey(authorName);
@@ -947,7 +973,7 @@ async function saveAuthorProfile(event) {
     "image/webp":"webp",
     "image/avif":"avif"
   };
-  const hasPhoto = photo instanceof File && photo.size > 0;
+  const hasPhoto = photo && typeof photo === "object" && "size" in photo && photo.size > 0;
   if (hasPhoto && !allowedTypes[photo.type]) {
     setNotice(notice, "აირჩიე JPG, PNG, WEBP ან AVIF ფორმატის ფოტო.", true);
     return;
@@ -960,9 +986,20 @@ async function saveAuthorProfile(event) {
   submit.disabled = true;
   const originalText = submit.textContent;
   submit.textContent = "ინახება...";
+  setNotice(notice, "მონაცემები მოწმდება და ინახება...");
   let uploadedPath = null;
   let imagePath = removePhoto ? null : oldImagePath;
   try {
+    const authResult = await db.auth.getUser();
+    if (authResult.error) throw authResult.error;
+    const activeUser = authResult.data?.user;
+    if (!activeUser) throw new Error("ადმინისტრატორის სესია ვადაგასულია. ხელახლა შედი ანგარიშში.");
+
+    const adminResult = await getAdminRecord(activeUser);
+    if (!adminResult) throw new Error("ამ ანგარიშს ავტორის მონაცემების შეცვლის უფლება არ აქვს.");
+    adminUser = activeUser;
+    isAdmin = true;
+
     if (hasPhoto) {
       uploadedPath = "authors/" + crypto.randomUUID() + "." + allowedTypes[photo.type];
       const upload = await db.storage.from("author-photos").upload(uploadedPath, photo, {
@@ -974,38 +1011,41 @@ async function saveAuthorProfile(event) {
       imagePath = uploadedPath;
     }
 
-    const {data, error} = await db.from("author_profiles").upsert({
+    const result = await db.from("author_profiles").upsert({
       author_key: authorKey,
       author_name: authorName,
       biography,
       image_path: imagePath,
-      updated_by: adminUser.id,
+      updated_by: activeUser.id,
       updated_at: new Date().toISOString()
     }, {onConflict:"author_key"})
       .select("author_key,author_name,biography,image_path")
       .single();
-    if (error) throw error;
+    if (result.error) throw result.error;
+    if (!result.data) throw new Error("Supabase-მა შენახვის შედეგი არ დააბრუნა.");
 
     authorProfilesAvailable = true;
-    authorProfiles.set(authorKey, data);
+    authorProfiles.set(authorKey, result.data);
     if (oldImagePath && oldImagePath !== imagePath) {
       const removed = await db.storage.from("author-photos").remove([oldImagePath]);
       if (removed.error) console.warn("Old author photo could not be removed:", removed.error);
     }
     await openAuthorPage(authorName, true);
     const savedNotice = document.querySelector("#authorProfileNotice");
-    setNotice(savedNotice, "ავტორის მონაცემები წარმატებით შეინახა.");
+    if (savedNotice) setNotice(savedNotice, "ავტორის მონაცემები წარმატებით შეინახა.");
   } catch (error) {
     if (uploadedPath) {
       const rollback = await db.storage.from("author-photos").remove([uploadedPath]);
       if (rollback.error) console.warn("Uploaded author photo rollback failed:", rollback.error);
     }
-    const message = String(error?.message || "უცნობი შეცდომა");
+    const message = [error?.message || "უცნობი შეცდომა", error?.code ? "კოდი: " + error.code : ""].filter(Boolean).join(" · ");
+    console.error("Author profile save failed:", error);
+    const lowerMessage = message.toLowerCase();
     const migrationMissing = error?.code === "42P01" || error?.code === "PGRST205" ||
-      message.toLowerCase().includes("author_profiles") ||
-      message.toLowerCase().includes("author-photos");
+      lowerMessage.includes("author_profiles") ||
+      lowerMessage.includes("author-photos");
     setNotice(notice, migrationMissing
-      ? "ავტორის პროფილის ფუნქციის ჩასართავად Supabase SQL Editor-ში გაუშვი 20261206_add_author_profiles.sql მიგრაცია."
+      ? "Supabase-ში author_profiles ცხრილი ან author-photos საცავი ვერ მოიძებნა. გადაამოწმე 20261206_add_author_profiles.sql მიგრაცია. დეტალი: " + message
       : "ავტორის მონაცემების შენახვა ვერ მოხერხდა: " + message, true);
   } finally {
     submit.disabled = false;
@@ -3860,22 +3900,7 @@ document.querySelector("#myShelfDialog").addEventListener("change",event=>{
 });
 document.querySelector("#bookDetails").addEventListener("change", event => {
   const selector = event.target.closest("[data-book-shelf-select]");
-  if (selector) {
-    saveShelfStatus(selector.dataset.bookShelfSelect, selector.value);
-    return;
-  }
-  const photoInput = event.target.closest('input[name="photo"]');
-  if (photoInput) {
-    const preview = document.querySelector("#bookDetails [data-author-profile-preview]");
-    const file = photoInput.files?.[0];
-    if (preview && file) {
-      preview.src = URL.createObjectURL(file);
-      preview.classList.remove("hidden");
-    }
-  }
-});
-document.querySelector("#bookDetails").addEventListener("submit", event => {
-  if (event.target.closest("[data-author-profile-form]")) void saveAuthorProfile(event);
+  if (selector) saveShelfStatus(selector.dataset.bookShelfSelect, selector.value);
 });
 document.querySelector("#bookDetails").addEventListener("click", event => {
   const editAuthorProfile = event.target.closest("[data-author-profile-edit]");
