@@ -240,7 +240,7 @@
         <button type="button" class="admin-tab" data-tab="stats">სტატისტიკა</button>
         <button type="button" class="admin-tab" data-tab="reports">შეტყობინებები</button>
         <button type="button" class="admin-tab" data-tab="collections">კოლექციები</button>
-        <button type="button" class="admin-tab" data-tab="physical">ჩემი ფიზიკური წიგნები</button>
+        <button type="button" class="admin-tab" data-tab="physical">ფიზიკური წიგნის დამატება</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
       <section id="adminManage" class="admin-pane">
@@ -490,13 +490,12 @@
       <section id="adminPhysical" class="admin-pane hidden">
         <div class="physical-books-heading">
           <div>
-            <div class="eyebrow">პირადი კოლექცია</div>
-            <h3>ჩემი ფიზიკური წიგნები</h3>
-            <p class="muted">ეს სია მხოლოდ ადმინისტრატორისთვისაა ხილული და საჯარო კატალოგში არ გამოჩნდება.</p>
+            <div class="eyebrow">ადმინისტრატორის მართვა</div>
+            <h3>ფიზიკური წიგნის დამატება</h3>
+            <p class="muted">აქ დაამატე ან შეცვალე წიგნის მონაცემები. სრული სია მთავარ გვერდზე არსებული ღილაკიდან იხსნება.</p>
           </div>
-          <button id="physicalBooksRefresh" class="secondary-btn" type="button">განახლება ↻</button>
         </div>
-        <div id="physicalBooksNotice" class="notice hidden" role="status"></div>
+        <div id="physicalBookFormNotice" class="notice hidden" role="status"></div>
         <form id="physicalBookForm" class="physical-book-form">
           <input name="id" type="hidden">
           <div class="physical-form-title">
@@ -595,11 +594,6 @@
             <button id="physicalBookSubmit" class="primary-btn" type="submit">ფიზიკური წიგნის შენახვა ↗</button>
           </div>
         </form>
-        <div class="physical-list-heading">
-          <h3>ჩემი ფიზიკური ბიბლიოთეკა</h3>
-          <span id="physicalBooksCount" class="muted">0 წიგნი</span>
-        </div>
-        <div id="physicalBooksList" class="physical-books-list"></div>
       </section>
       <section id="adminSettings" class="admin-pane hidden">
         <div class="setting-row">
