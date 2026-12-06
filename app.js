@@ -44,6 +44,12 @@ let userAccessReady = false;
 let adminUsers = [];
 let pendingDeleteBookId = null;
 let loadingBooks = false;
+let collections = [];
+let collectionsAvailable = !configured;
+let favoriteAuthors = new Map();
+let favoriteAuthorsAvailable = !configured;
+let favoriteAuthorsReady = !configured;
+let handledSharedBookId = "";
 const grid = document.querySelector("#bookGrid");
 const filters = document.querySelector("#filters");
 const search = document.querySelector("#search");
@@ -236,6 +242,8 @@ function renderAuthors(visibleBooks) {
 
 function render() {
   renderHeroPosters();
+  renderCollectionCards();
+  renderFavoriteAuthorFeed();
   renderFilters();
   const query = search.value.trim().toLocaleLowerCase();
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
@@ -259,7 +267,7 @@ function render() {
         <div class="book-tags">
           <button class="book-genre-filter" type="button" data-genre-filter="${escapeHtml(book.genre)}"
             aria-label="აჩვენე ჟანრი: ${escapeHtml(book.genre)}">${escapeHtml(book.genre)}</button>
-          ${book.seriesName ? `<span class="book-series-badge">${escapeHtml(book.seriesName)}${book.seriesNumber ? " · №" + escapeHtml(book.seriesNumber) : ""}</span>` : ""}
+          ${book.seriesName ? `<button class="book-series-badge" type="button" data-open-series="${escapeHtml(book.seriesName)}" aria-label="სერიის გვერდის გახსნა: ${escapeHtml(book.seriesName)}">${escapeHtml(book.seriesName)}${book.seriesNumber ? " · №" + escapeHtml(book.seriesNumber) : ""}</button>` : ""}
         </div>
       </div>
     </article>`).join("");
@@ -277,6 +285,385 @@ function render() {
   }
   activeFilter.classList.toggle("hidden", !activeAuthor && activeGenre === "ყველა");
 }
+function normalizeAuthorKey(name) {
+  return String(name || "").trim().toLocaleLowerCase("ka");
+}
+
+function renderDiscoveryBookCards(items, seriesMode = false) {
+  return items.map((book, index) => `
+    <article class="book-card" data-discovery-book="${escapeHtml(book.id)}">
+      ${seriesMode ? `<div class="series-book-position">${book.seriesNumber ? "წიგნი №" + escapeHtml(book.seriesNumber) : "სერიის ნაწილი " + (index + 1)}</div>` : ""}
+      ${cover(book)}
+      <div class="book-info">
+        <h3>${escapeHtml(book.title)}</h3>
+        <span class="book-author-line"><span>${escapeHtml(book.author)}</span></span>
+        <div class="book-tags"><span class="book-genre-filter">${escapeHtml(book.genre || "სხვა")}</span></div>
+      </div>
+    </article>`).join("");
+}
+
+function renderCollectionCards() {
+  const section = document.querySelector("#collectionsSection");
+  const grid = document.querySelector("#collectionsGrid");
+  if (!section || !grid) return;
+  const visible = collections.filter(item => item.is_published && item.books?.length);
+  section.classList.toggle("hidden", !visible.length);
+  grid.innerHTML = visible.map(item => {
+    const images = item.books.slice(0, 3).filter(book => book.coverUrl);
+    return `
+      <button class="collection-card" type="button" data-open-collection="${escapeHtml(item.id)}">
+        <span class="collection-card-copy">
+          <small>თემატური კოლექცია · ${item.books.length} წიგნი</small>
+          <b>${escapeHtml(item.title)}</b>
+          <span>${escapeHtml(item.description || "აღმოაჩინე ამ თემის წიგნები.")}</span>
+        </span>
+        <span class="collection-card-art">
+          ${images.length ? images.map(book => `<img src="${escapeHtml(book.coverUrl)}" alt="">`).join("") : '<span class="collection-card-art-empty">✦</span>'}
+        </span>
+      </button>`;
+  }).join("");
+}
+
+function renderFavoriteAuthorFeed() {
+  const section = document.querySelector("#favoriteAuthorFeedSection");
+  const list = document.querySelector("#favoriteAuthorFeed");
+  if (!section || !list) return;
+  if (!currentUser || !favoriteAuthorsAvailable || !favoriteAuthors.size) {
+    section.classList.add("hidden");
+    list.innerHTML = "";
+    return;
+  }
+  const names = new Set([...favoriteAuthors.keys()]);
+  const matches = books.filter(book => (book.demo || book.isPublished === true) && names.has(normalizeAuthorKey(book.author)));
+  section.classList.toggle("hidden", matches.length === 0);
+  list.innerHTML = renderDiscoveryBookCards(matches.slice(0, 8));
+}
+
+function renderFavoriteAuthorsDialog() {
+  const list = document.querySelector("#favoriteAuthorsList");
+  if (!list) return;
+  if (!currentUser) {
+    list.innerHTML = '<p class="muted">საყვარელი ავტორების შესანახად შედი ანგარიშში.</p>';
+    return;
+  }
+  if (!favoriteAuthorsAvailable) {
+    list.innerHTML = '<p class="personal-feature-notice">ამ ფუნქციის ჩასართავად Supabase-ში გაუშვი <b>20261206_add_collections_and_favorite_authors.sql</b> მიგრაცია.</p>';
+    return;
+  }
+  const authors = new Map();
+  books.filter(book => book.demo || book.isPublished === true).forEach(book => {
+    const key = normalizeAuthorKey(book.author);
+    if (!key) return;
+    if (!authors.has(key)) authors.set(key, {name:book.author, count:0});
+    authors.get(key).count++;
+  });
+  const sorted = [...authors.entries()].sort((a,b) => a[1].name.localeCompare(b[1].name,"ka"));
+  list.innerHTML = sorted.length ? sorted.map(([key,author]) => {
+    const active = favoriteAuthors.has(key);
+    return `<div class="favorite-author-option">
+      <div><b>${escapeHtml(author.name)}</b><br><small>${author.count} წიგნი</small></div>
+      <button type="button" class="favorite-author-toggle ${active ? "is-favorite" : ""}" data-toggle-favorite-author="${escapeHtml(author.name)}">${active ? "★ რჩეულებშია" : "♡ დამატება"}</button>
+    </div>`;
+  }).join("") : '<p class="muted">გამოქვეყნებულ წიგნებში ავტორები ჯერ არ არის.</p>';
+}
+
+async function loadFavoriteAuthors() {
+  favoriteAuthors = new Map();
+  favoriteAuthorsReady = false;
+  if (!db || !currentUser) {
+    favoriteAuthorsAvailable = true;
+    favoriteAuthorsReady = true;
+    renderFavoriteAuthorFeed();
+    return;
+  }
+  const {data,error} = await db.from("favorite_authors")
+    .select("author_name,author_key").eq("user_id",currentUser.id);
+  if (error) {
+    favoriteAuthorsAvailable = false;
+    favoriteAuthorsReady = true;
+    console.warn("Favorite authors migration is not ready:",error);
+    renderFavoriteAuthorFeed();
+    return;
+  }
+  (data || []).forEach(row => favoriteAuthors.set(row.author_key,{name:row.author_name,key:row.author_key}));
+  favoriteAuthorsAvailable = true;
+  favoriteAuthorsReady = true;
+  renderFavoriteAuthorFeed();
+  if (document.querySelector("#favoriteAuthorsDialog")?.open) renderFavoriteAuthorsDialog();
+}
+
+async function toggleFavoriteAuthor(authorName) {
+  if (!currentUser || !db) {
+    openAccountDialog();
+    return;
+  }
+  const name = String(authorName || "").trim();
+  const key = normalizeAuthorKey(name);
+  if (!name || !key) return;
+  if (!favoriteAuthorsAvailable) {
+    setNotice(document.querySelector("#favoriteAuthorsNotice"),"საყვარელი ავტორების ფუნქციისთვის გაუშვი 20261206_add_collections_and_favorite_authors.sql მიგრაცია.",true);
+    return;
+  }
+  const existing = favoriteAuthors.has(key);
+  const result = existing
+    ? await db.from("favorite_authors").delete().eq("user_id",currentUser.id).eq("author_key",key)
+    : await db.from("favorite_authors").upsert({user_id:currentUser.id,author_name:name,author_key:key},{onConflict:"user_id,author_key"});
+  if (result.error) {
+    setNotice(document.querySelector("#favoriteAuthorsNotice"),"ავტორის შენახვა ვერ მოხერხდა: "+result.error.message,true);
+    return;
+  }
+  if (existing) favoriteAuthors.delete(key);
+  else favoriteAuthors.set(key,{name,key});
+  renderFavoriteAuthorFeed();
+  renderFavoriteAuthorsDialog();
+  document.querySelectorAll("[data-favorite-author]").forEach(button => {
+    if (normalizeAuthorKey(button.dataset.favoriteAuthor) === key) {
+      button.textContent = favoriteAuthors.has(key) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება";
+    }
+  });
+}
+
+function openFavoriteAuthorsDialog() {
+  if (!currentUser) {
+    openAccountDialog();
+    return;
+  }
+  renderFavoriteAuthorsDialog();
+  document.querySelector("#favoriteAuthorsNotice")?.classList.add("hidden");
+  document.querySelector("#favoriteAuthorsDialog").showModal();
+}
+
+async function loadCollections() {
+  if (!db) {
+    collections = [];
+    renderCollectionCards();
+    return;
+  }
+  const {data,error} = await db.from("book_collections")
+    .select("id,title,description,sort_order,is_published,created_at")
+    .order("sort_order",{ascending:true}).order("created_at",{ascending:false});
+  if (error) {
+    collectionsAvailable = false;
+    collections = [];
+    renderCollectionCards();
+    if (isAdmin && document.querySelector("#adminCollections") && !document.querySelector("#adminCollections").classList.contains("hidden")) {
+      setNotice(document.querySelector("#collectionNotice"),"კოლექციების ფუნქციის ჩასართავად Supabase SQL Editor-ში გაუშვი 20261206_add_collections_and_favorite_authors.sql. "+error.message,true);
+    }
+    renderAdminCollections();
+    return;
+  }
+  const rows = data || [];
+  let items = [];
+  if (rows.length) {
+    const result = await db.from("book_collection_items")
+      .select("collection_id,book_id,position")
+      .in("collection_id",rows.map(row => row.id))
+      .order("position",{ascending:true});
+    if (result.error) {
+      collectionsAvailable = false;
+      console.warn("Collection items are unavailable:",result.error);
+      return;
+    }
+    items = result.data || [];
+  }
+  collections = rows.map(row => ({
+    ...row,
+    books: items.filter(item => item.collection_id === row.id)
+      .map(item => books.find(book => String(book.id) === String(item.book_id)))
+      .filter(Boolean)
+  }));
+  collectionsAvailable = true;
+  renderCollectionCards();
+  renderAdminCollections();
+}
+
+function renderCollectionBookChoices(selected = []) {
+  const target = document.querySelector("#collectionBookChoices");
+  if (!target) return;
+  const published = books.filter(book => book.demo || book.isPublished === true);
+  target.innerHTML = published.length ? published.map(book => `
+    <label class="collection-book-choice">
+      <input type="checkbox" value="${escapeHtml(book.id)}" ${selected.includes(String(book.id)) ? "checked" : ""}>
+      <span>${escapeHtml(book.title)} <small>· ${escapeHtml(book.author)}</small></span>
+    </label>`).join("") : '<p class="muted">გამოქვეყნებული წიგნები ჯერ არ არის.</p>';
+}
+
+function renderAdminCollections() {
+  const list = document.querySelector("#collectionAdminList");
+  if (!list) return;
+  if (!isAdmin) {
+    list.innerHTML = '<p class="muted">კოლექციების მართვა მხოლოდ ადმინისტრატორს შეუძლია.</p>';
+    return;
+  }
+  if (!collectionsAvailable) {
+    list.innerHTML = '<p class="personal-feature-notice">გაუშვი 20261206_add_collections_and_favorite_authors.sql მიგრაცია, შემდეგ განაახლე გვერდი.</p>';
+    return;
+  }
+  list.innerHTML = collections.length ? collections.map(item => `
+    <div class="collection-admin-row">
+      <div><b>${escapeHtml(item.title)}</b><small>${item.books.length} წიგნი · ${item.is_published ? "გამოქვეყნებული" : "დამალული"}</small></div>
+      <div class="collection-admin-actions">
+        <button type="button" data-edit-collection="${escapeHtml(item.id)}">რედაქტირება</button>
+        <button type="button" class="danger" data-delete-collection="${escapeHtml(item.id)}">წაშლა</button>
+      </div>
+    </div>`).join("") : '<p class="muted">კოლექციები ჯერ არ შეგიქმნია.</p>';
+}
+
+function resetCollectionForm() {
+  const form = document.querySelector("#collectionForm");
+  if (!form) return;
+  form.reset();
+  document.querySelector("#collectionId").value = "";
+  document.querySelector("#collectionPublished").checked = true;
+  document.querySelector("#collectionTitle").value = "";
+  document.querySelector("#collectionDescription").value = "";
+  document.querySelector("#collectionForm").querySelector("button[type=submit]").textContent = "კოლექციის შენახვა ↗";
+  renderCollectionBookChoices([]);
+}
+
+function editCollection(id) {
+  const item = collections.find(row => String(row.id) === String(id));
+  if (!item) return;
+  document.querySelector("#collectionId").value = item.id;
+  document.querySelector("#collectionTitle").value = item.title || "";
+  document.querySelector("#collectionDescription").value = item.description || "";
+  document.querySelector("#collectionPublished").checked = Boolean(item.is_published);
+  document.querySelector("#collectionForm").querySelector("button[type=submit]").textContent = "ცვლილებების შენახვა ↗";
+  renderCollectionBookChoices(item.books.map(book => String(book.id)));
+  document.querySelector("#collectionForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+async function saveCollection(event) {
+  event.preventDefault();
+  if (!isAdmin || !db) return;
+  if (!collectionsAvailable) {
+    setNotice(document.querySelector("#collectionNotice"),"ჯერ გაუშვი 20261206_add_collections_and_favorite_authors.sql მიგრაცია.",true);
+    return;
+  }
+  const id = document.querySelector("#collectionId").value.trim();
+  const title = document.querySelector("#collectionTitle").value.trim();
+  const description = document.querySelector("#collectionDescription").value.trim();
+  const isPublished = document.querySelector("#collectionPublished").checked;
+  const selected = [...document.querySelectorAll("#collectionBookChoices input[type=checkbox]:checked")].map(input => input.value);
+  const submit = document.querySelector("#collectionForm button[type=submit]");
+  submit.disabled = true;
+  try {
+    const payload = {title,description,is_published:isPublished,updated_at:new Date().toISOString()};
+    let saved;
+    if (id) {
+      const result = await db.from("book_collections").update(payload).eq("id",id).select("id").single();
+      if (result.error) throw result.error;
+      saved = result.data;
+    } else {
+      const result = await db.from("book_collections").insert(payload).select("id").single();
+      if (result.error) throw result.error;
+      saved = result.data;
+    }
+    const removed = await db.from("book_collection_items").delete().eq("collection_id",saved.id);
+    if (removed.error) throw removed.error;
+    if (selected.length) {
+      const linked = await db.from("book_collection_items").insert(selected.map((bookId,index)=>({collection_id:saved.id,book_id:bookId,position:index})));
+      if (linked.error) throw linked.error;
+    }
+    await loadCollections();
+    resetCollectionForm();
+    setNotice(document.querySelector("#collectionNotice"),"კოლექცია წარმატებით შეინახა.");
+  } catch (error) {
+    setNotice(document.querySelector("#collectionNotice"),"კოლექციის შენახვა ვერ მოხერხდა: "+(error.message||"უცნობი შეცდომა"),true);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function deleteCollection(id) {
+  if (!isAdmin || !db) return;
+  const item = collections.find(row=>String(row.id)===String(id));
+  if (!item || !confirm(`წავშალო კოლექცია „${item.title}“?`)) return;
+  const {error}=await db.from("book_collections").delete().eq("id",id);
+  if (error) {
+    setNotice(document.querySelector("#collectionNotice"),"კოლექციის წაშლა ვერ მოხერხდა: "+error.message,true);
+    return;
+  }
+  if (document.querySelector("#collectionId").value === String(id)) resetCollectionForm();
+  await loadCollections();
+}
+
+function openSeriesPage(seriesName) {
+  const name = String(seriesName || "").trim();
+  if (!name) return;
+  const items = books.filter(book => (book.demo || book.isPublished === true) && normalizeAuthorKey(book.seriesName) === normalizeAuthorKey(name))
+    .sort((a,b) => {
+      const an = Number(a.seriesNumber), bn = Number(b.seriesNumber);
+      if (Number.isFinite(an) && Number.isFinite(bn) && an !== bn) return an - bn;
+      if (Number.isFinite(an) && !Number.isFinite(bn)) return -1;
+      if (!Number.isFinite(an) && Number.isFinite(bn)) return 1;
+      return String(a.title).localeCompare(String(b.title),"ka");
+    });
+  const details = document.querySelector("#bookDetails");
+  details.innerHTML = `
+    <div class="series-page-heading">
+      <div class="eyebrow">წიგნების სერია</div>
+      <h2>${escapeHtml(name)}</h2>
+      <p>სერიის ყველა გამოქვეყნებული ნაწილი ერთ გვერდზე, სწორი თანმიმდევრობით.</p>
+    </div>
+    <div class="series-page-list">${renderDiscoveryBookCards(items,true)}</div>`;
+  document.querySelector("#catalogBrowse").classList.add("hidden");
+  document.querySelector("#bookInlineView").classList.remove("hidden");
+  document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function openCollectionPage(id) {
+  const item = collections.find(row=>String(row.id)===String(id));
+  if (!item) return;
+  const details = document.querySelector("#bookDetails");
+  details.innerHTML = `
+    <div class="collection-page-heading">
+      <div class="eyebrow">თემატური კოლექცია</div>
+      <h2>${escapeHtml(item.title)}</h2>
+      <p>${escapeHtml(item.description || "აღმოაჩინე ამ თემის წიგნები.")}</p>
+    </div>
+    <div class="series-page-list">${renderDiscoveryBookCards(item.books || [])}</div>`;
+  document.querySelector("#catalogBrowse").classList.add("hidden");
+  document.querySelector("#bookInlineView").classList.remove("hidden");
+  document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function renderSimilarBooks(book) {
+  const currentSeries = normalizeAuthorKey(book.seriesName);
+  const related = books.filter(item => (item.demo || item.isPublished === true) && String(item.id) !== String(book.id) &&
+    ((currentSeries && normalizeAuthorKey(item.seriesName) === currentSeries) ||
+     (book.genre && item.genre === book.genre) ||
+     normalizeAuthorKey(item.author) === normalizeAuthorKey(book.author)))
+    .sort((a,b) => {
+      const score = item => (currentSeries && normalizeAuthorKey(item.seriesName) === currentSeries ? 3 : 0) +
+        (item.genre === book.genre ? 2 : 0) +
+        (normalizeAuthorKey(item.author) === normalizeAuthorKey(book.author) ? 1 : 0);
+      return score(b)-score(a);
+    }).slice(0,4);
+  if (!related.length) return "";
+  return `<section class="detail-related-books"><h3>მსგავსი წიგნები</h3><div class="book-grid">${renderDiscoveryBookCards(related)}</div></section>`;
+}
+
+async function shareBook(bookId) {
+  const book = books.find(item=>String(item.id)===String(bookId));
+  if (!book) return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("admin");
+  url.searchParams.set("book",String(book.id));
+  const shareUrl = url.toString();
+  const shareData = {title:book.title,text:`${book.title} — ${book.author} | GegaEbooks`,url:shareUrl};
+  if (navigator.share) {
+    try { await navigator.share(shareData); return; }
+    catch (error) { if (error?.name === "AbortError") return; }
+  }
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    alert("წიგნის ბმული დაკოპირდა.");
+  } catch (_) {
+    window.prompt("დააკოპირე წიგნის ბმული:",shareUrl);
+  }
+}
+
 function setNotice(element, message, isError = false) {
   element.textContent = message;
   element.classList.remove("hidden");
@@ -569,8 +956,15 @@ async function loadBooks() {
   }
   books = (data || []).map(mapBook);
   await loadBookRatingSummaries();
+  await loadCollections();
   render();
+  renderFavoriteAuthorsDialog();
   if (isAdmin) renderAdminBooks();
+  const sharedBookId = new URLSearchParams(window.location.search).get("book");
+  if (sharedBookId && handledSharedBookId !== sharedBookId) {
+    handledSharedBookId = sharedBookId;
+    void openBook(sharedBookId);
+  }
 }
 async function getAdminRecord(user) {
   const {data, error} = await db.from("admin_users")
@@ -744,8 +1138,11 @@ async function refreshCurrentUser(user) {
     userAccessReady = true;
     void syncUserActivity();
     await loadPersonalLibrary();
+    await loadFavoriteAuthors();
   } else {
     userBookShelves=new Map();userBookRatings=new Map();personalLibraryReady=true;personalLibraryAvailable=true;
+    favoriteAuthors = new Map(); favoriteAuthorsAvailable = true; favoriteAuthorsReady = true;
+    renderFavoriteAuthorFeed();
   }
   renderAccountState();
 }
@@ -779,6 +1176,8 @@ function renderAccountState() {
   if (adminButton) adminButton.classList.toggle("hidden", !isAdmin);
   const shelfButton=document.querySelector("#myShelfOpen");
   if(shelfButton)shelfButton.classList.toggle("hidden",!currentUser);
+  const favoriteButton=document.querySelector("#favoriteAuthorsOpen");
+  if(favoriteButton)favoriteButton.classList.toggle("hidden",!currentUser);
   loggedOut.classList.toggle("hidden", Boolean(currentUser));
   loggedIn.classList.toggle("hidden", !currentUser);
 
@@ -1166,11 +1565,15 @@ function showAdminTab(tab) {
     button.classList.toggle("active", button.dataset.tab === tab)
   );
   document.querySelectorAll(".admin-pane").forEach(pane => pane.classList.add("hidden"));
-  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", settings:"adminSettings"}[tab];
+  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", collections:"adminCollections", settings:"adminSettings"}[tab];
   document.getElementById(paneId).classList.remove("hidden");
   if (tab === "manage") renderAdminBooks();
   if (tab === "users") loadAdminUsers();
   if (tab === "stats") loadAdminStats();
+  if (tab === "collections") {
+    void loadCollections();
+    renderCollectionBookChoices([]);
+  }
 }
 
 function closeInlineBook(options = {}) {
@@ -1181,6 +1584,12 @@ function closeInlineBook(options = {}) {
   view.classList.add("hidden");
   browse.classList.remove("hidden");
   if (details) details.innerHTML = "";
+  const url = new URL(window.location.href);
+  if (url.searchParams.has("book")) {
+    url.searchParams.delete("book");
+    window.history.replaceState({}, "", url.toString());
+    handledSharedBookId = "";
+  }
   if (options.scroll !== false) {
     document.querySelector("#catalog")?.scrollIntoView({behavior:"smooth", block:"start"});
   }
@@ -1238,7 +1647,7 @@ async function openBook(id) {
           : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   const detailMetadata = [
     book.seriesName
-      ? `<div class="book-detail-meta-item book-detail-series"><span>წიგნების სერია</span><b>${escapeHtml(book.seriesName)}${book.seriesNumber ? " · წიგნი №" + escapeHtml(book.seriesNumber) : ""}</b></div>`
+      ? `<div class="book-detail-meta-item book-detail-series"><span>წიგნების სერია</span><b><button class="series-open-link" type="button" data-open-series="${escapeHtml(book.seriesName)}">${escapeHtml(book.seriesName)}${book.seriesNumber ? " · წიგნი №" + escapeHtml(book.seriesNumber) : ""} ↗</button></b></div>`
       : "",
     book.format
       ? `<div class="book-detail-meta-item"><span>წიგნის ფორმატი</span><b>${escapeHtml(book.format)}</b></div>`
@@ -1255,10 +1664,16 @@ async function openBook(id) {
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
       <div class="eyebrow">${escapeHtml(book.genre)}</div>
-      <h2>${escapeHtml(book.title)}</h2><div style="font-size:12px;color:#b6b7be">${escapeHtml(book.author)}</div>
+      <h2>${escapeHtml(book.title)}</h2>
+      <div class="book-author-line"><span>${escapeHtml(book.author)}</span>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>
       ${detailMetadata ? `<div class="book-detail-meta">${detailMetadata}</div>` : ""}
       <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}${downloadStatus}
+      <div class="detail-actions discovery-detail-actions">
+        <button class="secondary-btn" type="button" data-share-book="${escapeHtml(book.id)}">წიგნის გაზიარება ↗</button>
+        ${book.seriesName ? `<button class="secondary-btn" type="button" data-open-series="${escapeHtml(book.seriesName)}">სერიის ყველა წიგნი</button>` : ""}
+      </div>
       ${book.demo ? "" : renderBookPersonalControls(book)}
+      ${renderSimilarBooks(book)}
     </div></div>`;
   const shelfDialog = document.querySelector("#myShelfDialog");
   if (shelfDialog?.open) shelfDialog.close();
@@ -2493,6 +2908,11 @@ document.querySelector("#authorList").addEventListener("click", event => {
 });
 
 grid.addEventListener("click", event => {
+  const seriesButton = event.target.closest("[data-open-series]");
+  if (seriesButton) {
+    event.preventDefault(); event.stopPropagation();
+    openSeriesPage(seriesButton.dataset.openSeries); return;
+  }
   const authorButton = event.target.closest("[data-author-filter]");
   if (authorButton) {
     event.preventDefault();
@@ -2565,6 +2985,23 @@ document.querySelector("#adminBookEditCancel").addEventListener("click", () => c
 document.querySelector("#adminBookEditCancelBottom").addEventListener("click", () => closeAdminBookEditor());
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
+document.querySelector("#favoriteAuthorsOpen").addEventListener("click",openFavoriteAuthorsDialog);
+document.querySelector("#favoriteAuthorsList").addEventListener("click",event=>{
+  const button=event.target.closest("[data-toggle-favorite-author]");
+  if(button)void toggleFavoriteAuthor(button.dataset.toggleFavoriteAuthor);
+});
+document.querySelector("#collectionsGrid").addEventListener("click",event=>{
+  const card=event.target.closest("[data-open-collection]");
+  if(card)openCollectionPage(card.dataset.openCollection);
+});
+document.querySelector("#collectionForm").addEventListener("submit",saveCollection);
+document.querySelector("#collectionFormReset").addEventListener("click",resetCollectionForm);
+document.querySelector("#collectionAdminList").addEventListener("click",event=>{
+  const edit=event.target.closest("[data-edit-collection]");
+  if(edit){editCollection(edit.dataset.editCollection);return;}
+  const remove=event.target.closest("[data-delete-collection]");
+  if(remove)void deleteCollection(remove.dataset.deleteCollection);
+});
 document.querySelector("#myShelfDialog").addEventListener("click",event=>{
   const tab=event.target.closest("[data-shelf-tab]");if(tab){currentShelfFilter=tab.dataset.shelfTab;renderMyShelf();return;}
   const remove=event.target.closest("[data-remove-shelf]");if(remove){saveShelfStatus(remove.dataset.removeShelf,"");return;}
@@ -2580,6 +3017,14 @@ document.querySelector("#bookDetails").addEventListener("change",event=>{
 document.querySelector("#bookDetails").addEventListener("click", event => {
   const ratingButton=event.target.closest("[data-book-rating]");
   if(ratingButton){saveBookRating(ratingButton.dataset.id,ratingButton.dataset.bookRating);return;}
+  const seriesButton = event.target.closest("[data-open-series]");
+  if (seriesButton) { openSeriesPage(seriesButton.dataset.openSeries); return; }
+  const shareButton = event.target.closest("[data-share-book]");
+  if (shareButton) { void shareBook(shareButton.dataset.shareBook); return; }
+  const favoriteButton = event.target.closest("[data-favorite-author]");
+  if (favoriteButton) { void toggleFavoriteAuthor(favoriteButton.dataset.favoriteAuthor); return; }
+  const discoveryBook = event.target.closest("[data-discovery-book]");
+  if (discoveryBook) { void openBook(discoveryBook.dataset.discoveryBook); return; }
   const accountButton = event.target.closest("[data-open-account]");
   if (accountButton) {
     closeInlineBook({scroll:false});
