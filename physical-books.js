@@ -92,11 +92,13 @@
         book.shelf_location ? "ადგილი: " + book.shelf_location : ""
       ].filter(Boolean).map(escapeHtml).join(" · ");
 
+      const bookId = escapeHtml(book.id);
       const editUrl = "/?admin=1&tab=physical&editPhysical=" + encodeURIComponent(String(book.id));
-      return `<article class="physical-book-row" data-physical-book-row="${escapeHtml(book.id)}">
-        ${coverMarkup}
+      const clickableCover = `<button class="physical-book-open-cover" type="button" data-physical-view="${bookId}" aria-label="გახსენი ${escapeHtml(book.title)}">${coverMarkup}</button>`;
+      return `<article class="physical-book-row" data-physical-book-row="${bookId}">
+        ${clickableCover}
         <div class="physical-book-main">
-          <b>${escapeHtml(book.title)}</b>
+          <button class="physical-book-open-title" type="button" data-physical-view="${bookId}"><b>${escapeHtml(book.title)}</b></button>
           <small>${escapeHtml(book.author)}</small>
           <span class="physical-book-details">${details}</span>
           <div class="physical-book-badges">
@@ -106,8 +108,9 @@
           ${book.notes ? `<p>${escapeHtml(book.notes)}</p>` : ""}
         </div>
         <div class="physical-book-actions">
+          <button type="button" data-physical-view="${bookId}">ნახვა</button>
           <a href="${escapeHtml(editUrl)}">რედაქტირება</a>
-          <button type="button" class="danger" data-physical-delete="${escapeHtml(book.id)}">წაშლა</button>
+          <button type="button" class="danger" data-physical-delete="${bookId}">წაშლა</button>
         </div>
       </article>`;
     }).join("");
@@ -141,6 +144,65 @@
     } finally {
       refresh.disabled = false;
     }
+  }
+
+  function openBookDetails(id) {
+    const book = physicalBooks.find(item => String(item.id) === String(id));
+    if (!book) return;
+
+    const dialog = document.querySelector("#physicalBookDetailsDialog");
+    const cover = document.querySelector("#physicalBookDetailsCover");
+    const title = document.querySelector("#physicalBookDetailsTitle");
+    const author = document.querySelector("#physicalBookDetailsAuthor");
+    const meta = document.querySelector("#physicalBookDetailsMeta");
+    const descriptionSection = document.querySelector("#physicalBookDescriptionSection");
+    const description = document.querySelector("#physicalBookDetailsDescription");
+    const notesSection = document.querySelector("#physicalBookNotesSection");
+    const notes = document.querySelector("#physicalBookDetailsNotes");
+    const editLink = document.querySelector("#physicalBookDetailsEdit");
+
+    if (book.cover_url) {
+      try {
+        const parsed = new URL(book.cover_url);
+        cover.innerHTML = parsed.protocol === "https:" || parsed.protocol === "http:"
+          ? `<img class="physical-book-details-image" src="${escapeHtml(parsed.href)}" alt="ყდა: ${escapeHtml(book.title)}">`
+          : '<div class="physical-book-cover-placeholder">✦</div>';
+      } catch {
+        cover.innerHTML = '<div class="physical-book-cover-placeholder">✦</div>';
+      }
+    } else {
+      cover.innerHTML = '<div class="physical-book-cover-placeholder">✦</div>';
+    }
+
+    title.textContent = book.title || "უსათაურო წიგნი";
+    author.textContent = book.author || "ავტორი მითითებული არ არის";
+
+    const fields = [
+      ["ჟანრი", book.genre],
+      ["გამოცემის წელი", book.year],
+      ["გვერდების რაოდენობა", book.page_count ? String(book.page_count) + " გვ." : ""],
+      ["გამომცემლობა", book.publisher],
+      ["გამოცემის ენა", book.language],
+      ["სერია", book.series_name ? book.series_name + (book.series_number ? " · წიგნი №" + book.series_number : "") : ""],
+      ["სტატუსი", STATUS_LABELS[book.status] || book.status],
+      ["ფიზიკური მდგომარეობა", CONDITION_LABELS[book.condition] || book.condition],
+      ["თაროს / შენახვის ადგილი", book.shelf_location]
+    ].filter(([,value]) => value !== null && value !== undefined && String(value).trim() !== "");
+
+    meta.innerHTML = fields.length
+      ? fields.map(([label,value]) => `<div class="physical-book-meta-item"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("")
+      : '<p class="muted">დამატებითი მონაცემები მითითებული არ არის.</p>';
+
+    const descriptionText = String(book.description || "").trim();
+    description.textContent = descriptionText;
+    descriptionSection.classList.toggle("hidden", !descriptionText);
+
+    const notesText = String(book.notes || "").trim();
+    notes.textContent = notesText;
+    notesSection.classList.toggle("hidden", !notesText);
+
+    editLink.href = "/?admin=1&tab=physical&editPhysical=" + encodeURIComponent(String(book.id));
+    if (!dialog.open) dialog.showModal();
   }
 
   async function deleteBook(id) {
@@ -198,8 +260,20 @@
 
   refresh.addEventListener("click", () => void loadBooks());
   list.addEventListener("click", event => {
+    const view = event.target.closest("[data-physical-view]");
+    if (view) {
+      openBookDetails(view.dataset.physicalView);
+      return;
+    }
     const remove = event.target.closest("[data-physical-delete]");
     if (remove) void deleteBook(remove.dataset.physicalDelete);
+  });
+
+  const detailsDialog = document.querySelector("#physicalBookDetailsDialog");
+  document.querySelector("#physicalBookDetailsClose").addEventListener("click", () => detailsDialog.close());
+  document.querySelector("#physicalBookDetailsCloseBottom").addEventListener("click", () => detailsDialog.close());
+  detailsDialog.addEventListener("click", event => {
+    if (event.target === detailsDialog) detailsDialog.close();
   });
 
   if (configured) {
