@@ -49,6 +49,8 @@ let currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
 let userAccessReady = false;
 let adminUsers = [];
 let adminReports = [];
+let physicalBooks = [];
+let physicalBooksAvailable = !configured;
 let pendingDeleteBookId = null;
 let loadingBooks = false;
 let collections = [];
@@ -1990,7 +1992,7 @@ function showAdminTab(tab) {
     button.classList.toggle("active", button.dataset.tab === tab)
   );
   document.querySelectorAll(".admin-pane").forEach(pane => pane.classList.add("hidden"));
-  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", reports:"adminReports", collections:"adminCollections", settings:"adminSettings"}[tab];
+  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", reports:"adminReports", collections:"adminCollections", physical:"adminPhysical", settings:"adminSettings"}[tab];
   document.getElementById(paneId).classList.remove("hidden");
   if (tab === "manage") renderAdminBooks();
   if (tab === "users") loadAdminUsers();
@@ -2000,6 +2002,7 @@ function showAdminTab(tab) {
     void loadCollections();
     renderCollectionBookChoices([]);
   }
+  if (tab === "physical") void loadPhysicalBooks();
 }
 
 function closeInlineBook(options = {}) {
@@ -2914,6 +2917,307 @@ function renderAdminBooks() {
   );
 }
 
+
+const PHYSICAL_BOOK_MIGRATION = "20261206_add_physical_books.sql";
+
+const PHYSICAL_BOOK_STATUS_LABELS = {
+  owned:"ჩემს თაროზეა",
+  to_read:"წასაკითხია",
+  reading:"ვკითხულობ",
+  read:"წაკითხულია",
+  lent:"სხვას ვათხოვე",
+  borrowed:"ნათხოვარი მაქვს"
+};
+
+const PHYSICAL_BOOK_CONDITION_LABELS = {
+  new:"ახალი",
+  like_new:"თითქმის ახალი",
+  good:"კარგი",
+  worn:"ნახმარი",
+  damaged:"დაზიანებული"
+};
+
+function togglePhysicalBookCustomFields() {
+  const genre = document.querySelector("#physicalBookGenre");
+  const language = document.querySelector("#physicalBookLanguage");
+  document.querySelector("#physicalGenreCustomWrap")?.classList.toggle("hidden", genre?.value !== "__other__");
+  document.querySelector("#physicalLanguageCustomWrap")?.classList.toggle("hidden", language?.value !== "სხვა");
+}
+
+function resetPhysicalBookForm() {
+  const form = document.querySelector("#physicalBookForm");
+  if (!form) return;
+  form.reset();
+  form.elements.id.value = "";
+  form.elements.status.value = "owned";
+  form.elements.condition.value = "good";
+  form.elements.genre.value = "ფანტასტიკა";
+  form.elements.language.value = "ქართული";
+  document.querySelector("#physicalBookFormHeading").textContent = "ფიზიკური წიგნის დამატება";
+  document.querySelector("#physicalBookSubmit").textContent = "ფიზიკური წიგნის შენახვა ↗";
+  togglePhysicalBookCustomFields();
+}
+
+function renderPhysicalBooks() {
+  const list = document.querySelector("#physicalBooksList");
+  const count = document.querySelector("#physicalBooksCount");
+  if (!list || !count) return;
+
+  if (!isAdmin) {
+    list.innerHTML = '<p class="muted">ამ განყოფილების ნახვა მხოლოდ ადმინისტრატორს შეუძლია.</p>';
+    count.textContent = "—";
+    return;
+  }
+  if (!physicalBooksAvailable) {
+    list.innerHTML = '<p class="personal-feature-notice">ფიზიკური წიგნების შესანახად ჯერ Supabase-ში გაუშვი ' +
+      escapeHtml(PHYSICAL_BOOK_MIGRATION) + ' მიგრაცია, შემდეგ დააჭირე განახლებას.</p>';
+    count.textContent = "ჯერ მიუწვდომელია";
+    return;
+  }
+
+  count.textContent = String(physicalBooks.length) + " წიგნი";
+  if (!physicalBooks.length) {
+    list.innerHTML = '<div class="physical-books-empty"><b>ფიზიკური წიგნები ჯერ არ დაგიმატებია.</b><span>შეავსე ზემოთ მოცემული ფორმა და შექმენი შენი პირადი კოლექცია.</span></div>';
+    return;
+  }
+
+  list.innerHTML = physicalBooks.map(book => {
+    let coverMarkup = '<div class="physical-book-cover-placeholder">✦</div>';
+    if (book.cover_url) {
+      let safeUrl = "";
+      try {
+        const parsed = new URL(book.cover_url);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") safeUrl = parsed.href;
+      } catch {}
+      if (safeUrl) coverMarkup = `<img class="physical-book-cover" src="${escapeHtml(safeUrl)}" alt="" loading="lazy">`;
+    }
+    const details = [
+      book.genre,
+      book.year,
+      book.page_count ? String(book.page_count) + " გვ." : "",
+      book.publisher,
+      book.language,
+      book.series_name ? "სერია: " + book.series_name + (book.series_number ? " · №" + book.series_number : "") : "",
+      book.shelf_location ? "ადგილი: " + book.shelf_location : ""
+    ].filter(Boolean).map(escapeHtml).join(" · ");
+    return `<article class="physical-book-row" data-physical-book-row="${escapeHtml(book.id)}">
+      ${coverMarkup}
+      <div class="physical-book-main">
+        <b>${escapeHtml(book.title)}</b>
+        <small>${escapeHtml(book.author)}</small>
+        <span class="physical-book-details">${details}</span>
+        <div class="physical-book-badges">
+          <span>${escapeHtml(PHYSICAL_BOOK_STATUS_LABELS[book.status] || book.status || "სტატუსი არ არის")}</span>
+          <span>${escapeHtml(PHYSICAL_BOOK_CONDITION_LABELS[book.condition] || book.condition || "მდგომარეობა არ არის")}</span>
+        </div>
+        ${book.notes ? `<p>${escapeHtml(book.notes)}</p>` : ""}
+      </div>
+      <div class="physical-book-actions">
+        <button type="button" data-physical-edit="${escapeHtml(book.id)}">რედაქტირება</button>
+        <button type="button" class="danger" data-physical-delete="${escapeHtml(book.id)}">წაშლა</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+async function loadPhysicalBooks() {
+  if (!isAdmin || !adminUser || !db) return;
+  const list = document.querySelector("#physicalBooksList");
+  const notice = document.querySelector("#physicalBooksNotice");
+  const refresh = document.querySelector("#physicalBooksRefresh");
+  if (refresh) refresh.disabled = true;
+  if (list) list.innerHTML = '<p class="muted">ფიზიკური წიგნები იტვირთება...</p>';
+  if (notice) notice.classList.add("hidden");
+
+  try {
+    const {data,error} = await db.from("physical_books")
+      .select("id,title,author,genre,year,page_count,publisher,language,isbn,series_name,series_number,status,condition,shelf_location,cover_url,description,notes,created_at,updated_at")
+      .order("created_at",{ascending:false});
+    if (error) throw error;
+    physicalBooks = data || [];
+    physicalBooksAvailable = true;
+    renderPhysicalBooks();
+  } catch (error) {
+    physicalBooksAvailable = false;
+    physicalBooks = [];
+    renderPhysicalBooks();
+    const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
+      String(error?.message || "").toLowerCase().includes("physical_books");
+    setNotice(notice, missingTable
+      ? `ფიზიკური წიგნების ფუნქციის ჩასართავად Supabase → SQL Editor-ში გაუშვი ${PHYSICAL_BOOK_MIGRATION}.`
+      : "ფიზიკური წიგნების ჩატვირთვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"), true);
+    console.warn("Physical books could not be loaded:",error);
+  } finally {
+    if (refresh) refresh.disabled = false;
+  }
+}
+
+function editPhysicalBook(id) {
+  if (!isAdmin) return;
+  const book = physicalBooks.find(item => String(item.id) === String(id));
+  if (!book) return;
+  const form = document.querySelector("#physicalBookForm");
+  form.elements.id.value = book.id;
+  form.elements.title.value = book.title || "";
+  form.elements.author.value = book.author || "";
+  const genreOptions = [...form.elements.genre.options].map(option => option.value);
+  if (genreOptions.includes(book.genre)) {
+    form.elements.genre.value = book.genre;
+    form.elements.genreCustom.value = "";
+  } else {
+    form.elements.genre.value = "__other__";
+    form.elements.genreCustom.value = book.genre || "";
+  }
+  form.elements.status.value = book.status || "owned";
+  form.elements.condition.value = book.condition || "good";
+  form.elements.year.value = book.year ?? "";
+  form.elements.pageCount.value = book.page_count ?? "";
+  form.elements.publisher.value = book.publisher || "";
+  const languageOptions = [...form.elements.language.options].map(option => option.value);
+  if (languageOptions.includes(book.language)) {
+    form.elements.language.value = book.language;
+    form.elements.languageCustom.value = "";
+  } else {
+    form.elements.language.value = "სხვა";
+    form.elements.languageCustom.value = book.language || "";
+  }
+  form.elements.isbn.value = book.isbn || "";
+  form.elements.seriesName.value = book.series_name || "";
+  form.elements.seriesNumber.value = book.series_number ?? "";
+  form.elements.shelfLocation.value = book.shelf_location || "";
+  form.elements.coverUrl.value = book.cover_url || "";
+  form.elements.description.value = book.description || "";
+  form.elements.notes.value = book.notes || "";
+  document.querySelector("#physicalBookFormHeading").textContent = "ფიზიკური წიგნის რედაქტირება";
+  document.querySelector("#physicalBookSubmit").textContent = "ცვლილებების შენახვა ↗";
+  togglePhysicalBookCustomFields();
+  form.scrollIntoView({behavior:"smooth",block:"start"});
+  form.elements.title.focus({preventScroll:true});
+}
+
+async function savePhysicalBook(event) {
+  event.preventDefault();
+  if (!isAdmin || !adminUser || !db) return;
+  const form = event.currentTarget;
+  const notice = document.querySelector("#physicalBooksNotice");
+  if (!physicalBooksAvailable) {
+    setNotice(notice, `ჯერ გაუშვი Supabase მიგრაცია: ${PHYSICAL_BOOK_MIGRATION}.`, true);
+    return;
+  }
+
+  const fd = new FormData(form);
+  const id = String(fd.get("id") || "").trim();
+  const title = String(fd.get("title") || "").trim();
+  const author = String(fd.get("author") || "").trim();
+  const selectedGenre = String(fd.get("genre") || "");
+  const genre = selectedGenre === "__other__"
+    ? String(fd.get("genreCustom") || "").trim()
+    : selectedGenre;
+  const selectedLanguage = String(fd.get("language") || "");
+  const language = selectedLanguage === "სხვა"
+    ? String(fd.get("languageCustom") || "").trim()
+    : selectedLanguage;
+  const yearInput = String(fd.get("year") || "").trim();
+  const pageCountInput = String(fd.get("pageCount") || "").trim();
+  const seriesNumberInput = String(fd.get("seriesNumber") || "").trim();
+  const year = yearInput ? Number(yearInput) : null;
+  const pageCount = pageCountInput ? Number(pageCountInput) : null;
+  const seriesNumber = seriesNumberInput ? Number(seriesNumberInput) : null;
+
+  if (!title || !author || !genre) {
+    setNotice(notice,"შეავსე წიგნის სათაური, ავტორი და ჟანრი.",true);
+    return;
+  }
+  if (yearInput && (!Number.isInteger(year) || year < 1 || year > 9999)) {
+    setNotice(notice,"გამოცემის წელი მიუთითე 1-დან 9999-მდე.",true);
+    return;
+  }
+  if (pageCountInput && (!Number.isSafeInteger(pageCount) || pageCount < 1)) {
+    setNotice(notice,"გვერდების რაოდენობა დადებითი მთელი რიცხვი უნდა იყოს.",true);
+    return;
+  }
+  if (seriesNumberInput && (!Number.isSafeInteger(seriesNumber) || seriesNumber < 1)) {
+    setNotice(notice,"სერიის ნომერი დადებითი მთელი რიცხვი უნდა იყოს.",true);
+    return;
+  }
+  if (seriesNumberInput && !String(fd.get("seriesName") || "").trim()) {
+    setNotice(notice,"სერიის ნომრის მითითებისთვის სერიის სახელიც შეავსე.",true);
+    return;
+  }
+  const coverUrl = String(fd.get("coverUrl") || "").trim();
+  if (coverUrl) {
+    try {
+      const parsed = new URL(coverUrl);
+      if (!["http:","https:"].includes(parsed.protocol)) throw new Error("invalid protocol");
+    } catch {
+      setNotice(notice,"ყდის ბმული უნდა იწყებოდეს http:// ან https://-ით.",true);
+      return;
+    }
+  }
+
+  const submit = document.querySelector("#physicalBookSubmit");
+  const oldText = submit.textContent;
+  submit.disabled = true;
+  submit.textContent = "ინახება...";
+  notice.classList.add("hidden");
+
+  const payload = {
+    title,
+    author,
+    genre,
+    year,
+    page_count:pageCount,
+    publisher:String(fd.get("publisher") || "").trim() || null,
+    language:language || null,
+    isbn:String(fd.get("isbn") || "").trim() || null,
+    series_name:String(fd.get("seriesName") || "").trim() || null,
+    series_number:seriesNumber,
+    status:String(fd.get("status") || "owned"),
+    condition:String(fd.get("condition") || "good"),
+    shelf_location:String(fd.get("shelfLocation") || "").trim() || null,
+    cover_url:coverUrl || null,
+    description:String(fd.get("description") || "").trim() || null,
+    notes:String(fd.get("notes") || "").trim() || null,
+    updated_at:new Date().toISOString()
+  };
+
+  try {
+    const result = id
+      ? await db.from("physical_books").update(payload).eq("id",id)
+      : await db.from("physical_books").insert({...payload,created_by:adminUser.id});
+    if (result.error) throw result.error;
+    resetPhysicalBookForm();
+    await loadPhysicalBooks();
+    setNotice(notice,id ? "ფიზიკური წიგნის მონაცემები განახლდა." : "ფიზიკური წიგნი წარმატებით დაემატა.");
+  } catch (error) {
+    const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
+      String(error?.message || "").toLowerCase().includes("physical_books");
+    setNotice(notice,missingTable
+      ? `შესანახად ჯერ გაუშვი Supabase მიგრაცია: ${PHYSICAL_BOOK_MIGRATION}.`
+      : "ფიზიკური წიგნის შენახვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"),true);
+    console.error("Physical book could not be saved:",error);
+  } finally {
+    submit.disabled = false;
+    submit.textContent = oldText;
+  }
+}
+
+async function deletePhysicalBook(id) {
+  if (!isAdmin || !adminUser || !db) return;
+  const book = physicalBooks.find(item => String(item.id) === String(id));
+  if (!book) return;
+  if (!window.confirm("წავშალო „" + book.title + "“ შენი ფიზიკური წიგნების სიიდან?")) return;
+  const notice = document.querySelector("#physicalBooksNotice");
+  try {
+    const {error} = await db.from("physical_books").delete().eq("id",id);
+    if (error) throw error;
+    await loadPhysicalBooks();
+    setNotice(notice,"ფიზიკური წიგნი წაიშალა.");
+  } catch (error) {
+    setNotice(notice,"ფიზიკური წიგნის წაშლა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"),true);
+  }
+}
+
 function closeAdminBookEditor(options = {}) {
   const panel = document.querySelector("#adminBookEditPanel");
   const list = document.querySelector("#adminBookList");
@@ -3472,6 +3776,19 @@ document.querySelector("#collectionAdminList").addEventListener("click",event=>{
   const remove=event.target.closest("[data-delete-collection]");
   if(remove)void deleteCollection(remove.dataset.deleteCollection);
 });
+
+document.querySelector("#physicalBookForm").addEventListener("submit",savePhysicalBook);
+document.querySelector("#physicalBookFormReset").addEventListener("click",resetPhysicalBookForm);
+document.querySelector("#physicalBooksRefresh").addEventListener("click",loadPhysicalBooks);
+document.querySelector("#physicalBookGenre").addEventListener("change",togglePhysicalBookCustomFields);
+document.querySelector("#physicalBookLanguage").addEventListener("change",togglePhysicalBookCustomFields);
+document.querySelector("#physicalBooksList").addEventListener("click",event=>{
+  const edit=event.target.closest("[data-physical-edit]");
+  if(edit){editPhysicalBook(edit.dataset.physicalEdit);return;}
+  const remove=event.target.closest("[data-physical-delete]");
+  if(remove)void deletePhysicalBook(remove.dataset.physicalDelete);
+});
+
 document.querySelector("#myShelfDialog").addEventListener("click",event=>{
   const tab=event.target.closest("[data-shelf-tab]");if(tab){currentShelfFilter=tab.dataset.shelfTab;renderMyShelf();return;}
   const remove=event.target.closest("[data-remove-shelf]");if(remove){saveShelfStatus(remove.dataset.removeShelf,"");return;}
