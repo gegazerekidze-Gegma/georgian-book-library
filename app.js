@@ -3095,7 +3095,24 @@ async function useBookMetadata(index) {
 
 function renderAdminBooks() {
   const list = document.querySelector("#adminBookList");
-  list.innerHTML = books.map(book => `
+  const searchInput = document.querySelector("#adminBookSearch");
+  const query = String(searchInput?.value || "").trim().toLocaleLowerCase("ka");
+  const filteredBooks = books.filter(book => {
+    const searchableText = [
+      book.title, book.author, book.genre, book.seriesName,
+      book.seriesNumber, book.year, book.publisher, book.isbn
+    ].filter(value => value !== null && value !== undefined && String(value).trim() !== "")
+      .join(" ").toLocaleLowerCase("ka");
+    return !query || searchableText.includes(query);
+  });
+  const count = document.querySelector("#adminBookSearchCount");
+  if (count) {
+    count.textContent = query
+      ? `ნაპოვნია ${filteredBooks.length} / ${books.length} წიგნი`
+      : `სულ ${books.length} წიგნი`;
+  }
+
+  list.innerHTML = filteredBooks.map(book => `
     <div class="admin-book-row">
       ${book.coverUrl
         ? `<img class="mini-cover" src="${escapeHtml(book.coverUrl)}" alt="">`
@@ -3108,7 +3125,9 @@ function renderAdminBooks() {
           ? '<span class="admin-delete-prompt">დარწმუნებული ხარ?</span><button class="danger" data-delete-confirm="${escapeHtml(book.id)}">დიახ, წაშლა</button><button data-delete-cancel>გაუქმება</button>'
           : '<button class="danger" data-delete="${escapeHtml(book.id)}">წაშლა</button>'}
       </div>
-    </div>`).join("") || '<p class="muted">ჯერ წიგნები არ არის დამატებული.</p>';
+    </div>`).join("") || (query
+      ? '<p class="muted">ამ ძიებით წიგნი ვერ მოიძებნა.</p>'
+      : '<p class="muted">ჯერ წიგნები არ არის დამატებული.</p>');
 
   list.querySelectorAll("[data-edit]").forEach(button =>
     button.addEventListener("click", () => editBook(button.dataset.edit))
@@ -3126,6 +3145,11 @@ function renderAdminBooks() {
     button.addEventListener("click", () => togglePublished(button.dataset.publish))
   );
 }
+
+document.querySelector("#adminBookSearch")?.addEventListener("input", () => {
+  pendingDeleteBookId = null;
+  renderAdminBooks();
+});
 
 
 const PHYSICAL_BOOK_MIGRATION = "20261206_add_physical_books.sql";
@@ -3323,9 +3347,11 @@ async function savePhysicalBook(event) {
 
 function closeAdminBookEditor(options = {}) {
   const panel = document.querySelector("#adminBookEditPanel");
+  const listArea = document.querySelector("#adminBookListArea");
   const list = document.querySelector("#adminBookList");
-  if (!panel || !list) return;
+  if (!panel || !listArea || !list) return;
   panel.classList.add("hidden");
+  listArea.classList.remove("hidden");
   list.classList.remove("hidden");
   if (options.reset !== false) {
     document.querySelector("#editBookForm")?.reset();
@@ -3376,7 +3402,7 @@ async function editBook(id) {
   document.querySelector("#editBookTranslationNotice").classList.add("hidden");
   document.querySelector("#editBookDescriptionNotice").classList.add("hidden");
   document.querySelector("#editBookDescriptionSource").textContent = "";
-  document.querySelector("#adminBookList").classList.add("hidden");
+  document.querySelector("#adminBookListArea").classList.add("hidden");
   const editPanel = document.querySelector("#adminBookEditPanel");
   editPanel.classList.remove("hidden");
   editPanel.scrollIntoView({behavior:"smooth", block:"start"});
