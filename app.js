@@ -22,6 +22,8 @@ let activeAuthor = "";
 let activeFormat = "";
 let activeYear = "";
 let activeSort = "latest";
+let currentCatalogPage = 1;
+const CATALOG_PAGE_SIZE = 6;
 let bookRatingSummaries = new Map();
 let authorsPanelEnabled = true;
 let authorsPanelSettingAvailable = true;
@@ -272,6 +274,45 @@ function renderCatalogControls(visibleBooks) {
   }
 }
 
+function renderCatalogPagination(totalItems) {
+  const pagination = document.querySelector("#catalogPagination");
+  if (!pagination) return;
+  const totalPages = Math.ceil(totalItems / CATALOG_PAGE_SIZE);
+  currentCatalogPage = Math.max(1, Math.min(currentCatalogPage, Math.max(1,totalPages)));
+
+  if (totalPages <= 1) {
+    pagination.innerHTML = "";
+    pagination.classList.add("hidden");
+    return;
+  }
+
+  const pages = [...new Set([
+    1,
+    totalPages,
+    currentCatalogPage - 1,
+    currentCatalogPage,
+    currentCatalogPage + 1
+  ].filter(page => page >= 1 && page <= totalPages))].sort((a,b) => a-b);
+
+  const pageItems = [];
+  pages.forEach((page,index) => {
+    if (index && page - pages[index - 1] > 1) {
+      pageItems.push('<span class="catalog-pagination-ellipsis" aria-hidden="true">…</span>');
+    }
+    pageItems.push(`<button class="catalog-page-number ${page===currentCatalogPage?"active":""}"
+      type="button" data-catalog-page="${page}" ${page===currentCatalogPage?'aria-current="page"':""}
+      aria-label="გვერდი ${page}">${page}</button>`);
+  });
+
+  pagination.innerHTML = `
+    <button class="catalog-page-arrow" type="button" data-catalog-page="${currentCatalogPage-1}"
+      ${currentCatalogPage===1?"disabled":""} aria-label="წინა გვერდი">← წინა</button>
+    <div class="catalog-page-numbers">${pageItems.join("")}</div>
+    <button class="catalog-page-arrow" type="button" data-catalog-page="${currentCatalogPage+1}"
+      ${currentCatalogPage===totalPages?"disabled":""} aria-label="შემდეგი გვერდი">შემდეგი →</button>`;
+  pagination.classList.remove("hidden");
+}
+
 function render() {
   renderHeroPosters();
   renderCollectionCards();
@@ -304,7 +345,11 @@ function render() {
     return newestFirst(a,b);
   });
 
-  grid.innerHTML = filtered.map(book => `
+  const totalPages = Math.ceil(filtered.length / CATALOG_PAGE_SIZE);
+  currentCatalogPage = Math.max(1, Math.min(currentCatalogPage, Math.max(1,totalPages)));
+  const pageStart = (currentCatalogPage - 1) * CATALOG_PAGE_SIZE;
+  const pageBooks = filtered.slice(pageStart,pageStart + CATALOG_PAGE_SIZE);
+  grid.innerHTML = pageBooks.map(book => `
     <article class="book-card" data-id="${escapeHtml(book.id)}">
       ${cover(book)}
       <div class="book-info">
@@ -324,6 +369,7 @@ function render() {
 
   document.querySelector("#count").textContent = `${filtered.length} წიგნი`;
   document.querySelector("#empty").classList.toggle("hidden", filtered.length !== 0);
+  renderCatalogPagination(filtered.length);
 
   const activeFilter = document.querySelector("#activeFilter");
   const activeLabels = [];
@@ -3277,6 +3323,7 @@ filters.addEventListener("click", event => {
   if (!button) return;
   activeGenre = button.dataset.genre;
   activeAuthor = "";
+  currentCatalogPage = 1;
   render();
 });
 
@@ -3307,6 +3354,7 @@ grid.addEventListener("click", event => {
     activeGenre = genreButton.dataset.genreFilter;
     activeAuthor = "";
     search.value = "";
+    currentCatalogPage = 1;
     render();
     return;
   }
@@ -3321,22 +3369,38 @@ document.querySelector("#activeFilter").addEventListener("click", event => {
   activeAuthor = "";
   activeFormat = "";
   activeYear = "";
+  currentCatalogPage = 1;
   search.value = "";
   render();
 });
 document.querySelector("#sortBooks").addEventListener("change", event => {
   activeSort = event.currentTarget.value || "latest";
+  currentCatalogPage = 1;
   render();
 });
 document.querySelector("#filterFormat").addEventListener("change", event => {
   activeFormat = event.currentTarget.value || "";
+  currentCatalogPage = 1;
   render();
 });
 document.querySelector("#filterYear").addEventListener("change", event => {
   activeYear = event.currentTarget.value || "";
+  currentCatalogPage = 1;
   render();
 });
-search.addEventListener("input", render);
+search.addEventListener("input", () => {
+  currentCatalogPage = 1;
+  render();
+});
+document.querySelector("#catalogPagination").addEventListener("click", event => {
+  const button = event.target.closest("[data-catalog-page]");
+  if (!button || button.disabled) return;
+  const nextPage = Number(button.dataset.catalogPage);
+  if (!Number.isInteger(nextPage) || nextPage < 1) return;
+  currentCatalogPage = nextPage;
+  render();
+  document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
+});
 document.querySelector("#adminOpen").addEventListener("click", openAdminPanel);
 document.querySelector("#adminBackToSite").addEventListener("click", () => {
   window.location.assign("/");
