@@ -19,6 +19,7 @@
     <div class="topbar-actions">
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
       <button class="outline-btn hidden" id="myShelfOpen" type="button">ჩემი თარო</button>
+      <button class="outline-btn hidden" id="favoriteAuthorsOpen" type="button">♡ ჩემი ავტორები</button>
       <button class="outline-btn" id="userAccountOpen">შესვლა / რეგისტრაცია</button>
       <button class="outline-btn hidden" id="adminOpen">⚙ ადმინ პანელი</button>
       <button class="outline-btn hidden" id="adminBackToSite" type="button">← საიტზე დაბრუნება</button>
@@ -42,6 +43,22 @@
         <div class="hero-posters-caption">ბოლოს დამატებული სამი წიგნი</div>
 
       </div>
+    </section>
+
+    <section id="collectionsSection" class="curated-section hidden" aria-labelledby="collectionsHeading">
+      <div class="curated-section-heading">
+        <div><div class="eyebrow">GegaEbooks-ის არჩევანი</div><h2 id="collectionsHeading">თემატური კოლექციები</h2></div>
+        <p>შეარჩიე განწყობა და აღმოაჩინე ახალი ისტორიები.</p>
+      </div>
+      <div id="collectionsGrid" class="collection-grid"></div>
+    </section>
+
+    <section id="favoriteAuthorFeedSection" class="curated-section hidden" aria-labelledby="favoriteAuthorFeedHeading">
+      <div class="curated-section-heading">
+        <div><div class="eyebrow">შენი არჩევანი</div><h2 id="favoriteAuthorFeedHeading">შენი საყვარელი ავტორები</h2></div>
+        <p>ახალი აღმოჩენები იმ ავტორებისგან, რომლებიც მოგწონს.</p>
+      </div>
+      <div id="favoriteAuthorFeed" class="book-grid"></div>
     </section>
 
     <section class="catalog section" id="catalog">
@@ -153,6 +170,15 @@
     <div id="myShelfContent" class="my-shelf-content"></div>
   </dialog>
 
+  <dialog id="favoriteAuthorsDialog" class="dialog favorite-authors-dialog">
+    <button class="close" data-close="favoriteAuthorsDialog" type="button" aria-label="დახურვა">×</button>
+    <div class="eyebrow">პირადი არჩევანი</div>
+    <h2>საყვარელი ავტორები<span class="accent">.</span></h2>
+    <p class="muted">მონიშნე ავტორები, რომელთა წიგნების სიახლეებიც მთავარ გვერდზე გამოჩნდება.</p>
+    <div id="favoriteAuthorsList" class="favorite-authors-list"></div>
+    <div id="favoriteAuthorsNotice" class="notice hidden" role="status"></div>
+  </dialog>
+
   <section id="adminDialog" class="admin-page admin-dialog hidden">
     <div class="eyebrow">ადმინისტრატორის ხელსაწყო</div>
     <h2>ბიბლიოთეკის მართვა<span class="accent">.</span></h2>
@@ -178,6 +204,7 @@
         <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
         <button type="button" class="admin-tab" data-tab="users">მომხმარებლები</button>
         <button type="button" class="admin-tab" data-tab="stats">სტატისტიკა</button>
+        <button type="button" class="admin-tab" data-tab="collections">კოლექციები</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
       <section id="adminManage" class="admin-pane">
@@ -390,6 +417,27 @@
           <label class="publish-label"><input name="isPublished" type="checkbox" checked> დაუყოვნებლივ გამოქვეყნება</label>
           <button class="primary-btn full" type="submit">წიგნის დამატება <span>↗</span></button>
         </form>
+      </section>
+      <section id="adminCollections" class="admin-pane hidden">
+        <div class="admin-stats-section-heading">
+          <h3>თემატური კოლექციების მართვა</h3>
+          <span>შექმენი კოლექცია და მიუთითე, რომელი წიგნები გამოჩნდეს მასში.</span>
+        </div>
+        <form id="collectionForm" class="collection-admin-form">
+          <input id="collectionId" type="hidden">
+          <label>კოლექციის სახელი<input id="collectionTitle" type="text" required maxlength="90" placeholder="მაგ. ფენტეზის სამყაროები"></label>
+          <label>მოკლე აღწერა<textarea id="collectionDescription" rows="3" maxlength="320" placeholder="რამდენიმე სიტყვა კოლექციის შესახებ"></textarea></label>
+          <div class="collection-admin-books-heading"><b>კოლექციაში შესატანი წიგნები</b><small>მონიშნე ერთი ან რამდენიმე გამოქვეყნებული წიგნი.</small></div>
+          <div id="collectionBookChoices" class="collection-book-choices"></div>
+          <label class="publish-label"><input id="collectionPublished" type="checkbox" checked> კოლექციის მთავარ გვერდზე გამოჩენა</label>
+          <div class="edit-actions">
+            <button id="collectionFormReset" class="secondary-btn" type="button">გასუფთავება</button>
+            <button class="primary-btn" type="submit">კოლექციის შენახვა ↗</button>
+          </div>
+        </form>
+        <div id="collectionNotice" class="notice hidden" role="status"></div>
+        <div class="admin-stats-section-heading"><h3>შექმნილი კოლექციები</h3></div>
+        <div id="collectionAdminList" class="collection-admin-list"></div>
       </section>
       <section id="adminSettings" class="admin-pane hidden">
         <div class="setting-row">
