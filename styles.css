@@ -3525,3 +3525,9 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     font-size: 8px;
   }
 }
+
+
+/* Give the genre chips a little more breathing room below the header divider. */
+.catalog .filters {
+  margin-top: 16px !important;
+}
