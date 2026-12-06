@@ -251,3 +251,40 @@
     flex: 1;
   }
 }
+
+
+/* Physical book details expand inside the selected list item. */
+.physical-book-inline-details {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid rgba(161, 141, 101, .28);
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(34, 29, 37, .92), rgba(18, 20, 25, .96));
+}
+.physical-book-inline-details.hidden {
+  display: none;
+}
+.physical-book-inline-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.physical-book-inline-details-head .eyebrow {
+  margin: 0;
+}
+.physical-book-inline-details .physical-book-details-layout {
+  padding-top: 8px;
+}
+@media (max-width: 650px) {
+  .physical-book-inline-details {
+    padding: 13px;
+  }
+  .physical-book-inline-details-head {
+    align-items: flex-start;
+  }
+  .physical-book-inline-details-head .secondary-btn {
+    flex: 0 0 auto;
+  }
+}
