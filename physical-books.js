@@ -143,7 +143,14 @@
       item.classList.add("hidden");
       item.innerHTML = "";
     });
-    if (wasOpen) return;
+    if (wasOpen) {
+      list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("hidden"));
+      return;
+    }
+
+    list.querySelectorAll("[data-physical-book-row]").forEach(item => {
+      item.classList.toggle("hidden", item !== row);
+    });
 
     let coverMarkup = '<div class="physical-book-cover-placeholder">✦</div>';
     if (book.cover_url) {
@@ -258,6 +265,7 @@
       const panel = closeDetails.closest("[data-physical-details]");
       panel?.classList.add("hidden");
       if (panel) panel.innerHTML = "";
+      list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("hidden"));
       return;
     }
     const view = event.target.closest("[data-physical-view]");
