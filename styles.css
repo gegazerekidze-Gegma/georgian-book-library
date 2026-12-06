@@ -3856,3 +3856,14 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     max-width: 175px;
   }
 }
+
+
+/* Separate signed-in user logout control in the top navigation. */
+.topbar-logout {
+  white-space: nowrap;
+  border-color: rgba(189, 202, 134, .34);
+}
+.topbar-logout:hover {
+  border-color: rgba(189, 202, 134, .72);
+  color: #dce5ad;
+}
