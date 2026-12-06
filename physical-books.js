@@ -80,18 +80,6 @@
         } catch {}
       }
 
-      const details = [
-        book.genre,
-        book.year,
-        book.page_count ? String(book.page_count) + " გვ." : "",
-        book.publisher,
-        book.language,
-        book.series_name
-          ? "სერია: " + book.series_name + (book.series_number ? " · №" + book.series_number : "")
-          : "",
-        book.shelf_location ? "ადგილი: " + book.shelf_location : ""
-      ].filter(Boolean).map(escapeHtml).join(" · ");
-
       const bookId = escapeHtml(book.id);
       const editUrl = "/?admin=1&tab=physical&editPhysical=" + encodeURIComponent(String(book.id));
       const clickableCover = `<button class="physical-book-open-cover" type="button" data-physical-view="${bookId}" aria-label="გახსენი ${escapeHtml(book.title)}">${coverMarkup}</button>`;
@@ -100,12 +88,6 @@
         <div class="physical-book-main">
           <button class="physical-book-open-title" type="button" data-physical-view="${bookId}"><b>${escapeHtml(book.title)}</b></button>
           <small>${escapeHtml(book.author)}</small>
-          <span class="physical-book-details">${details}</span>
-          <div class="physical-book-badges">
-            <span>${escapeHtml(STATUS_LABELS[book.status] || book.status || "სტატუსი არ არის")}</span>
-            <span>${escapeHtml(CONDITION_LABELS[book.condition] || book.condition || "მდგომარეობა არ არის")}</span>
-          </div>
-          ${book.notes ? `<p>${escapeHtml(book.notes)}</p>` : ""}
         </div>
         <div class="physical-book-actions">
           <button type="button" data-physical-view="${bookId}">ნახვა</button>
