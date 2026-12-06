@@ -3531,3 +3531,31 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 .catalog .filters {
   margin-top: 16px !important;
 }
+
+
+/* Keep both catalog side panels pinned to the viewport while browsing. */
+@media (min-width: 761px) {
+  .catalog-sidebars {
+    position: fixed;
+    top: 96px;
+    right: 10vw;
+    width: 248px;
+    max-height: calc(100vh - 116px);
+    z-index: 6;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1050px) {
+  .catalog-sidebars {
+    width: 220px;
+  }
+}
+
+@media (max-width: 760px) {
+  .catalog-sidebars {
+    position: static;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}
