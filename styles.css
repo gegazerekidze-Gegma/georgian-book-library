@@ -3280,3 +3280,85 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     width: 100%;
   }
 }
+
+
+/* Catalog pagination: six books per page with compact, accessible controls. */
+.catalog-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 34px 0 12px;
+  padding: 18px 0 8px;
+  border-top: 1px solid var(--line);
+}
+.catalog-page-numbers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.catalog-page-number,
+.catalog-page-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid rgba(161, 141, 101, .27);
+  border-radius: 6px;
+  background: rgba(25, 26, 32, .88);
+  color: #d2cbc3;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease;
+}
+.catalog-page-number:hover,
+.catalog-page-arrow:not(:disabled):hover {
+  border-color: rgba(189, 202, 134, .68);
+  color: var(--lime);
+}
+.catalog-page-number.active {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: #171a12;
+  font-weight: 800;
+}
+.catalog-page-arrow {
+  gap: 6px;
+  padding-inline: 12px;
+}
+.catalog-page-arrow:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+.catalog-pagination-ellipsis {
+  padding: 0 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 520px) {
+  .catalog-pagination {
+    gap: 6px;
+    margin-top: 25px;
+  }
+  .catalog-page-numbers {
+    gap: 4px;
+  }
+  .catalog-page-number,
+  .catalog-page-arrow {
+    min-width: 32px;
+    min-height: 34px;
+    padding: 6px 8px;
+    font-size: 10px;
+  }
+  .catalog-page-arrow {
+    font-size: 0;
+  }
+  .catalog-page-arrow:first-child::first-letter {
+    font-size: 10px;
+  }
+}
