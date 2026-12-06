@@ -41,6 +41,31 @@
     <div id="physicalBooksList" class="physical-books-list" aria-live="polite"></div>
   </main>
 
+  <dialog id="physicalBookDetailsDialog" class="dialog physical-book-details-dialog" aria-labelledby="physicalBookDetailsTitle">
+    <button id="physicalBookDetailsClose" class="close" type="button" aria-label="დეტალების დახურვა">×</button>
+    <div class="eyebrow">პირადი კოლექცია · წიგნის მონაცემები</div>
+    <div class="physical-book-details-layout">
+      <div id="physicalBookDetailsCover" class="physical-book-details-cover"></div>
+      <div class="physical-book-details-main">
+        <h2 id="physicalBookDetailsTitle"></h2>
+        <p id="physicalBookDetailsAuthor" class="physical-book-details-author"></p>
+        <div id="physicalBookDetailsMeta" class="physical-book-details-meta"></div>
+      </div>
+    </div>
+    <section id="physicalBookDescriptionSection" class="physical-book-details-section hidden">
+      <h3>აღწერა</h3>
+      <p id="physicalBookDetailsDescription"></p>
+    </section>
+    <section id="physicalBookNotesSection" class="physical-book-details-section hidden">
+      <h3>პირადი შენიშვნები</h3>
+      <p id="physicalBookDetailsNotes"></p>
+    </section>
+    <div class="physical-book-details-actions">
+      <a id="physicalBookDetailsEdit" class="secondary-btn" href="#">რედაქტირება ↗</a>
+      <button id="physicalBookDetailsCloseBottom" class="secondary-btn" type="button">დახურვა</button>
+    </div>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="physical-books.js"></script>
