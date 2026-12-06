@@ -244,7 +244,20 @@
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
       <section id="adminManage" class="admin-pane">
-        <div id="adminBookList" class="admin-book-list"></div>
+        <div id="adminBookListArea" class="admin-book-list-area">
+          <div class="admin-book-search">
+            <div class="admin-book-search-copy">
+              <label for="adminBookSearch">წიგნის ძებნა</label>
+              <span>მოძებნე სათაურით, ავტორით, ჟანრით ან სერიით</span>
+            </div>
+            <div class="admin-book-search-field">
+              <input id="adminBookSearch" type="search" autocomplete="off"
+                placeholder="ჩაწერე წიგნის ან ავტორის სახელი..." aria-label="წიგნის ძებნა">
+            </div>
+            <span id="adminBookSearchCount" class="admin-book-search-count" aria-live="polite"></span>
+          </div>
+          <div id="adminBookList" class="admin-book-list"></div>
+        </div>
         <section id="adminBookEditPanel" class="admin-book-edit-panel hidden">
           <div class="admin-edit-heading">
             <div>
