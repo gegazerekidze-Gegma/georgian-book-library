@@ -3533,23 +3533,14 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 }
 
 
-/* Keep the side panels alongside the catalog and stop them at the catalog boundary. */
-@media (min-width: 761px) {
-  .catalog-sidebars {
-    position: sticky;
-    top: 96px;
-    right: auto;
-    width: auto;
-    max-height: calc(100vh - 116px);
-    z-index: 2;
-  }
-}
-
-@media (max-width: 760px) {
-  .catalog-sidebars {
-    position: static;
-    width: auto;
-    max-height: none;
-    overflow: visible;
-  }
+/* Keep the side panels in the right catalog column without following page scroll. */
+.catalog-sidebars {
+  position: static;
+  top: auto;
+  right: auto;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  align-self: start;
+  z-index: auto;
 }
