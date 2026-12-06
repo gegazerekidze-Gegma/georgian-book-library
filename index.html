@@ -215,10 +215,10 @@
             </label>
             <div class="book-metadata-fields">
               <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1"></label>
-              <label>გამოცემის ზუსტი თარიღი<input name="publishedDate" type="text"></label>
+              <input name="publishedDate" type="hidden">
               <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1"></label>
               <label>გამომცემლობა<input name="publisher" type="text"></label>
-              <label>ISBN<input name="isbn" type="text"></label>
+              <input name="isbn" type="hidden">
               <label>გამოცემის ენა<input name="language" type="text"></label>
             </div>
             <div class="book-series-fields">
@@ -357,10 +357,10 @@
           <label>ჟანრი<select name="genre"><option>ფანტასტიკა</option><option>ფენტეზი</option><option>მისტიკა</option><option>შემეცნებითი</option><option>დეტექტივი</option><option>დრამა</option><option>შემეცნებითი ფანტასტიკა</option><option>სხვა</option></select></label>
           <div class="book-metadata-fields">
             <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1" placeholder="მაგ. 2024"></label>
-            <label>გამოცემის ზუსტი თარიღი<input name="publishedDate" type="text" placeholder="მაგ. 2024-05-12 ან 2024"></label>
+            <input name="publishedDate" type="hidden">
             <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1" placeholder="მაგ. 320"></label>
             <label>გამომცემლობა<input name="publisher" type="text" placeholder="გამომცემლობა"></label>
-            <label>ISBN<input name="isbn" type="text" placeholder="ISBN-10 ან ISBN-13"></label>
+            <input name="isbn" type="hidden">
             <label>გამოცემის ენა<input name="language" type="text" placeholder="მაგ. English ან ka"></label>
           </div>
           <div class="book-series-fields">
