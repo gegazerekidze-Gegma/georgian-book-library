@@ -3775,3 +3775,17 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     flex: 1;
   }
 }
+
+
+/* Quick entry to the private physical-books panel for administrator accounts. */
+.topbar-physical-books {
+  white-space: nowrap;
+  padding-inline: 11px;
+  font-size: 10px;
+}
+@media (max-width: 760px) {
+  .topbar-physical-books {
+    padding-inline: 7px;
+    font-size: 9px;
+  }
+}
