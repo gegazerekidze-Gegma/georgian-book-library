@@ -27,23 +27,6 @@
   </header>
 
   <main>
-    <section class="hero">
-      <div class="hero-copy">
-        
-        <h1>გადაშალე<br><em>გაემგზავრე</em><br>აღმოაჩინე</h1>
-        <p>აღმოაჩინე საინტერესო ისტორიები, წაიკითხე ონლაინ</p>
-      </div>
-      <div class="hero-art" aria-label="წიგნების ყდები">
-        <div class="glow"></div>
-        <div class="hero-posters" id="heroPosters" aria-label="ბოლო სამი გამოქვეყნებული წიგნი">
-          <div class="hero-poster hero-poster--left" id="heroPosterLeft" role="img" aria-label="უახლესი წიგნი"></div>
-          <div class="hero-poster hero-poster--center" id="heroPosterCenter" role="img" aria-label="მეორე უახლესი წიგნი"></div>
-          <div class="hero-poster hero-poster--right" id="heroPosterRight" role="img" aria-label="მესამე უახლესი წიგნი"></div>
-        </div>
-        <div class="hero-posters-caption">ბოლოს დამატებული სამი წიგნი</div>
-
-      </div>
-    </section>
 
     <section id="favoriteAuthorFeedSection" class="curated-section hidden" aria-labelledby="favoriteAuthorFeedHeading">
       <div class="curated-section-heading">
@@ -83,6 +66,15 @@
             <nav id="catalogPagination" class="catalog-pagination hidden" aria-label="კატალოგის გვერდები"></nav>
           </div>
 
+          <div class="catalog-sidebars">
+            <aside class="latest-books-sidebar" id="latestBooksSidebar" aria-labelledby="latestBooksHeading">
+              <div class="latest-books-heading">
+                <div class="eyebrow">GegaEbooks</div>
+                <h2 id="latestBooksHeading">ბოლოს დამატებული 3 წიგნი</h2>
+              </div>
+              <div class="latest-books-list" id="latestBooksList"></div>
+            </aside>
+
           <aside class="authors-sidebar hidden" id="authorsSidebar" aria-labelledby="authorsHeading">
             <details class="authors-dropdown" id="authorsDropdown">
               <summary class="authors-sidebar-heading">
@@ -100,6 +92,7 @@
               </div>
             </details>
           </aside>
+          </div>
         </div>
       </div>
 
