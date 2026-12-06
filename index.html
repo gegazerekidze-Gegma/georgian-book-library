@@ -239,6 +239,7 @@
         <button type="button" class="admin-tab" data-tab="stats">სტატისტიკა</button>
         <button type="button" class="admin-tab" data-tab="reports">შეტყობინებები</button>
         <button type="button" class="admin-tab" data-tab="collections">კოლექციები</button>
+        <button type="button" class="admin-tab" data-tab="physical">ჩემი ფიზიკური წიგნები</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
       <section id="adminManage" class="admin-pane">
@@ -484,6 +485,123 @@
         <div id="collectionNotice" class="notice hidden" role="status"></div>
         <div class="admin-stats-section-heading"><h3>შექმნილი კოლექციები</h3></div>
         <div id="collectionAdminList" class="collection-admin-list"></div>
+      </section>
+      <section id="adminPhysical" class="admin-pane hidden">
+        <div class="physical-books-heading">
+          <div>
+            <div class="eyebrow">პირადი კოლექცია</div>
+            <h3>ჩემი ფიზიკური წიგნები</h3>
+            <p class="muted">ეს სია მხოლოდ ადმინისტრატორისთვისაა ხილული და საჯარო კატალოგში არ გამოჩნდება.</p>
+          </div>
+          <button id="physicalBooksRefresh" class="secondary-btn" type="button">განახლება ↻</button>
+        </div>
+        <div id="physicalBooksNotice" class="notice hidden" role="status"></div>
+        <form id="physicalBookForm" class="physical-book-form">
+          <input name="id" type="hidden">
+          <div class="physical-form-title">
+            <b id="physicalBookFormHeading">ფიზიკური წიგნის დამატება</b>
+            <span class="muted">სათაური და ავტორი სავალდებულოა. დანარჩენი მონაცემები სურვილისამებრ შეავსე.</span>
+          </div>
+          <div class="physical-form-grid">
+            <label class="physical-field-wide">წიგნის სათაური
+              <input name="title" type="text" required maxlength="240" placeholder="მაგ. ლომი, კუდიანი და გარდერობი">
+            </label>
+            <label>ავტორი
+              <input name="author" type="text" required maxlength="180" placeholder="ავტორის სახელი">
+            </label>
+            <label>ჟანრი
+              <select id="physicalBookGenre" name="genre" required>
+                <option value="ფანტასტიკა">ფანტასტიკა</option>
+                <option value="ფენტეზი">ფენტეზი</option>
+                <option value="მისტიკა">მისტიკა</option>
+                <option value="დეტექტივი">დეტექტივი</option>
+                <option value="დრამა">დრამა</option>
+                <option value="საშინელებათა">საშინელებათა</option>
+                <option value="სათავგადასავლო">სათავგადასავლო</option>
+                <option value="რომანტიკა">რომანტიკა</option>
+                <option value="ისტორიული">ისტორიული</option>
+                <option value="შემეცნებითი">შემეცნებითი</option>
+                <option value="შემეცნებითი ფანტასტიკა">შემეცნებითი ფანტასტიკა</option>
+                <option value="ბიოგრაფია">ბიოგრაფია</option>
+                <option value="კლასიკა">კლასიკა</option>
+                <option value="პოეზია">პოეზია</option>
+                <option value="__other__">სხვა ჟანრი...</option>
+              </select>
+            </label>
+            <label id="physicalGenreCustomWrap" class="physical-custom-field hidden">ჟანრის სახელი
+              <input name="genreCustom" type="text" maxlength="80" placeholder="ჩაწერე საკუთარი ჟანრი">
+            </label>
+            <label>წიგნის სტატუსი
+              <select name="status">
+                <option value="owned">ჩემს თაროზეა</option>
+                <option value="to_read">წასაკითხია</option>
+                <option value="reading">ვკითხულობ</option>
+                <option value="read">წაკითხულია</option>
+                <option value="lent">სხვას ვათხოვე</option>
+                <option value="borrowed">ნათხოვარი მაქვს</option>
+              </select>
+            </label>
+            <label>ფიზიკური მდგომარეობა
+              <select name="condition">
+                <option value="new">ახალი</option>
+                <option value="like_new">თითქმის ახალი</option>
+                <option value="good" selected>კარგი</option>
+                <option value="worn">ნახმარი</option>
+                <option value="damaged">დაზიანებული</option>
+              </select>
+            </label>
+            <label>გამოცემის წელი
+              <input name="year" type="number" min="1" max="9999" step="1" placeholder="მაგ. 2024">
+            </label>
+            <label>გვერდების რაოდენობა
+              <input name="pageCount" type="number" min="1" step="1" placeholder="მაგ. 320">
+            </label>
+            <label>გამომცემლობა
+              <input name="publisher" type="text" maxlength="160" placeholder="გამომცემლობა">
+            </label>
+            <label>გამოცემის ენა
+              <select name="language" id="physicalBookLanguage">
+                <option value="ქართული">ქართული</option>
+                <option value="ინგლისური">ინგლისური</option>
+                <option value="რუსული">რუსული</option>
+                <option value="სხვა">სხვა ენა...</option>
+              </select>
+            </label>
+            <label id="physicalLanguageCustomWrap" class="physical-custom-field hidden">ენის დასახელება
+              <input name="languageCustom" type="text" maxlength="80" placeholder="ჩაწერე ენა">
+            </label>
+            <label>ISBN
+              <input name="isbn" type="text" maxlength="32" placeholder="ISBN">
+            </label>
+            <label>წიგნების სერია
+              <input name="seriesName" type="text" maxlength="160" placeholder="მაგ. ნარნიის ქრონიკები">
+            </label>
+            <label>სერიაში რიგითი ნომერი
+              <input name="seriesNumber" type="number" min="1" step="1" placeholder="მაგ. 2">
+            </label>
+            <label>თაროს / შენახვის ადგილი
+              <input name="shelfLocation" type="text" maxlength="120" placeholder="მაგ. მისაღები ოთახი · თარო 2">
+            </label>
+            <label class="physical-field-wide">ყდის სურათის ბმული
+              <input name="coverUrl" type="url" maxlength="1000" placeholder="https://...">
+            </label>
+            <label class="physical-field-wide">აღწერა
+              <textarea name="description" rows="3" maxlength="3000" placeholder="წიგნის მოკლე აღწერა (არასავალდებულო)"></textarea>
+            </label>
+            <label class="physical-field-wide">პირადი შენიშვნები
+              <textarea name="notes" rows="3" maxlength="3000" placeholder="მაგ. როდის იყიდე, ვისგან, რა უნდა გახსოვდეს..."></textarea>
+            </label>
+          </div>
+          <div class="physical-form-actions">
+            <button id="physicalBookFormReset" class="secondary-btn" type="button">გასუფთავება</button>
+            <button id="physicalBookSubmit" class="primary-btn" type="submit">ფიზიკური წიგნის შენახვა ↗</button>
+          </div>
+        </form>
+        <div class="physical-list-heading">
+          <h3>ჩემი ფიზიკური ბიბლიოთეკა</h3>
+          <span id="physicalBooksCount" class="muted">0 წიგნი</span>
+        </div>
+        <div id="physicalBooksList" class="physical-books-list"></div>
       </section>
       <section id="adminSettings" class="admin-pane hidden">
         <div class="setting-row">
