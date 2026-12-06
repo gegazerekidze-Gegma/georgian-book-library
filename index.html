@@ -56,6 +56,23 @@
     <section class="catalog section" id="catalog">
       <div id="catalogBrowse">
         <div class="filters" id="filters"></div>
+        <div class="catalog-control-bar" aria-label="წიგნების დალაგება და ფილტრები">
+          <label class="catalog-control">დალაგება
+            <select id="sortBooks">
+              <option value="latest">ბოლოს დამატებული</option>
+              <option value="rating">მაღალი შეფასება</option>
+              <option value="title">სათაური: ა-ჰ</option>
+              <option value="year_desc">გამოცემის წელი: ახალი</option>
+              <option value="year_asc">გამოცემის წელი: ძველი</option>
+            </select>
+          </label>
+          <label class="catalog-control">ფორმატი
+            <select id="filterFormat"><option value="">ყველა ფორმატი</option></select>
+          </label>
+          <label class="catalog-control">გამოცემის წელი
+            <select id="filterYear"><option value="">ყველა წელი</option></select>
+          </label>
+        </div>
         <div class="active-filter hidden" id="activeFilter" aria-live="polite"></div>
 
         <div class="catalog-columns">
@@ -179,6 +196,28 @@
     <div id="favoriteAuthorsNotice" class="notice hidden" role="status"></div>
   </dialog>
 
+  <dialog id="reportBookDialog" class="dialog report-book-dialog">
+    <button class="close" data-close="reportBookDialog" type="button" aria-label="დახურვა">×</button>
+    <div class="eyebrow">შეტყობინება ბიბლიოთეკას</div>
+    <h2>შეატყობინე შეცდომის შესახებ<span class="accent">.</span></h2>
+    <p id="reportBookTitle" class="muted"></p>
+    <form id="reportBookForm" class="report-book-form">
+      <input id="reportBookId" type="hidden">
+      <label>რა პრობლემაა?
+        <select id="reportType" required>
+          <option value="file">PDF / EPUB არ იხსნება</option>
+          <option value="cover">არასწორი ან დაზიანებული ყდა</option>
+          <option value="metadata">სათაურში, ავტორში ან აღწერაში შეცდომაა</option>
+          <option value="other">სხვა პრობლემა</option>
+        </select>
+      </label>
+      <label>დეტალები<textarea id="reportDetails" rows="4" minlength="5" maxlength="1600" required placeholder="მოკლედ აღწერე, რა ხარვეზს წააწყდი..."></textarea></label>
+      <label>ელფოსტა (არასავალდებულო)<input id="reportEmail" type="email" maxlength="254" placeholder="საკონტაქტო ელფოსტა"></label>
+      <button class="primary-btn full" id="reportBookSubmit" type="submit">შეტყობინების გაგზავნა ↗</button>
+    </form>
+    <div id="reportBookNotice" class="notice hidden" role="status"></div>
+  </dialog>
+
   <section id="adminDialog" class="admin-page admin-dialog hidden">
     <div class="eyebrow">ადმინისტრატორის ხელსაწყო</div>
     <h2>ბიბლიოთეკის მართვა<span class="accent">.</span></h2>
@@ -204,6 +243,7 @@
         <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
         <button type="button" class="admin-tab" data-tab="users">მომხმარებლები</button>
         <button type="button" class="admin-tab" data-tab="stats">სტატისტიკა</button>
+        <button type="button" class="admin-tab" data-tab="reports">შეტყობინებები</button>
         <button type="button" class="admin-tab" data-tab="collections">კოლექციები</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
@@ -417,6 +457,18 @@
           <label class="publish-label"><input name="isPublished" type="checkbox" checked> დაუყოვნებლივ გამოქვეყნება</label>
           <button class="primary-btn full" type="submit">წიგნის დამატება <span>↗</span></button>
         </form>
+      </section>
+      <section id="adminReports" class="admin-pane hidden">
+        <div class="admin-stats-section-heading">
+          <h3>წიგნებზე მიღებული შეტყობინებები</h3>
+          <span>აქ გამოჩნდება მკითხველების მიერ გამოგზავნილი შეცდომები და პრობლემები.</span>
+        </div>
+        <div class="admin-report-toolbar">
+          <button id="adminReportsRefresh" class="secondary-btn" type="button">განახლება ↻</button>
+          <span id="adminReportsCount" class="muted">0 შეტყობინება</span>
+        </div>
+        <div id="adminReportsNotice" class="notice hidden" role="status"></div>
+        <div id="adminReportsList" class="admin-reports-list"></div>
       </section>
       <section id="adminCollections" class="admin-pane hidden">
         <div class="admin-stats-section-heading">
