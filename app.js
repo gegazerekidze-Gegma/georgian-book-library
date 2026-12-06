@@ -3206,7 +3206,7 @@ function editPhysicalBook(id) {
   }
   form.elements.seriesName.value = book.series_name || "";
   form.elements.seriesNumber.value = book.series_number ?? "";
-  form.elements.shelfLocation.value = book.shelf_location || "";
+
   form.elements.coverUrl.value = book.cover_url || "";
   form.elements.description.value = book.description || "";
   form.elements.notes.value = book.notes || "";
@@ -3223,7 +3223,7 @@ async function loadPhysicalBookForEdit(id) {
   const notice = document.querySelector("#physicalBookFormNotice");
   try {
     const {data,error} = await db.from("physical_books")
-      .select("id,title,author,genre,year,page_count,publisher,language,series_name,series_number,status,condition,shelf_location,cover_url,description,notes")
+      .select("id,title,author,genre,year,page_count,publisher,language,series_name,series_number,status,condition,cover_url,description,notes")
       .eq("id",id)
       .maybeSingle();
     if (error) throw error;
@@ -3318,7 +3318,6 @@ async function savePhysicalBook(event) {
     series_number:seriesNumber,
     status:String(fd.get("status") || "owned"),
     condition:String(fd.get("condition") || "good"),
-    shelf_location:String(fd.get("shelfLocation") || "").trim() || null,
     cover_url:coverUrl || null,
     description:String(fd.get("description") || "").trim() || null,
     notes:String(fd.get("notes") || "").trim() || null,
