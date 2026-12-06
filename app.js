@@ -401,6 +401,7 @@ async function toggleFavoriteAuthor(authorName) {
   const key = normalizeAuthorKey(name);
   if (!name || !key) return;
   if (!favoriteAuthorsAvailable) {
+    openFavoriteAuthorsDialog();
     setNotice(document.querySelector("#favoriteAuthorsNotice"),"საყვარელი ავტორების ფუნქციისთვის გაუშვი 20261206_add_collections_and_favorite_authors.sql მიგრაცია.",true);
     return;
   }
@@ -409,6 +410,7 @@ async function toggleFavoriteAuthor(authorName) {
     ? await db.from("favorite_authors").delete().eq("user_id",currentUser.id).eq("author_key",key)
     : await db.from("favorite_authors").upsert({user_id:currentUser.id,author_name:name,author_key:key},{onConflict:"user_id,author_key"});
   if (result.error) {
+    openFavoriteAuthorsDialog();
     setNotice(document.querySelector("#favoriteAuthorsNotice"),"ავტორის შენახვა ვერ მოხერხდა: "+result.error.message,true);
     return;
   }
@@ -461,7 +463,10 @@ async function loadCollections() {
       .order("position",{ascending:true});
     if (result.error) {
       collectionsAvailable = false;
+      collections = [];
+      renderCollectionCards();
       console.warn("Collection items are unavailable:",result.error);
+      renderAdminCollections();
       return;
     }
     items = result.data || [];
@@ -593,10 +598,11 @@ function openSeriesPage(seriesName) {
   if (!name) return;
   const items = books.filter(book => (book.demo || book.isPublished === true) && normalizeAuthorKey(book.seriesName) === normalizeAuthorKey(name))
     .sort((a,b) => {
-      const an = Number(a.seriesNumber), bn = Number(b.seriesNumber);
-      if (Number.isFinite(an) && Number.isFinite(bn) && an !== bn) return an - bn;
-      if (Number.isFinite(an) && !Number.isFinite(bn)) return -1;
-      if (!Number.isFinite(an) && Number.isFinite(bn)) return 1;
+      const rawA = String(a.seriesNumber ?? "").trim();
+      const rawB = String(b.seriesNumber ?? "").trim();
+      const an = rawA ? Number(rawA) : Number.POSITIVE_INFINITY;
+      const bn = rawB ? Number(rawB) : Number.POSITIVE_INFINITY;
+      if (an !== bn) return an - bn;
       return String(a.title).localeCompare(String(b.title),"ka");
     });
   const details = document.querySelector("#bookDetails");
