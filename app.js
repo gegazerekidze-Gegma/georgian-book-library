@@ -49,6 +49,7 @@ let collectionsAvailable = !configured;
 let favoriteAuthors = new Map();
 let favoriteAuthorsAvailable = !configured;
 let favoriteAuthorsReady = !configured;
+let favoriteAuthorsPageOpen = false;
 let handledSharedBookId = "";
 const grid = document.querySelector("#bookGrid");
 const filters = document.querySelector("#filters");
@@ -390,6 +391,109 @@ async function loadFavoriteAuthors() {
   favoriteAuthorsReady = true;
   renderFavoriteAuthorFeed();
   if (document.querySelector("#favoriteAuthorsDialog")?.open) renderFavoriteAuthorsDialog();
+  if (favoriteAuthorsPageOpen) renderFavoriteAuthorsPage();
+}
+
+function renderFavoriteAuthorsPage() {
+  const details = document.querySelector("#bookDetails");
+  if (!details) return;
+
+  const heading = `
+    <div class="favorite-authors-page-heading">
+      <div class="eyebrow">შენი არჩევანი</div>
+      <h2>შენი საყვარელი ავტორები</h2>
+      <p>აქ თავმოყრილია შენ მიერ მონიშნული ავტორები და მათი გამოქვეყნებული წიგნები.</p>
+    </div>`;
+
+  if (!favoriteAuthorsAvailable) {
+    details.innerHTML = `
+      <div class="favorite-authors-page">
+        ${heading}
+        <div class="favorite-authors-empty-page">
+          <p>საყვარელი ავტორების სიის ჩატვირთვა ვერ მოხერხდა. სცადე მოგვიანებით.</p>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const authors = [...favoriteAuthors.entries()]
+    .map(([key, entry]) => ({
+      key: normalizeAuthorKey(entry?.name || key),
+      name: String(entry?.name || entry?.author_name || key).trim()
+    }))
+    .filter(author => author.key && author.name)
+    .sort((a, b) => a.name.localeCompare(b.name, "ka"));
+
+  if (!authors.length) {
+    details.innerHTML = `
+      <div class="favorite-authors-page">
+        ${heading}
+        <div class="favorite-authors-empty-page">
+          <span aria-hidden="true">♡</span>
+          <p>ავტორი არაა არჩეული</p>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const groups = authors.map(author => {
+    const authorBooks = books.filter(book =>
+      (book.demo || book.isPublished === true) &&
+      normalizeAuthorKey(book.author) === author.key
+    );
+    return `
+      <section class="favorite-author-page-group">
+        <div class="favorite-author-page-heading">
+          <div>
+            <h3>${escapeHtml(author.name)}</h3>
+            <span>${authorBooks.length} წიგნი</span>
+          </div>
+          <button class="favorite-author-toggle is-favorite" type="button"
+            data-favorite-author="${escapeHtml(author.name)}"
+            aria-label="${escapeHtml(author.name)}-ის რჩეულებიდან ამოღება">★ რჩეულებიდან ამოღება</button>
+        </div>
+        ${authorBooks.length
+          ? `<div class="series-page-list">${renderDiscoveryBookCards(authorBooks)}</div>`
+          : '<p class="favorite-author-no-books">ამ ავტორის გამოქვეყნებული წიგნები ჯერ არ არის.</p>'}
+      </section>`;
+  }).join("");
+
+  details.innerHTML = `
+    <div class="favorite-authors-page">
+      ${heading}
+      <div class="favorite-authors-page-groups">${groups}</div>
+    </div>`;
+}
+
+async function openFavoriteAuthorsPage() {
+  if (!currentUser) {
+    openAccountDialog();
+    return;
+  }
+
+  favoriteAuthorsPageOpen = true;
+  const details = document.querySelector("#bookDetails");
+  details.innerHTML = `
+    <div class="favorite-authors-page">
+      <div class="favorite-authors-page-heading">
+        <div class="eyebrow">შენი არჩევანი</div>
+        <h2>შენი საყვარელი ავტორები</h2>
+      </div>
+      <div class="favorite-authors-empty-page"><p>იტვირთება...</p></div>
+    </div>`;
+  document.querySelector("#catalogBrowse").classList.add("hidden");
+  document.querySelector("#bookInlineView").classList.remove("hidden");
+  document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
+
+  try {
+    await loadFavoriteAuthors();
+    renderFavoriteAuthorsPage();
+  } catch (error) {
+    favoriteAuthorsAvailable = false;
+    favoriteAuthorsReady = true;
+    console.error("Could not open the favorite authors page:", error);
+    renderFavoriteAuthorsPage();
+  }
 }
 
 async function toggleFavoriteAuthor(authorName) {
@@ -417,6 +521,7 @@ async function toggleFavoriteAuthor(authorName) {
   if (existing) favoriteAuthors.delete(key);
   else favoriteAuthors.set(key,{name,key});
   renderFavoriteAuthorFeed();
+  if (favoriteAuthorsPageOpen) renderFavoriteAuthorsPage();
   renderFavoriteAuthorsDialog();
   document.querySelectorAll("[data-favorite-author]").forEach(button => {
     if (normalizeAuthorKey(button.dataset.favoriteAuthor) === key) {
@@ -594,6 +699,7 @@ async function deleteCollection(id) {
 }
 
 function openSeriesPage(seriesName) {
+  favoriteAuthorsPageOpen = false;
   const name = String(seriesName || "").trim();
   if (!name) return;
   const items = books.filter(book => (book.demo || book.isPublished === true) && normalizeAuthorKey(book.seriesName) === normalizeAuthorKey(name))
@@ -619,6 +725,7 @@ function openSeriesPage(seriesName) {
 }
 
 function openCollectionPage(id) {
+  favoriteAuthorsPageOpen = false;
   const item = collections.find(row=>String(row.id)===String(id));
   if (!item) return;
   const details = document.querySelector("#bookDetails");
@@ -1583,6 +1690,7 @@ function showAdminTab(tab) {
 }
 
 function closeInlineBook(options = {}) {
+  favoriteAuthorsPageOpen = false;
   const browse = document.querySelector("#catalogBrowse");
   const view = document.querySelector("#bookInlineView");
   const details = document.querySelector("#bookDetails");
@@ -1602,6 +1710,7 @@ function closeInlineBook(options = {}) {
 }
 
 async function openBook(id) {
+  favoriteAuthorsPageOpen = false;
   // Resolve the active Supabase session and wait for its account permissions
   // before deciding whether to show reading or download actions.
   if (db) {
@@ -2991,7 +3100,7 @@ document.querySelector("#adminBookEditCancel").addEventListener("click", () => c
 document.querySelector("#adminBookEditCancelBottom").addEventListener("click", () => closeAdminBookEditor());
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
-document.querySelector("#favoriteAuthorsOpen").addEventListener("click",openFavoriteAuthorsDialog);
+document.querySelector("#favoriteAuthorsOpen").addEventListener("click",openFavoriteAuthorsPage);
 document.querySelector("#favoriteAuthorsList").addEventListener("click",event=>{
   const button=event.target.closest("[data-toggle-favorite-author]");
   if(button)void toggleFavoriteAuthor(button.dataset.toggleFavoriteAuthor);
