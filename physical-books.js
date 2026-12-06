@@ -165,7 +165,6 @@
       return;
     }
 
-    db = window.supabase.createClient(config.url, config.publishableKey);
     try {
       const {data,error} = await db.auth.getSession();
       if (error) throw error;
@@ -186,6 +185,8 @@
       }
 
       adminUser = user;
+      document.querySelector("#physicalPageAddTopbar").classList.remove("hidden");
+      document.body.classList.add("physical-page-authorized");
       checking.classList.add("hidden");
       content.classList.remove("hidden");
       await loadBooks();
