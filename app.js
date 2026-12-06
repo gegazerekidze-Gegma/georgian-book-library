@@ -151,9 +151,15 @@ function cover(book) {
   return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}</div>`;
 }
 
-function renderHeroPosters() {
-  const latestPublished = books
-    .filter(book => book.demo || book.isPublished === true)
+function renderLatestBooks(visibleBooks) {
+  const sidebar = document.querySelector("#latestBooksSidebar");
+  const list = document.querySelector("#latestBooksList");
+  const sidebars = document.querySelector(".catalog-sidebars");
+  const authorsSidebar = document.querySelector("#authorsSidebar");
+  if (!sidebar || !list) return;
+
+  const latestPublished = visibleBooks
+    .slice()
     .sort((a, b) => {
       const dateA = Date.parse(a.createdAt || "") || 0;
       const dateB = Date.parse(b.createdAt || "") || 0;
@@ -161,31 +167,26 @@ function renderHeroPosters() {
     })
     .slice(0, 3);
 
-  const slots = [
-    document.querySelector("#heroPosterLeft"),
-    document.querySelector("#heroPosterCenter"),
-    document.querySelector("#heroPosterRight")
-  ];
+  sidebar.classList.toggle("hidden", latestPublished.length === 0);
+  list.innerHTML = latestPublished.map(book => `
+    <button class="latest-book-item" type="button" data-latest-book="${escapeHtml(book.id)}"
+      aria-label="გახსენი წიგნი: ${escapeHtml(book.title)}">
+      <span class="latest-book-thumb">
+        ${book.coverUrl
+          ? `<img src="${escapeHtml(book.coverUrl)}" alt="" loading="lazy">`
+          : `<span class="latest-book-placeholder">${escapeHtml(book.title)}</span>`}
+      </span>
+      <span class="latest-book-copy">
+        <strong>${escapeHtml(book.title)}</strong>
+        <small>${escapeHtml(book.author)}</small>
+      </span>
+    </button>
+  `).join("");
 
-  slots.forEach((slot, index) => {
-    if (!slot) return;
-    const book = latestPublished[index];
-
-    if (!book) {
-      slot.hidden = true;
-      slot.innerHTML = "";
-      return;
-    }
-
-    slot.hidden = false;
-    slot.setAttribute("aria-label", `${book.title} — ${book.author}`);
-    slot.innerHTML = book.coverUrl
-      ? `<img class="hero-poster-image" src="${escapeHtml(book.coverUrl)}" alt="">`
-      : `<div class="hero-poster-placeholder">
-          <span>${escapeHtml(book.title)}</span>
-          <small>${escapeHtml(book.author)}</small>
-        </div>`;
-  });
+  if (sidebars) {
+    sidebars.classList.toggle("hidden",
+      latestPublished.length === 0 && (!authorsSidebar || authorsSidebar.classList.contains("hidden")));
+  }
 }
 
 function renderFilters() {
@@ -314,7 +315,6 @@ function renderCatalogPagination(totalItems) {
 }
 
 function render() {
-  renderHeroPosters();
   renderCollectionCards();
   renderFavoriteAuthorFeed();
   renderFilters();
@@ -322,6 +322,7 @@ function render() {
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
   renderCatalogControls(visibleBooks);
   renderAuthors(visibleBooks);
+  renderLatestBooks(visibleBooks);
 
   const filtered = visibleBooks.filter(book =>
     (activeGenre === "ყველა" || book.genre === activeGenre) &&
@@ -3361,6 +3362,11 @@ grid.addEventListener("click", event => {
 
   const card = event.target.closest(".book-card");
   if (card) openBook(card.dataset.id);
+});
+
+document.querySelector("#latestBooksList").addEventListener("click", event => {
+  const card = event.target.closest("[data-latest-book]");
+  if (card) void openBook(card.dataset.latestBook);
 });
 
 document.querySelector("#activeFilter").addEventListener("click", event => {
