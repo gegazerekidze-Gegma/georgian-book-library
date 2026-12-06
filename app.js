@@ -31,6 +31,7 @@ let pageCountColumnAvailable = !configured;
 let bookMetadataColumnsAvailable = !configured;
 let bookSeriesColumnsAvailable = !configured;
 let bookMetadataMatches = [];
+let physicalBookDescriptionMatches = [];
 let authorsPanelSettingsReady = !configured;
 let downloadsEnabled = true;
 let onlineReadingEnabled = true;
@@ -3007,6 +3008,181 @@ async function findEditBookDescription() {
   }
 }
 
+function setPhysicalBookDescriptionStatus(message, isError = false) {
+  const status = document.querySelector("#physicalBookDescriptionNotice");
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle("error", isError);
+  status.classList.toggle("hidden", !message);
+}
+
+function clearPhysicalBookDescriptionLookup() {
+  physicalBookDescriptionMatches = [];
+  const results = document.querySelector("#physicalBookDescriptionResults");
+  if (results) results.innerHTML = "";
+  setPhysicalBookDescriptionStatus("");
+  const findButton = document.querySelector("#physicalBookFindDescription");
+  if (findButton) {
+    findButton.disabled = false;
+    findButton.textContent = "აღწერის მოძებნა";
+  }
+  const translateButton = document.querySelector("#physicalBookTranslateDescription");
+  if (translateButton) {
+    translateButton.disabled = false;
+    translateButton.textContent = "აღწერის ქართულად თარგმნა";
+  }
+}
+
+function renderPhysicalBookDescriptionResults(results) {
+  const container = document.querySelector("#physicalBookDescriptionResults");
+  if (!container) return;
+  if (!results.length) {
+    container.innerHTML = '<p class="metadata-empty">აღწერიანი შედეგი ვერ მოიძებნა. სცადე სათაურის ინგლისურად მითითება.</p>';
+    return;
+  }
+  container.innerHTML = results.map((item, index) => {
+    const authors = Array.isArray(item.authors) ? item.authors.join(", ") : String(item.authors || "");
+    const excerpt = String(item.description || "").trim();
+    const cover = item.coverUrl
+      ? '<img class="metadata-result-cover" src="' + escapeHtml(item.coverUrl) + '" alt="">'
+      : '<div class="metadata-result-cover metadata-result-cover-empty">✦</div>';
+    const source = item.sourceUrl
+      ? '<a href="' + escapeHtml(item.sourceUrl) + '" target="_blank" rel="noopener noreferrer">წყაროს ნახვა ↗</a>'
+      : "";
+    return '<article class="metadata-result physical-description-result">' +
+      cover +
+      '<div class="metadata-result-info">' +
+        '<b>' + escapeHtml(item.title || "უსათაურო წიგნი") + '</b>' +
+        '<small>' + escapeHtml(authors || "ავტორი მითითებული არ არის") + '</small>' +
+        '<small>' + escapeHtml(item.sourceLabel || item.source || "მონაცემთა ბაზა") +
+          (item.publishedDate ? " · " + escapeHtml(item.publishedDate) : "") + '</small>' +
+        '<p class="physical-description-excerpt">' + escapeHtml(excerpt.slice(0, 230)) +
+          (excerpt.length > 230 ? "…" : "") + '</p>' +
+        '<div class="metadata-result-actions">' + source +
+          '<button type="button" class="secondary-btn" data-physical-description-use="' + index + '">ამ აღწერის გამოყენება</button>' +
+        '</div>' +
+      '</div></article>';
+  }).join("");
+}
+
+async function searchPhysicalBookDescription() {
+  const form = document.querySelector("#physicalBookForm");
+  const button = document.querySelector("#physicalBookFindDescription");
+  const resultsElement = document.querySelector("#physicalBookDescriptionResults");
+  if (!isAdmin || !adminUser || !db) {
+    setPhysicalBookDescriptionStatus("აღწერის მოძიება მხოლოდ ადმინისტრატორს შეუძლია.", true);
+    return;
+  }
+  const expected = {
+    title:String(form?.elements?.title?.value || "").trim(),
+    author:String(form?.elements?.author?.value || "").trim(),
+    year:String(form?.elements?.year?.value || "").trim()
+  };
+  if (expected.title.length < 2) {
+    setPhysicalBookDescriptionStatus("ჯერ შეავსე წიგნის სათაური (მინიმუმ 2 სიმბოლო).", true);
+    form?.elements?.title?.focus();
+    return;
+  }
+  const existingDescription = String(form?.elements?.description?.value || "").trim();
+  if (existingDescription && !window.confirm("აღწერის ველში უკვე არის ტექსტი. მოძიებული შედეგებით ჩანაცვლება გინდა?")) return;
+
+  button.disabled = true;
+  button.textContent = "ვეძებ...";
+  if (resultsElement) resultsElement.innerHTML = "";
+  setPhysicalBookDescriptionStatus("ვეძებ წიგნის აღწერას Open Library-სა და Google Books-ში...");
+
+  try {
+    const queries = [expected.title];
+    const titleAuthorQuery = [expected.title, expected.author].filter(Boolean).join(" ").trim();
+    if (titleAuthorQuery && titleAuthorQuery.toLowerCase() !== expected.title.toLowerCase()) {
+      queries.push(titleAuthorQuery);
+    }
+    const combined = new Map();
+    for (const query of queries) {
+      const data = await getMetadataFunctionData({action:"search", query});
+      for (const item of (Array.isArray(data.results) ? data.results : [])) {
+        const key = String(item.id || item.sourceUrl || (item.title + "|" + ((item.authors || []).join ? item.authors.join(",") : item.authors || "")));
+        const previous = combined.get(key);
+        if (!previous || (!previous.description && item.description)) combined.set(key, item);
+      }
+      const rankedSoFar = [...combined.values()]
+        .filter(item => String(item.description || "").trim())
+        .map(item => ({item, score:scoreBookDescriptionMatch(item, expected)}))
+        .sort((a,b) => b.score - a.score);
+      if (rankedSoFar.some(entry => entry.score >= 100)) break;
+    }
+
+    const ranked = [...combined.values()]
+      .filter(item => String(item.description || "").trim())
+      .map(item => ({item, score:scoreBookDescriptionMatch(item, expected)}))
+      .sort((a,b) => b.score - a.score);
+    physicalBookDescriptionMatches = ranked.slice(0, 8).map(entry => entry.item);
+    renderPhysicalBookDescriptionResults(physicalBookDescriptionMatches);
+    if (!physicalBookDescriptionMatches.length) {
+      setPhysicalBookDescriptionStatus("ამ სათაურით აღწერა ვერ მოიძებნა. სცადე სათაურის ინგლისურად მითითება.", true);
+    } else {
+      setPhysicalBookDescriptionStatus("მოიძებნა " + physicalBookDescriptionMatches.length + " აღწერა. აირჩიე შესაბამისი გამოცემა — აღწერა ქვემოთ მოცემულ ველში ჩაიწერება.");
+    }
+  } catch (error) {
+    console.error("Physical book description lookup failed:", error);
+    setPhysicalBookDescriptionStatus(error.message || "წიგნის აღწერის მოძიება ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "აღწერის მოძებნა";
+  }
+}
+
+function usePhysicalBookDescription(index) {
+  const item = physicalBookDescriptionMatches[Number(index)];
+  const form = document.querySelector("#physicalBookForm");
+  const field = form?.elements?.description;
+  if (!item?.description || !field) return;
+  const currentText = String(field.value || "").trim();
+  if (currentText && currentText !== String(item.description).trim() &&
+      !window.confirm("აღწერის ველში არსებული ტექსტი ჩანაცვლდეს მოძიებული აღწერით?")) return;
+  field.value = String(item.description).trim();
+  field.dispatchEvent(new Event("input", {bubbles:true}));
+  const source = item.sourceLabel || item.source || "მონაცემთა ბაზა";
+  setPhysicalBookDescriptionStatus("აღწერა დაემატა ველში. წყარო: " + source + ". საჭიროების შემთხვევაში გადაამოწმე და შემდეგ ქართულად თარგმნე.");
+}
+
+async function translatePhysicalBookDescription() {
+  const form = document.querySelector("#physicalBookForm");
+  const button = document.querySelector("#physicalBookTranslateDescription");
+  const field = form?.elements?.description;
+  if (!isAdmin || !adminUser || !db) {
+    setPhysicalBookDescriptionStatus("აღწერის თარგმნა მხოლოდ ადმინისტრატორს შეუძლია.", true);
+    return;
+  }
+  const sourceText = String(field?.value || "").trim();
+  if (!sourceText) {
+    setPhysicalBookDescriptionStatus("ჯერ მოძებნე ან ჩაწერე წიგნის აღწერა.", true);
+    field?.focus();
+    return;
+  }
+  if (sourceText.length > 6000) {
+    setPhysicalBookDescriptionStatus("აღწერა ძალიან გრძელია თარგმნისთვის (მაქსიმუმ 6000 სიმბოლო).", true);
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "ითარგმნება...";
+  setPhysicalBookDescriptionStatus("აღწერა ქართულად ითარგმნება...");
+  try {
+    const data = await getMetadataFunctionData({action:"translate", text:sourceText});
+    if (!data.translatedText) throw new Error("თარგმნილი ტექსტი ცარიელია.");
+    field.value = data.translatedText;
+    field.dispatchEvent(new Event("input", {bubbles:true}));
+    setPhysicalBookDescriptionStatus("აღწერა ქართულად ითარგმნა. შენახვამდე გადაამოწმე ტექსტი.");
+  } catch (error) {
+    console.error("Physical book description translation failed:", error);
+    setPhysicalBookDescriptionStatus(error.message || "აღწერის ქართულად თარგმნა ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "აღწერის ქართულად თარგმნა";
+  }
+}
+
 async function translateBookField(button) {
   const formId = button.dataset.translateForm;
   const fieldName = button.dataset.translateField;
@@ -3165,6 +3341,7 @@ function resetPhysicalBookForm() {
   const form = document.querySelector("#physicalBookForm");
   if (!form) return;
   form.reset();
+  clearPhysicalBookDescriptionLookup();
   form.elements.id.value = "";
   form.elements.status.value = "owned";
   form.elements.condition.value = "good";
@@ -3180,6 +3357,7 @@ function editPhysicalBook(id) {
   const book = physicalBooks.find(item => String(item.id) === String(id));
   if (!book) return;
   const form = document.querySelector("#physicalBookForm");
+  clearPhysicalBookDescriptionLookup();
   form.elements.id.value = book.id;
   form.elements.title.value = book.title || "";
   form.elements.author.value = book.author || "";
@@ -3911,6 +4089,12 @@ document.querySelector("#collectionAdminList").addEventListener("click",event=>{
 
 document.querySelector("#physicalBookForm").addEventListener("submit",savePhysicalBook);
 document.querySelector("#physicalBookFormReset").addEventListener("click",resetPhysicalBookForm);
+document.querySelector("#physicalBookFindDescription").addEventListener("click", () => void searchPhysicalBookDescription());
+document.querySelector("#physicalBookDescriptionResults").addEventListener("click", event => {
+  const button = event.target.closest("[data-physical-description-use]");
+  if (button) usePhysicalBookDescription(button.dataset.physicalDescriptionUse);
+});
+document.querySelector("#physicalBookTranslateDescription").addEventListener("click", () => void translatePhysicalBookDescription());
 document.querySelector("#physicalBookGenre").addEventListener("change",togglePhysicalBookCustomFields);
 document.querySelector("#physicalBookLanguage").addEventListener("change",togglePhysicalBookCustomFields);
 
