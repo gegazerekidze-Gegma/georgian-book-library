@@ -516,9 +516,14 @@
             <span class="muted">სათაური და ავტორი სავალდებულოა. დანარჩენი მონაცემები სურვილისამებრ შეავსე.</span>
           </div>
           <div class="physical-form-grid">
-            <label class="physical-field-wide">წიგნის სათაური
-              <input name="title" type="text" required maxlength="240" placeholder="მაგ. ლომი, კუდიანი და გარდერობი">
-            </label>
+            <div class="physical-field-wide physical-book-title-lookup">
+              <label>წიგნის სათაური
+                <input name="title" type="text" required maxlength="240" placeholder="მაგ. ლომი, კუდიანი და გარდერობი">
+              </label>
+              <button id="physicalBookFindMetadata" class="secondary-btn" type="button">მოძებნა</button>
+            </div>
+            <div id="physicalBookMetadataNotice" class="metadata-lookup-status hidden physical-field-wide" role="status" aria-live="polite"></div>
+            <div id="physicalBookMetadataResults" class="metadata-results physical-book-metadata-results"></div>
             <label>ავტორი
               <input name="author" type="text" required maxlength="180" placeholder="ავტორის სახელი">
             </label>
