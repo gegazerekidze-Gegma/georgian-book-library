@@ -84,7 +84,6 @@
       physicalStatRead:countStatus("read"),
       physicalStatToRead:countStatus("to_read"),
       physicalStatReading:countStatus("reading"),
-      physicalStatOwned:countStatus("owned"),
       physicalStatBorrowed:countStatus("lent") + countStatus("borrowed")
     };
     Object.entries(values).forEach(([id,value]) => {
