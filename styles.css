@@ -5307,3 +5307,16 @@ html.site-initializing .site-boot-screen {
   border-color: rgba(189, 202, 134, .5);
   background: rgba(189, 202, 134, .12);
 }
+
+
+/* Keep the authors panel permanently open; only its author list expands. */
+.authors-dropdown > .authors-sidebar-heading {
+  cursor: default;
+}
+.authors-dropdown.authors-dropdown-open > .authors-sidebar-heading {
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(161, 141, 101, .22);
+}
+.authors-dropdown.authors-dropdown-open .authors-dropdown-content {
+  display: block;
+}
