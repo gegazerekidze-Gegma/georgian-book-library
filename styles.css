@@ -5100,3 +5100,35 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     grid-column: 1 / -1;
   }
 }
+
+
+/* Color-coded account permission states. */
+.account-sidebar .account-permissions {
+  display: grid;
+  gap: 6px;
+  line-height: 1.5;
+}
+.account-permission-role {
+  margin-bottom: 2px;
+  color: #c7b68e;
+  font-weight: 700;
+}
+.account-permission-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.account-permission-row > span {
+  color: #d3c9c0;
+}
+.account-permission-status {
+  flex: none;
+  font-weight: 700;
+}
+.account-permission-status.is-enabled {
+  color: #8fd18b;
+}
+.account-permission-status.is-disabled {
+  color: #ed8585;
+}
