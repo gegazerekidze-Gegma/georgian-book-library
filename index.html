@@ -9,6 +9,28 @@
     if (new URLSearchParams(window.location.search).get("admin") === "1") {
       document.documentElement.classList.add("admin-route-pending");
     }
+
+    // Read the last known session synchronously, before the page paints.
+    // Live Supabase auth below will validate it and replace any stale UI.
+    try {
+      const storedSession = JSON.parse(
+        localStorage.getItem("sb-yaeblogvsyrmpywyffkb-auth-token") || "null"
+      );
+      const session = storedSession?.currentSession || storedSession;
+      const user = session?.user;
+      if (user?.id && (session?.access_token || session?.refresh_token)) {
+        window.__GEGA_ACCOUNT_BOOT__ = {
+          userId: user.id,
+          email: user.email || "",
+          cached: JSON.parse(localStorage.getItem("gegaebooks.account-ui.v1") || "null")
+        };
+        document.documentElement.classList.add("account-cached-session");
+        if (window.__GEGA_ACCOUNT_BOOT__.cached?.userId === user.id &&
+            window.__GEGA_ACCOUNT_BOOT__.cached?.isAdmin === true) {
+          document.documentElement.classList.add("account-cached-admin");
+        }
+      }
+    } catch (_) {}
   </script>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -44,10 +66,10 @@
                 <h2 id="accountSidebarHeading">ჩემი ანგარიში</h2>
               </div>
             </div>
-            <section id="accountInitialLoading" class="account-initial-loading" aria-live="polite">
+            <section id="accountInitialLoading" class="account-initial-loading hidden" aria-live="polite">
               <p class="muted">ანგარიში იტვირთება...</p>
             </section>
-            <section id="accountLoggedOut" class="hidden">
+            <section id="accountLoggedOut">
               <p class="muted">შედი შენს ანგარიშში, რომ წაიკითხო წიგნები და ისარგებლო პირადი ბიბლიოთეკით.</p>
               <form id="userLoginForm" class="account-form">
                 <label>ელფოსტა<input id="userEmail" type="email" autocomplete="email" required placeholder="ელფოსტა"></label>
@@ -65,6 +87,47 @@
             </section>
             <div id="accountNotice" class="notice hidden" role="status"></div>
           </aside>
+          <script>
+            (() => {
+              const boot = window.__GEGA_ACCOUNT_BOOT__;
+              const initial = document.getElementById("accountInitialLoading");
+              const loggedOut = document.getElementById("accountLoggedOut");
+              const loggedIn = document.getElementById("accountLoggedIn");
+              const email = document.getElementById("userSignedInAs");
+              const summary = document.getElementById("userAccessSummary");
+              initial?.classList.add("hidden");
+
+              if (!boot?.userId) {
+                loggedOut?.classList.remove("hidden");
+                loggedIn?.classList.add("hidden");
+                return;
+              }
+
+              loggedOut?.classList.add("hidden");
+              loggedIn?.classList.remove("hidden");
+              if (email) email.textContent = boot.email || "მომხმარებელი";
+
+              const cached = boot.cached?.userId === boot.userId ? boot.cached : null;
+              if (summary && cached) {
+                const status = enabled => `
+                  <strong class="account-permission-status ${enabled ? "is-enabled" : "is-disabled"}">
+                    ${enabled ? "ჩართულია" : "გამორთულია"}
+                  </strong>`;
+                summary.innerHTML = `
+                  ${cached.isAdmin ? '<div class="account-permission-role">ადმინისტრატორი</div>' : ""}
+                  <div class="account-permission-row">
+                    <span>ონლაინ კითხვა:</span>
+                    ${status(cached.onlineReadingEnabled === true)}
+                  </div>
+                  <div class="account-permission-row">
+                    <span>ჩამოტვირთვა:</span>
+                    ${status(cached.downloadEnabled === true)}
+                  </div>`;
+              } else if (summary) {
+                summary.textContent = "უფლებები მოწმდება...";
+              }
+            })();
+          </script>
           <div class="catalog-toolbar">
             <div class="filters" id="filters"></div>
             <div class="catalog-control-bar" aria-label="წიგნების დალაგება და ფილტრები">
