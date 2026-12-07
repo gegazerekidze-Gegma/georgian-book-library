@@ -5074,6 +5074,10 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     grid-template-rows: none;
   }
   .catalog-sidebars {
+    position: static;
+    top: auto;
+    max-height: none;
+    overflow: visible;
     margin-top: 0;
   }
   .account-sidebar {
