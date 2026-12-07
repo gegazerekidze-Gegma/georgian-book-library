@@ -8,6 +8,13 @@ function reply(body: unknown, status = 200) {
   });
 }
 
+function isMissingBlockColumns(error: { code?: string; message?: string } | null | undefined) {
+  const message = String(error?.message || "").toLowerCase();
+  return error?.code === "42703" || error?.code === "PGRST204" ||
+    ((message.includes("is_blocked") || message.includes("blocked_until")) &&
+      (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
@@ -68,13 +75,22 @@ Deno.serve(async (req) => {
 
       const [{ data: accessRows, error: accessError }, { data: adminRows, error: adminRowsError }] =
         await Promise.all([
-          admin.from("user_access").select("user_id, online_reading_enabled, download_enabled, updated_at, is_blocked, blocked_until"),
+          admin.from("user_access").select("user_id, online_reading_enabled, download_enabled, updated_at"),
           admin.from("admin_users").select("user_id"),
         ]);
       if (accessError) throw accessError;
       if (adminRowsError) throw adminRowsError;
 
-      const accessById = new Map((accessRows || []).map((row) => [row.user_id, row]));
+      // Keep the existing user list usable when the optional block migration has not run yet.
+      let blockRows = [];
+      const blockResult = await admin.from("user_access").select("user_id, is_blocked, blocked_until");
+      if (!blockResult.error) {
+        blockRows = blockResult.data || [];
+      } else if (!isMissingBlockColumns(blockResult.error)) {
+        throw blockResult.error;
+      }
+      const blockById = new Map((blockRows || []).map((row) => [row.user_id, row]));
+      const accessById = new Map((accessRows || []).map((row) => [row.user_id, { ...row, ...(blockById.get(row.user_id) || {}) }]));
       const adminIds = new Set((adminRows || []).map((row) => row.user_id));
       const users = allUsers.map((user) => {
         const access = accessById.get(user.id);
