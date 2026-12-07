@@ -1922,6 +1922,8 @@ function openAccountDialog() {
 async function submitUserLogin(event) {
   event.preventDefault();
   if (!configured) return setNotice(document.querySelector("#accountNotice"), "Supabase ჯერ კონფიგურირებული არ არის.", true);
+  const notice = document.querySelector("#accountNotice");
+  notice?.classList.add("hidden");
   const email = document.querySelector("#userEmail").value.trim();
   const password = document.querySelector("#userPassword").value;
   const submit = event.currentTarget.querySelector('button[type="submit"]');
@@ -1931,9 +1933,8 @@ async function submitUserLogin(event) {
     if (error) throw error;
     await refreshCurrentUser(data.user);
     document.querySelector("#userPassword").value = "";
-    setNotice(document.querySelector("#accountNotice"), "ანგარიშში წარმატებით შეხვედი.");
   } catch (error) {
-    setNotice(document.querySelector("#accountNotice"), error.message || "შესვლა ვერ მოხერხდა.", true);
+    setNotice(notice, error.message || "შესვლა ვერ მოხერხდა.", true);
   } finally {
     submit.disabled = false;
   }
@@ -1999,7 +2000,6 @@ async function logoutUser() {
       return;
     }
 
-    setNotice(notice, "ანგარიშიდან წარმატებით გამოხვედი.");
   } catch (error) {
     console.error("Could not sign out:", error);
     try {
