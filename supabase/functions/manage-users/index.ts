@@ -118,18 +118,19 @@ Deno.serve(async (req) => {
 
       if (payload.action === "block") {
         const duration = String(payload.duration || "");
-        const allowedDurations: Record<string, number> = {
-          "24h": 24 * 60 * 60 * 1000,
-          "7d": 7 * 24 * 60 * 60 * 1000,
-          "30d": 30 * 24 * 60 * 60 * 1000,
+        const allowedDurations: Record<string, { milliseconds: number; authDuration: string }> = {
+          "24h": { milliseconds: 24 * 60 * 60 * 1000, authDuration: "24h" },
+          "7d": { milliseconds: 7 * 24 * 60 * 60 * 1000, authDuration: "168h" },
+          "30d": { milliseconds: 30 * 24 * 60 * 60 * 1000, authDuration: "720h" },
         };
-        if (!Object.prototype.hasOwnProperty.call(allowedDurations, duration)) {
+        const selectedDuration = allowedDurations[duration];
+        if (!selectedDuration) {
           return reply({ error: "Choose a supported temporary block duration" }, 400);
         }
 
-        const blockedUntil = new Date(Date.now() + allowedDurations[duration]).toISOString();
+        const blockedUntil = new Date(Date.now() + selectedDuration.milliseconds).toISOString();
         const { error: banError } = await admin.auth.admin.updateUserById(userId, {
-          ban_duration: duration,
+          ban_duration: selectedDuration.authDuration,
         });
         if (banError) throw banError;
 
