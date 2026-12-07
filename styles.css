@@ -7039,3 +7039,36 @@ html.site-maintenance-active body > #maintenanceScreen {
 .account-reader-rank-level-5 .account-reader-rank-progress span {
   background: linear-gradient(90deg,#a27b43,#e8c987);
 }
+
+
+/* Compact topbar layout with the favorites button on narrow screens. */
+@media(max-width:430px) {
+  .topbar {
+    height:auto;
+    min-height:70px;
+    flex-wrap:wrap;
+    padding:8px 4vw;
+    gap:7px;
+  }
+  .topbar .brand {
+    flex:1 1 100%;
+    min-height:32px;
+  }
+  .topbar-actions {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto auto;
+    width:100%;
+    min-width:0;
+    gap:6px;
+  }
+  .topbar .topbar-search {
+    width:100%;
+    min-width:0;
+  }
+  .topbar .favorite-authors-nav-link,
+  .topbar .community-nav-link {
+    min-width:0;
+    padding:8px 7px;
+    font-size:8px;
+  }
+}
