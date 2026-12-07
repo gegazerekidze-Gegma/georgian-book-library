@@ -6,8 +6,11 @@
   <meta name="theme-color" content="#101114">
   <title>GegaEbooks — ქართული ელექტრონული ბიბლიოთეკა</title>
   <script>
-    if (new URLSearchParams(window.location.search).get("admin") === "1") {
+    const adminRoute = new URLSearchParams(window.location.search).get("admin") === "1";
+    if (adminRoute) {
       document.documentElement.classList.add("admin-route-pending");
+    } else {
+      document.documentElement.classList.add("site-initializing");
     }
 
     // Read the last known session synchronously, before the page paints.
@@ -35,6 +38,13 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="siteBootScreen" class="site-boot-screen" role="status" aria-live="polite">
+    <div class="site-boot-content">
+      <span class="site-boot-brand">GegaEbooks</span>
+      <span class="site-boot-caption">ბიბლიოთეკა იტვირთება...</span>
+      <span class="site-boot-spinner" aria-hidden="true"></span>
+    </div>
+  </div>
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
     <nav><a href="#about">ჩვენ შესახებ</a></nav>
