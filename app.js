@@ -2858,7 +2858,7 @@ function renderAccountReaderRank(readCount) {
   if (!panel) return;
 
   const ranks = [
-    {name:"დამწყები მკითხველი",books:0,description:"კითხვის დიდი თავგადასავალი ახლა იწყება."},
+    {name:"დამწყები მკითხველი",books:0,description:""},
     {name:"წიგნის მოყვარული",books:3,description:"წიგნები უკვე შენი ყოველდღიურობის ნაწილია."},
     {name:"აქტიური მკითხველი",books:10,description:"შენ უკვე ბევრ საინტერესო სამყაროში იმოგზაურე."},
     {name:"წიგნის მცოდნე",books:25,description:"შენი კითხვის გამოცდილება სულ უფრო იზრდება."},
@@ -2879,7 +2879,7 @@ function renderAccountReaderRank(readCount) {
         <div class="account-reader-rank-copy">
           <span class="account-reader-rank-eyebrow">მკითხველის სტატუსი</span>
           <strong>${escapeHtml(rank.name)}</strong>
-          <p>${escapeHtml(rank.description)}</p>
+          ${rank.description ? `<p>${escapeHtml(rank.description)}</p>` : ""}
         </div>
       </div>
       <div class="account-reader-rank-progress" role="progressbar" aria-label="პროგრესი შემდეგ სტატუსამდე" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}">
