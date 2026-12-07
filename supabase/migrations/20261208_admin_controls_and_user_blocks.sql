@@ -180,11 +180,22 @@ create policy "Users manage their own favorite authors"
 
 -- Authenticated blocked users cannot submit signed-in book reports. Anonymous visitor reports remain available.
 drop policy if exists "Visitors can submit book reports" on public.book_reports;
+drop policy if exists "Signed-in readers can submit book reports" on public.book_reports;
 create policy "Visitors can submit book reports"
-  on public.book_reports for insert to anon, authenticated
+  on public.book_reports for insert to anon
+  with check (
+    reporter_user_id is null
+    and length(trim(book_title)) between 1 and 200
+    and length(trim(book_author)) <= 180
+    and length(trim(details)) between 5 and 1600
+    and length(reporter_email) <= 254
+  );
+
+create policy "Signed-in readers can submit book reports"
+  on public.book_reports for insert to authenticated
   with check (
     (reporter_user_id is null or reporter_user_id = (select auth.uid()))
-    and ((select auth.uid()) is null or not public.is_user_temporarily_blocked((select auth.uid())))
+    and not public.is_user_temporarily_blocked((select auth.uid()))
     and length(trim(book_title)) between 1 and 200
     and length(trim(book_author)) <= 180
     and length(trim(details)) between 5 and 1600
