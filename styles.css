@@ -6182,11 +6182,11 @@ body.registration-page {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 11px;
   z-index: 1;
 }
-.topbar-discovery-tools .topbar-search {
-  width: clamp(210px, 23vw, 300px);
+.topbar-actions .topbar-search {
+  width: clamp(220px, 24vw, 300px);
+  height: 40px;
 }
 .discovery-topbar-button {
   min-height: 42px;
@@ -6263,10 +6263,13 @@ html.discovery-route .discovery-topbar-button {
     padding: 0 3vw;
   }
   .topbar-discovery-tools {
-    gap: 6px;
+    gap: 0;
   }
-  .topbar-discovery-tools .topbar-search {
-    width: clamp(105px, 26vw, 180px);
+  .topbar-actions .topbar-search {
+    width: clamp(90px, 26vw, 180px);
+    height: 38px;
+    padding: 0 8px;
+    gap: 5px;
   }
   .discovery-topbar-button {
     min-height: 38px;
@@ -6284,7 +6287,7 @@ html.discovery-route .discovery-topbar-button {
     transform: none;
     gap: 5px;
   }
-  .topbar-discovery-tools .topbar-search {
+  .topbar-actions .topbar-search {
     width: clamp(82px, 24vw, 105px);
   }
   .discovery-topbar-button {
@@ -6302,7 +6305,7 @@ html.discovery-route .discovery-topbar-button {
     background: #101114;
     padding-right: 4px;
   }
-  html.discovery-route .topbar-discovery-tools .topbar-search {
+  html.discovery-route .topbar-actions .topbar-search {
     display: none;
   }
   html.discovery-route .discovery-topbar-copy strong {
