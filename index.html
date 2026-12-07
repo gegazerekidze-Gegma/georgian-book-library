@@ -7,6 +7,8 @@
   <title>GegaEbooks — ქართული ელექტრონული ბიბლიოთეკა</title>
   <script>
     const adminRoute = new URLSearchParams(window.location.search).get("admin") === "1";
+    const discoveryRoute = new URLSearchParams(window.location.search).get("discover") === "1";
+    if (discoveryRoute) document.documentElement.classList.add("discovery-route");
     if (adminRoute) {
       document.documentElement.classList.add("admin-route-pending");
     } else {
@@ -48,8 +50,14 @@
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
     
-    <div class="topbar-actions">
+    <div class="topbar-discovery-tools">
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
+      <button class="discovery-topbar-button" id="discoveryToggle" type="button" aria-controls="discoveryHub" aria-label="წიგნების აღმოჩენის გვერდის გახსნა">
+        <span class="discovery-topbar-star" aria-hidden="true">✦</span>
+        <span class="discovery-topbar-copy"><strong>წიგნების აღმოჩენა</strong><small>იპოვე ახალი წიგნი</small></span>
+      </button>
+    </div>
+    <div class="topbar-actions">
       <button class="outline-btn hidden" id="adminOpen">⚙ ადმინ პანელი</button>
       <button class="outline-btn hidden" id="adminBackToSite" type="button">← საიტზე დაბრუნება</button>
     </div>
@@ -65,19 +73,6 @@
       <div id="favoriteAuthorFeed" class="book-grid"></div>
     </section>
 
-    <section class="catalog section" id="catalog">
-      <div id="catalogBrowse">
-      <div class="discovery-launcher-row">
-        <button class="discovery-launcher" id="discoveryToggle" type="button"
-          aria-controls="discoveryHub" aria-expanded="false">
-          <span class="discovery-launcher-icon" aria-hidden="true">✦</span>
-          <span class="discovery-launcher-copy">
-            <strong>წიგნების აღმოჩენა</strong>
-            <small>იპოვე შემდეგი წიგნი შენი განწყობის მიხედვით</small>
-          </span>
-          <span class="discovery-launcher-arrow" aria-hidden="true">↗</span>
-        </button>
-      </div>
     <section id="discoveryHub" class="discovery-hub curated-section hidden" aria-labelledby="discoveryHeading">
       <div class="discovery-hub-header">
         <div>
@@ -87,7 +82,7 @@
         </div>
         <div class="discovery-hub-header-actions">
           <span class="discovery-hub-mark" aria-hidden="true">✦</span>
-          <button class="discovery-panel-close" id="discoveryClose" type="button">დახურვა ×</button>
+          <button class="discovery-panel-close" id="discoveryClose" type="button">← ბიბლიოთეკაში დაბრუნება</button>
         </div>
       </div>
 
@@ -123,6 +118,11 @@
         <div id="discoveryPersonalBooks" class="book-grid discovery-book-grid"></div>
       </section>
     </section>
+
+    <section class="catalog section" id="catalog">
+      <div id="catalogBrowse">
+
+
         <div class="catalog-columns">
           <aside class="account-sidebar" id="accountSidebar" aria-labelledby="accountSidebarHeading">
             <div class="account-sidebar-heading">
