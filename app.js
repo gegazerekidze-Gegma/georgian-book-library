@@ -60,6 +60,8 @@ let loadingBooks = false;
 let collections = [];
 let authorProfiles = new Map();
 let authorBiographyMatches = [];
+let authorPhotoMatches = [];
+let authorSelectedPhotoSource = null;
 let authorProfilesAvailable = !configured;
 let activeAuthorName = "";
 let collectionsAvailable = !configured;
@@ -1074,6 +1076,27 @@ async function deleteCollection(id) {
   await loadCollections();
 }
 
+function getAuthorPhotoData(imagePath) {
+  const raw = String(imagePath || "").trim();
+  if (!raw) return {storagePath:"",sourceUrl:"",title:"",artist:"",license:"",licenseUrl:""};
+  if (raw.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && parsed.storagePath) {
+        return {
+          storagePath:String(parsed.storagePath),
+          sourceUrl:String(parsed.sourceUrl || ""),
+          title:String(parsed.title || ""),
+          artist:String(parsed.artist || ""),
+          license:String(parsed.license || ""),
+          licenseUrl:String(parsed.licenseUrl || "")
+        };
+      }
+    } catch (_) {}
+  }
+  return {storagePath:raw,sourceUrl:"",title:"",artist:"",license:"",licenseUrl:""};
+}
+
 async function loadAuthorProfile(authorName) {
   const key = normalizeAuthorKey(authorName);
   if (!db || !key) return null;
@@ -1113,14 +1136,26 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
   const name = String(authorBooks[0].author || authorName).trim();
   activeAuthorName = name;
   authorBiographyMatches = [];
+  authorPhotoMatches = [];
+  authorSelectedPhotoSource = null;
   const profile = await loadAuthorProfile(name);
   const biography = String(profile?.biography || "").trim();
-  const imageUrl = profile?.image_path
-    ? db.storage.from("author-photos").getPublicUrl(profile.image_path).data.publicUrl
+  const photoData = getAuthorPhotoData(profile?.image_path);
+  const imageUrl = photoData.storagePath
+    ? db.storage.from("author-photos").getPublicUrl(photoData.storagePath).data.publicUrl
     : "";
   const photoMarkup = imageUrl
     ? '<img class="author-page-photo" src="' + escapeHtml(imageUrl) + '" alt="' + escapeHtml(name) + '">'
     : '<div class="author-page-monogram" aria-hidden="true">' + escapeHtml(name.charAt(0).toLocaleUpperCase("ka")) + '</div>';
+  const photoCreditMarkup = imageUrl && photoData.sourceUrl
+    ? '<div class="author-page-photo-credit">ფოტო: <a href="' + escapeHtml(photoData.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' +
+      escapeHtml(photoData.title || "Wikimedia Commons") + ' ↗</a>' +
+      (photoData.artist ? ' · ავტორი: ' + escapeHtml(photoData.artist) : '') +
+      (photoData.license ? ' · ლიცენზია: ' + (photoData.licenseUrl
+        ? '<a href="' + escapeHtml(photoData.licenseUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(photoData.license) + '</a>'
+        : escapeHtml(photoData.license)) : '') +
+      '</div>'
+    : "";
   const genres = [...new Set(authorBooks.map(book => String(book.genre || "").trim()).filter(Boolean))]
     .sort((a,b) => a.localeCompare(b,"ka"));
   const genreLine = genres.length
@@ -1149,6 +1184,11 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
             '<label>ავტობიოგრაფია<textarea name="biography" rows="7" maxlength="12000" placeholder="შეიყვანე ავტორის ბიოგრაფია...">' + escapeHtml(biography) + '</textarea></label>' +
             '<button class="secondary-btn author-profile-translate" type="button" data-author-profile-translate>ბიოგრაფიის ქართულად თარგმნა</button>' +
           '</div>' +
+          '<section class="author-photo-search">' +
+            '<div class="author-photo-search-heading"><strong>ავტორის ფოტოს მოძებნა ინტერნეტში</strong><span>Wikimedia Commons · ფოტოს ავტორი და ლიცენზია ნაჩვენებია შედეგებში</span></div>' +
+            '<button class="secondary-btn author-photo-search-button" type="button" data-author-photo-search>ფოტოების მოძებნა</button>' +
+            '<div class="author-photo-search-results" data-author-photo-results></div>' +
+          '</section>' +
           '<div class="author-profile-photo-field">' +
             '<label>ავტორის ფოტო<input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>' +
             '<img class="author-profile-preview' + (imageUrl ? '' : ' hidden') + '" data-author-profile-preview' + (imageUrl ? ' src="' + escapeHtml(imageUrl) + '"' : '') + ' alt="ფოტოს გადახედვა">' +
@@ -1176,6 +1216,7 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
           genreLine +
         '</div>' +
       '</div>' +
+      photoCreditMarkup +
       biographyMarkup +
       editorMarkup +
       '<div class="author-page-books-heading"><h3>წიგნები</h3><span>' + authorBooks.length + '</span></div>' +
@@ -1186,6 +1227,8 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
     profileForm.addEventListener("submit", saveAuthorProfile);
     const authorSearchButton = profileForm.querySelector("[data-author-profile-search]");
     authorSearchButton?.addEventListener("click", () => void searchAuthorBiography(authorSearchButton));
+    const authorPhotoSearchButton = profileForm.querySelector("[data-author-photo-search]");
+    authorPhotoSearchButton?.addEventListener("click", () => void searchAuthorPhotos(authorPhotoSearchButton));
     const authorSearchInput = profileForm.elements.authorSearch;
     authorSearchInput?.addEventListener("keydown", event => {
       if (event.key === "Enter") {
@@ -1197,6 +1240,8 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
     photoInput?.addEventListener("change", () => {
       const preview = profileForm.querySelector("[data-author-profile-preview]");
       const selectedFile = photoInput.files?.[0];
+      if (photoInput.dataset.authorCommonsSelection !== "1") authorSelectedPhotoSource = null;
+      photoInput.dataset.authorCommonsSelection = "";
       if (preview && selectedFile) {
         if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
         const objectUrl = URL.createObjectURL(selectedFile);
@@ -1236,6 +1281,156 @@ function renderAuthorBiographyResults(container, results) {
       '</div>' +
     '</article>';
   }).join("");
+}
+
+function cleanCommonsMetadata(value) {
+  if (!value) return "";
+  const holder = document.createElement("div");
+  holder.innerHTML = String(value);
+  return String(holder.textContent || holder.innerText || "").replace(/\s+/g, " ").trim();
+}
+
+async function fetchWikimediaAuthorPhotos(query) {
+  const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
+  endpoint.searchParams.set("action", "query");
+  endpoint.searchParams.set("generator", "search");
+  endpoint.searchParams.set("gsrsearch", query + " portrait");
+  endpoint.searchParams.set("gsrnamespace", "6");
+  endpoint.searchParams.set("gsrlimit", "12");
+  endpoint.searchParams.set("prop", "imageinfo");
+  endpoint.searchParams.set("iiprop", "url|mime|size|extmetadata");
+  endpoint.searchParams.set("iiurlwidth", "480");
+  endpoint.searchParams.set("iiextmetadatafilter", "Artist|Credit|LicenseShortName|LicenseUrl|AttributionRequired|ImageDescription");
+  endpoint.searchParams.set("format", "json");
+  endpoint.searchParams.set("formatversion", "2");
+  endpoint.searchParams.set("origin", "*");
+
+  const response = await fetch(endpoint.toString(), {signal:AbortSignal.timeout(18000)});
+  if (!response.ok) throw new Error("Wikimedia Commons: HTTP " + response.status);
+  const data = await response.json();
+  const pages = Array.isArray(data?.query?.pages) ? data.query.pages : [];
+  return pages.map(page => {
+    const info = Array.isArray(page.imageinfo) ? page.imageinfo[0] : null;
+    if (!info || !String(info.mime || "").startsWith("image/")) return null;
+    const thumbUrl = String(info.thumburl || info.url || "");
+    if (!thumbUrl) return null;
+    const metadata = info.extmetadata || {};
+    const artist = cleanCommonsMetadata(metadata.Artist?.value || metadata.Credit?.value || "");
+    const license = cleanCommonsMetadata(metadata.LicenseShortName?.value || "");
+    const licenseUrl = String(metadata.LicenseUrl?.value || "").trim();
+    const description = cleanCommonsMetadata(metadata.ImageDescription?.value || "");
+    return {
+      title:String(page.title || "").replace(/^File:/i, ""),
+      thumbUrl,
+      sourceUrl:String(info.descriptionurl || ("https://commons.wikimedia.org/wiki/" + encodeURIComponent(String(page.title || "").replace(/ /g, "_")))),
+      artist,
+      license:license || "ლიცენზია მითითებული არ არის",
+      licenseUrl,
+      description,
+      mime:String(info.thumbmime || info.mime || "image/jpeg")
+    };
+  }).filter(item => item && item.title);
+}
+
+function renderAuthorPhotoResults(container, results) {
+  if (!container) return;
+  if (!results.length) {
+    container.innerHTML = '<p class="author-photo-search-empty">ფოტო ვერ მოიძებნა. სცადე ავტორის სახელის ინგლისურად ჩაწერა.</p>';
+    return;
+  }
+  container.innerHTML = results.map((item,index) =>
+    '<article class="author-photo-result">' +
+      '<a class="author-photo-result-image" href="' + escapeHtml(item.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' +
+        '<img src="' + escapeHtml(item.thumbUrl) + '" alt="' + escapeHtml(item.title) + '" loading="lazy">' +
+      '</a>' +
+      '<div class="author-photo-result-copy">' +
+        '<strong>' + escapeHtml(item.title) + '</strong>' +
+        '<small>ფოტოს ავტორი: ' + escapeHtml(item.artist || "მითითებული არ არის") + '</small>' +
+        '<small>ლიცენზია: ' + escapeHtml(item.license) + '</small>' +
+        '<div class="author-photo-result-actions">' +
+          '<a href="' + escapeHtml(item.sourceUrl) + '" target="_blank" rel="noopener noreferrer">წყარო / ლიცენზია ↗</a>' +
+          '<button class="secondary-btn" type="button" data-author-photo-use="' + index + '">ამ ფოტოს გამოყენება</button>' +
+        '</div>' +
+      '</div>' +
+    '</article>'
+  ).join("");
+}
+
+async function searchAuthorPhotos(button) {
+  const form = button?.closest("[data-author-profile-form]");
+  const query = String(form?.elements?.authorSearch?.value || "").trim();
+  const notice = form?.querySelector("#authorProfileNotice");
+  const resultsContainer = form?.querySelector("[data-author-photo-results]");
+  if (!form || !notice || !resultsContainer) return;
+  if (!isAdmin || !adminUser || !db) {
+    setNotice(notice, "ავტორის ფოტოს მოძიება მხოლოდ ადმინისტრატორს შეუძლია.", true);
+    return;
+  }
+  if (query.length < 2) {
+    setNotice(notice, "შეიყვანე ავტორის სახელი (მინიმუმ 2 სიმბოლო).", true);
+    return;
+  }
+
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "ვეძებ...";
+  authorPhotoMatches = [];
+  resultsContainer.innerHTML = "";
+  setNotice(notice, "ვეძებ ავტორის ფოტოებს Wikimedia Commons-ში...");
+  try {
+    const results = await fetchWikimediaAuthorPhotos(query);
+    authorPhotoMatches = results;
+    renderAuthorPhotoResults(resultsContainer, results);
+    setNotice(notice, results.length
+      ? "მოიძებნა " + results.length + " ფოტო. შეამოწმე ფოტოს ავტორი და ლიცენზია, შემდეგ აირჩიე სასურველი."
+      : "ამ სახელით ფოტო ვერ მოიძებნა. სცადე სახელის სხვა ფორმით ჩაწერა.");
+  } catch (error) {
+    console.error("Author photo search failed:", error);
+    setNotice(notice, error.message || "ავტორის ფოტოს მოძიება ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+}
+
+async function useAuthorPhoto(button) {
+  const form = button?.closest("[data-author-profile-form]");
+  const notice = form?.querySelector("#authorProfileNotice");
+  const photoInput = form?.querySelector('input[name="photo"]');
+  const selected = authorPhotoMatches[Number(button?.dataset?.authorPhotoUse)];
+  if (!form || !notice || !photoInput || !selected) return;
+
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "იტვირთება...";
+  try {
+    const response = await fetch(selected.thumbUrl, {mode:"cors",signal:AbortSignal.timeout(20000)});
+    if (!response.ok) throw new Error("ფოტოს ჩამოტვირთვა ვერ მოხერხდა (HTTP " + response.status + ").");
+    const blob = await response.blob();
+    const mime = ["image/jpeg","image/png","image/webp","image/avif"].includes(blob.type)
+      ? blob.type
+      : (selected.mime.startsWith("image/") ? selected.mime : "image/jpeg");
+    if (blob.size > 5 * 1024 * 1024) throw new Error("ფოტო 5 MB-ზე დიდია. აირჩიე სხვა შედეგი.");
+    if (!["image/jpeg","image/png","image/webp","image/avif"].includes(mime)) {
+      throw new Error("არჩეული ფოტო მხარდაჭერილ ფორმატში არ არის.");
+    }
+    const extension = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"}[mime];
+    const safeName = selected.title.replace(/[^a-z0-9ა-ჰ._-]+/gi, "-").replace(/-+/g, "-").slice(0,100) || "author-photo";
+    const file = new File([blob], safeName.replace(/\.[^.]+$/, "") + "." + extension, {type:mime});
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    authorSelectedPhotoSource = {...selected};
+    photoInput.dataset.authorCommonsSelection = "1";
+    photoInput.files = transfer.files;
+    photoInput.dispatchEvent(new Event("change", {bubbles:true}));
+    setNotice(notice, "ფოტო ჩაიტვირთა. შეინახე ავტორის პროფილი მის გამოსაყენებლად. ფოტოს წყარო და ლიცენზია პროფილზეც გამოჩნდება.");
+  } catch (error) {
+    console.error("Selected author photo could not be prepared:", error);
+    setNotice(notice, error.message || "ფოტოს გამოყენება ვერ მოხერხდა. შეგიძლია წყაროდან ჩამოტვირთო და ხელით ატვირთო.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
 }
 
 async function fetchWikipediaAuthorResults(query, language) {
@@ -1402,6 +1597,7 @@ async function saveAuthorProfile(event) {
   const removePhoto = fd.get("removePhoto") === "on";
   const existing = authorProfiles.get(authorKey) || null;
   const oldImagePath = existing?.image_path || null;
+  const oldImageStoragePath = getAuthorPhotoData(oldImagePath).storagePath;
 
   if (!authorName || !authorKey) {
     setNotice(notice, "ავტორის სახელი ვერ მოიძებნა. ხელახლა გახსენი ავტორის გვერდი.", true);
@@ -1453,7 +1649,16 @@ async function saveAuthorProfile(event) {
         upsert: false
       });
       if (upload.error) throw upload.error;
-      imagePath = uploadedPath;
+      imagePath = authorSelectedPhotoSource
+        ? JSON.stringify({
+            storagePath:uploadedPath,
+            sourceUrl:authorSelectedPhotoSource.sourceUrl,
+            title:authorSelectedPhotoSource.title,
+            artist:authorSelectedPhotoSource.artist,
+            license:authorSelectedPhotoSource.license,
+            licenseUrl:authorSelectedPhotoSource.licenseUrl
+          })
+        : uploadedPath;
     }
 
     const result = await db.from("author_profiles").upsert({
@@ -1471,8 +1676,9 @@ async function saveAuthorProfile(event) {
 
     authorProfilesAvailable = true;
     authorProfiles.set(authorKey, result.data);
-    if (oldImagePath && oldImagePath !== imagePath) {
-      const removed = await db.storage.from("author-photos").remove([oldImagePath]);
+    const savedImageStoragePath = getAuthorPhotoData(imagePath).storagePath;
+    if (oldImageStoragePath && oldImageStoragePath !== savedImageStoragePath) {
+      const removed = await db.storage.from("author-photos").remove([oldImageStoragePath]);
       if (removed.error) console.warn("Old author photo could not be removed:", removed.error);
     }
     await openAuthorPage(authorName, true);
@@ -5284,6 +5490,11 @@ document.querySelector("#bookDetails").addEventListener("change", event => {
   if (selector) saveShelfStatus(selector.dataset.bookShelfSelect, selector.value);
 });
 document.querySelector("#bookDetails").addEventListener("click", event => {
+  const useAuthorPhotoButton = event.target.closest("[data-author-photo-use]");
+  if (useAuthorPhotoButton) {
+    void useAuthorPhoto(useAuthorPhotoButton);
+    return;
+  }
   const useBiography = event.target.closest("[data-author-biography-use]");
   if (useBiography) {
     const selected = authorBiographyMatches[Number(useBiography.dataset.authorBiographyUse)];
