@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="შექმენი შენი GegaEbooks ანგარიში და ისარგებლე პირადი ბიბლიოთეკით.">
+  <title>რეგისტრაცია — GegaEbooks</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="registration-page">
+  <header class="registration-topbar">
+    <a class="brand" href="/" aria-label="GegaEbooks-ის მთავარ გვერდზე დაბრუნება">
+      <span class="brand-mark">G</span><span><b>GegaEbooks</b></span>
+    </a>
+    <a class="registration-back-link" href="/#accountSidebar">← შესვლაზე დაბრუნება</a>
+  </header>
+
+  <main class="registration-main">
+    <section class="registration-card" aria-labelledby="registrationHeading">
+      <div class="eyebrow">GEGAEBOOKS · ახალი ანგარიში</div>
+      <h1 id="registrationHeading">რეგისტრაცია<span class="accent">.</span></h1>
+      <p class="registration-intro">შეავსე ქვემოთ მოცემული ველები და შექმენი შენი პირადი ბიბლიოთეკის ანგარიში.</p>
+
+      <form id="userRegistrationForm" class="registration-form" novalidate>
+        <div class="registration-field">
+          <label for="registrationFirstName">სახელი</label>
+          <input id="registrationFirstName" name="firstName" type="text" maxlength="80" autocomplete="given-name" placeholder="შეიყვანე სახელი" required>
+        </div>
+        <div class="registration-field">
+          <label for="registrationLastName">გვარი</label>
+          <input id="registrationLastName" name="lastName" type="text" maxlength="80" autocomplete="family-name" placeholder="შეიყვანე გვარი" required>
+        </div>
+        <div class="registration-field">
+          <label for="registrationEmail">ელფოსტა</label>
+          <input id="registrationEmail" name="email" type="email" maxlength="254" autocomplete="email" placeholder="მაგალითად, name@example.com" required>
+        </div>
+        <div class="registration-field">
+          <label for="registrationPassword">პაროლი</label>
+          <input id="registrationPassword" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="მინიმუმ 6 სიმბოლო" required>
+          <small>პაროლი უნდა შეიცავდეს მინიმუმ 6 სიმბოლოს.</small>
+        </div>
+        <div class="registration-field">
+          <label for="registrationPasswordConfirm">გაიმეორე პაროლი</label>
+          <input id="registrationPasswordConfirm" name="passwordConfirm" type="password" minlength="6" autocomplete="new-password" placeholder="ხელახლა შეიყვანე პაროლი" required>
+        </div>
+        <button class="primary-btn registration-submit" id="userRegistrationSubmit" type="submit">
+          ანგარიშის შექმნა <span>↗</span>
+        </button>
+      </form>
+
+      <div id="userRegistrationNotice" class="notice hidden" role="status" aria-live="polite"></div>
+      <p class="registration-login-hint">უკვე გაქვს ანგარიში? <a href="/#accountSidebar">შესვლა</a></p>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/supabase-config.js"></script>
+  <script src="/register.js"></script>
+</body>
+</html>
