@@ -5277,3 +5277,11 @@ html.site-initializing .site-boot-screen {
     margin-top: 25px;
   }
 }
+
+
+/* Remove the old full-section bottom margin between the two right-hand panels. */
+@media (min-width: 761px) {
+  #collectionsSection {
+    margin-bottom: 0;
+  }
+}
