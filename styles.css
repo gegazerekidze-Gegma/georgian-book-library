@@ -6058,3 +6058,113 @@ body.registration-page {
   .discovery-book-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 10px; }
   .discovery-personal-shelf .discovery-book-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* Discovery is opened on demand from its own catalog panel launcher. */
+.discovery-launcher-row {
+  width: min(1280px, calc(100% - 28px));
+  margin: 0 auto 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+.discovery-launcher {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: min(100%, 340px);
+  min-height: 58px;
+  padding: 10px 16px;
+  border: 1px solid rgba(161,141,101,.34);
+  border-radius: 10px;
+  background: linear-gradient(120deg, rgba(34,29,38,.96), rgba(18,19,24,.98));
+  color: #eee8e3;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .18s ease, transform .18s ease, background .18s ease;
+}
+.discovery-launcher:hover:not(:disabled) {
+  border-color: rgba(198,243,106,.62);
+  background: linear-gradient(120deg, rgba(43,37,46,.98), rgba(21,23,28,.99));
+  transform: translateY(-1px);
+}
+.discovery-launcher:focus-visible,
+.discovery-panel-close:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+.discovery-launcher:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.discovery-launcher-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 1px solid rgba(198,243,106,.3);
+  border-radius: 50%;
+  color: var(--lime);
+  font-size: 18px;
+}
+.discovery-launcher-copy {
+  display: grid;
+  gap: 3px;
+}
+.discovery-launcher-copy strong {
+  color: #f1eae4;
+  font-size: 12px;
+  font-weight: 650;
+}
+.discovery-launcher-copy small {
+  color: #a99eaa;
+  font-size: 9px;
+}
+.discovery-launcher-arrow {
+  margin-left: auto;
+  color: var(--lime);
+  font-size: 17px;
+}
+.discovery-hub {
+  width: min(1280px, calc(100% - 28px));
+  margin: 0 auto 26px;
+  box-sizing: border-box;
+  scroll-margin-top: 90px;
+}
+.discovery-hub-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.discovery-panel-close {
+  padding: 8px 11px;
+  border: 1px solid rgba(161,141,101,.34);
+  border-radius: 7px;
+  background: rgba(12,13,17,.66);
+  color: #c9c1cc;
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.discovery-panel-close:hover {
+  border-color: var(--lime);
+  color: #f3f0e7;
+}
+@media (max-width: 600px) {
+  .discovery-launcher-row,
+  .discovery-hub {
+    width: calc(100% - 24px);
+  }
+  .discovery-launcher {
+    width: 100%;
+    min-width: 0;
+  }
+  .discovery-hub-header-actions {
+    gap: 8px;
+  }
+  .discovery-panel-close {
+    padding: 7px 8px;
+    font-size: 9px;
+  }
+}
