@@ -4624,9 +4624,6 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   box-sizing: border-box;
 }
 
-.catalog > #catalogBrowse > .filters,
-.catalog > #catalogBrowse > .catalog-control-bar,
-.catalog > #catalogBrowse > .active-filter,
 .catalog > #catalogBrowse > .catalog-columns,
 .catalog > .book-inline-view {
   width: 100%;
@@ -4634,6 +4631,15 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   margin-left: auto;
   margin-right: auto;
   box-sizing: border-box;
+}
+.catalog-results > .filters,
+.catalog-results > .catalog-control-bar,
+.catalog-results > .active-filter {
+  width: 100%;
+  box-sizing: border-box;
+}
+.catalog-results > .filters {
+  margin-top: 0 !important;
 }
 
 .catalog-columns {
@@ -4714,11 +4720,13 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     padding-right: clamp(14px, 4vw, 28px) !important;
   }
 
-  .catalog > #catalogBrowse > .filters,
-  .catalog > #catalogBrowse > .catalog-control-bar,
-  .catalog > #catalogBrowse > .active-filter,
   .catalog > #catalogBrowse > .catalog-columns,
   .catalog > .book-inline-view {
+    max-width: none;
+  }
+  .catalog-results > .filters,
+  .catalog-results > .catalog-control-bar,
+  .catalog-results > .active-filter {
     max-width: none;
   }
 
