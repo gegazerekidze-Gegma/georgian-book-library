@@ -569,7 +569,7 @@
               <label>სერიაში რიგითი ნომერი<input name="seriesNumber" type="number" min="1" step="1" placeholder="მაგ. 2"></label>
             </div>
             <p id="editBookSeriesHelp" class="muted hidden"></p>
-            <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden"><input name="coverUrl" type="hidden">
+            <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden">
             <p id="editBookMetadataHelp" class="muted hidden">დამატებითი მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql.</p>
             <div class="metadata-description-row edit-metadata-description-row">
               <label>აღწერა<textarea name="description" rows="4"></textarea></label>
@@ -589,8 +589,11 @@
               <div id="editCurrentFile" class="muted">მიმდინარე ფაილი</div>
             </div>
 
-            <label>ახალი ყდის სურათი <small>(არასავალდებულო — ძველი ყდა შეიცვლება)</small>
+            <label>ახალი ყდის სურათი <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small>
               <input name="cover" type="file" accept="image/*">
+            </label>
+            <label>პოსტერის ლინკი <small>(არასავალდებულო — ჩასვი სურათის პირდაპირი ბმული)</small>
+              <input name="coverUrl" type="url" inputmode="url" autocomplete="url" maxlength="2000" placeholder="https://example.com/poster.jpg">
             </label>
             <label>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
               <input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip">
