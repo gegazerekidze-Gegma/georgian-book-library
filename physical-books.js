@@ -327,6 +327,7 @@
       item.classList.add("hidden");
       item.innerHTML = "";
     });
+    list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("is-expanded"));
     if (wasOpen) {
       list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("hidden"));
       return;
@@ -335,6 +336,7 @@
     list.querySelectorAll("[data-physical-book-row]").forEach(item => {
       item.classList.toggle("hidden", item !== row);
     });
+    row.classList.add("is-expanded");
 
     let coverMarkup = '<div class="physical-book-cover-placeholder">✦</div>';
     if (book.cover_url) {
@@ -484,8 +486,10 @@
     const closeDetails = event.target.closest("[data-physical-details-close]");
     if (closeDetails) {
       const panel = closeDetails.closest("[data-physical-details]");
+      const row = closeDetails.closest("[data-physical-book-row]");
       panel?.classList.add("hidden");
       if (panel) panel.innerHTML = "";
+      row?.classList.remove("is-expanded");
       list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("hidden"));
       return;
     }
