@@ -47,6 +47,7 @@ let readerResizeTimer = null;
 let adminUser = null;
 let isAdmin = false;
 let currentUser = null;
+let authStateRevision = 0;
 let currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
 let userAccessReady = false;
 let adminUsers = [];
@@ -1780,42 +1781,52 @@ async function openMyShelfDialog(){
 }
 
 async function refreshCurrentUser(user) {
-  currentUser = user || null;
+  // Every auth event gets a revision. If an older permission lookup finishes
+  // after a newer sign-out/sign-in event, it must not restore stale UI state.
+  const revision = ++authStateRevision;
+  const nextUser = user || null;
+
+  currentUser = nextUser;
   currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
-  userAccessReady = !currentUser;
+  userAccessReady = !nextUser;
   isAdmin = false;
   adminUser = null;
 
-  if (currentUser) {
-    // Resolve administrator status and account permissions before revealing
-    // either the account panel contents or the admin button. Both are updated
-    // together by the single renderAccountState() call below.
+  if (nextUser) {
+    let nextIsAdmin = false;
+    let nextAccess = {onlineReadingEnabled:false, downloadEnabled:false};
+
     try {
-      const allowed = await getAdminRecord(currentUser);
-      isAdmin = allowed;
-      adminUser = allowed ? currentUser : null;
+      const allowed = await getAdminRecord(nextUser);
+      if (revision !== authStateRevision) return;
+
       const {data, error} = await db.from("user_access")
         .select("online_reading_enabled, download_enabled")
-        .eq("user_id", currentUser.id).maybeSingle();
+        .eq("user_id", nextUser.id).maybeSingle();
       if (error) throw error;
-      currentUserAccess = {
+
+      nextIsAdmin = allowed;
+      nextAccess = {
         onlineReadingEnabled: data?.online_reading_enabled === true,
         downloadEnabled: data?.download_enabled === true
       };
     } catch (error) {
+      if (revision !== authStateRevision) return;
       console.error("Could not load account permissions:", error);
-      currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
     }
 
+    // Do not let an older auth lookup overwrite the current session's state.
+    if (revision !== authStateRevision) return;
+
+    isAdmin = nextIsAdmin;
+    adminUser = nextIsAdmin ? nextUser : null;
+    currentUserAccess = nextAccess;
     userAccessReady = true;
 
-    // Persist only presentation state, keyed to the exact signed-in user.
-    // This lets the account panel paint with the page on the next refresh while
-    // the live Supabase permission check still remains authoritative.
     try {
       localStorage.setItem("gegaebooks.account-ui.v1", JSON.stringify({
-        userId: currentUser.id,
-        email: currentUser.email || "",
+        userId: nextUser.id,
+        email: nextUser.email || "",
         isAdmin,
         onlineReadingEnabled: currentUserAccess.onlineReadingEnabled,
         downloadEnabled: currentUserAccess.downloadEnabled
@@ -1824,12 +1835,11 @@ async function refreshCurrentUser(user) {
 
     renderAccountState();
 
-    // These personal features are independent of the account panel. Load them
-    // in the background so they do not delay the initial account/admin reveal.
     void syncUserActivity();
     void loadPersonalLibrary();
     void loadFavoriteAuthors().catch(error => {
       console.warn("Could not load favorite authors:", error);
+      if (revision !== authStateRevision) return;
       favoriteAuthorsAvailable = false;
       favoriteAuthorsReady = true;
       renderFavoriteAuthorFeed();
@@ -1838,8 +1848,13 @@ async function refreshCurrentUser(user) {
   }
 
   try { localStorage.removeItem("gegaebooks.account-ui.v1"); } catch (_) {}
-  userBookShelves=new Map();userBookRatings=new Map();personalLibraryReady=true;personalLibraryAvailable=true;
-  favoriteAuthors = new Map(); favoriteAuthorsAvailable = true; favoriteAuthorsReady = true;
+  userBookShelves = new Map();
+  userBookRatings = new Map();
+  personalLibraryReady = true;
+  personalLibraryAvailable = true;
+  favoriteAuthors = new Map();
+  favoriteAuthorsAvailable = true;
+  favoriteAuthorsReady = true;
   renderFavoriteAuthorFeed();
   renderAccountState();
 }
