@@ -4632,14 +4632,34 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   margin-right: auto;
   box-sizing: border-box;
 }
-.catalog-results > .filters,
-.catalog-results > .catalog-control-bar,
-.catalog-results > .active-filter {
+.catalog-toolbar {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+.catalog-toolbar > .filters,
+.catalog-toolbar > .catalog-control-bar,
+.catalog-toolbar > .active-filter {
   width: 100%;
   box-sizing: border-box;
 }
-.catalog-results > .filters {
+.catalog-toolbar > .filters {
   margin-top: 0 !important;
+}
+#catalogBrowse > .catalog-columns {
+  grid-template-rows: auto 1fr;
+}
+#catalogBrowse > .catalog-columns > .account-sidebar {
+  grid-column: 1;
+  grid-row: 2;
+}
+#catalogBrowse > .catalog-columns > .catalog-results {
+  grid-column: 2;
+  grid-row: 2;
+}
+#catalogBrowse > .catalog-columns > .catalog-sidebars {
+  grid-column: 3;
+  grid-row: 2;
 }
 
 .catalog-columns {
@@ -4724,9 +4744,9 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   .catalog > .book-inline-view {
     max-width: none;
   }
-  .catalog-results > .filters,
-  .catalog-results > .catalog-control-bar,
-  .catalog-results > .active-filter {
+  .catalog-toolbar > .filters,
+  .catalog-toolbar > .catalog-control-bar,
+  .catalog-toolbar > .active-filter {
     max-width: none;
   }
 
@@ -5003,15 +5023,20 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   }
   #catalogBrowse > .catalog-columns .account-sidebar {
     grid-column: 1;
-    grid-row: 1 / span 2;
+    grid-row: 2;
   }
-  #catalogBrowse > .catalog-columns .catalog-results {
+  #catalogBrowse > .catalog-columns .catalog-toolbar {
     grid-column: 2;
     grid-row: 1;
   }
-  #catalogBrowse > .catalog-columns .catalog-sidebars {
+  #catalogBrowse > .catalog-columns .catalog-results {
     grid-column: 2;
     grid-row: 2;
+  }
+  #catalogBrowse > .catalog-columns .catalog-sidebars {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 18px;
   }
   .account-sidebar {
     top: 84px;
@@ -5025,10 +5050,17 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     gap: 17px;
   }
   #catalogBrowse > .catalog-columns .account-sidebar,
+  #catalogBrowse > .catalog-columns .catalog-toolbar,
   #catalogBrowse > .catalog-columns .catalog-results,
   #catalogBrowse > .catalog-columns .catalog-sidebars {
     grid-column: 1;
     grid-row: auto;
+  }
+  #catalogBrowse > .catalog-columns {
+    grid-template-rows: none;
+  }
+  .catalog-sidebars {
+    margin-top: 0;
   }
   .account-sidebar {
     position: relative;
