@@ -3533,16 +3533,18 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 }
 
 
-/* Keep the side panels in the right catalog column without following page scroll. */
+/* Keep the right sidebar anchored while scrolling, matching the account panel. */
 .catalog-sidebars {
-  position: static;
-  top: auto;
+  position: sticky;
+  top: 98px;
   right: auto;
   width: auto;
-  max-height: none;
-  overflow: visible;
+  max-height: calc(100vh - 118px);
+  overflow-y: auto;
   align-self: start;
-  z-index: auto;
+  z-index: 2;
+  scrollbar-width: thin;
+  scrollbar-color: #51465a transparent;
 }
 
 /* Administrator-only personal inventory of physical books. */
@@ -4879,9 +4881,11 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   align-items: start;
 }
 .account-sidebar {
+  position: -webkit-sticky;
   position: sticky;
   top: 98px;
   align-self: start;
+  height: fit-content;
   margin-top: 45px;
   min-width: 0;
   max-height: calc(100vh - 118px);
@@ -4894,6 +4898,16 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   box-shadow: 0 12px 28px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.025);
   scrollbar-width: thin;
   scrollbar-color: #51465a transparent;
+}
+.account-initial-loading {
+  display: grid;
+  min-height: 250px;
+  align-content: center;
+  justify-items: center;
+}
+.account-initial-loading p {
+  margin: 0;
+  text-align: center;
 }
 .account-sidebar-heading {
   display: flex;
