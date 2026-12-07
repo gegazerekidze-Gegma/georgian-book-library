@@ -2021,7 +2021,7 @@ function renderAccountProfile() {
     ? db.storage.from("user-avatars").getPublicUrl(avatarPath).data.publicUrl
     : "";
 
-  if (displayName) displayName.textContent = fullName || "მკითხველი";
+  if (displayName) displayName.textContent = isAdmin ? "ადმინისტრატორი" : (fullName || "მკითხველი");
   if (email) email.textContent = currentUser.email || "";
   if (avatar) {
     avatar.innerHTML = avatarUrl
@@ -2070,11 +2070,9 @@ function renderAccountPersonalSummary() {
   const shelves = [...userBookShelves.values()];
   const readCount = shelves.filter(item => item.shelf_status === "read").length;
   const readingCount = shelves.filter(item => item.shelf_status === "reading").length;
-  const ratedCount = userBookRatings.size;
   stats.innerHTML = [
     ["read",readCount,"წაკითხული"],
-    ["reading",readingCount,"მიმდინარე"],
-    ["rated",ratedCount,"შეფასებული"]
+    ["reading",readingCount,"მიმდინარე"]
   ].map(([key,count,label]) => `
     <div class="account-stat account-stat-${key}">
       <strong>${count}</strong><span>${label}</span>
