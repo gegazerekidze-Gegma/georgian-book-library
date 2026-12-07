@@ -5583,10 +5583,47 @@ html.site-initializing .site-boot-screen {
   border-top: 1px solid rgba(161,141,101,.22);
 }
 .account-personal-heading {
-  margin-bottom: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
   color: #e4d9c8;
   font-size: 10px;
   font-weight: 700;
+  line-height: 1.5;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.account-personal-heading::-webkit-details-marker {
+  display: none;
+}
+.account-personal-heading::after {
+  content: "+";
+  display: grid;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid rgba(161,141,101,.28);
+  border-radius: 6px;
+  color: #dce5ad;
+  font-size: 15px;
+  font-weight: 400;
+  transition: transform .18s ease, background .18s ease;
+}
+.account-personal-summary[open] > .account-personal-heading::after {
+  content: "−";
+  background: rgba(198,243,106,.08);
+}
+.account-personal-heading:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+.account-personal-summary > .account-stats-grid {
+  margin-top: 10px;
 }
 .account-stats-grid {
   display: grid;
