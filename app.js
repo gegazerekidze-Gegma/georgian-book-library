@@ -3637,6 +3637,8 @@ async function openBook(id) {
       ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">ჩამოტვირთვა ↓</button>'
       : ""
   ].filter(Boolean);
+  const readAction = accessActions.find(action => action.includes('data-book-action="read"')) || "";
+  const downloadAction = accessActions.find(action => action.includes('data-book-action="download"')) || "";
   const downloadStatus = !currentUser || accessActions.some(action => action.includes('data-book-action="download"'))
     ? ""
     : !currentUserAccess.downloadEnabled
@@ -3652,11 +3654,13 @@ async function openBook(id) {
     : !currentUser
       ? '<p class="muted">წიგნის წასაკითხად ან ჩამოსატვირთად შედი ანგარიშში ან გაიარე რეგისტრაცია.</p>' +
         '<div class="detail-actions"><button class="primary-btn" type="button" data-open-account>შესვლა / რეგისტრაცია ↗</button></div>'
-      : accessActions.length
-        ? '<div class="detail-actions">' + accessActions.join("") + '</div>'
-        : (!currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled)
-          ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
-          : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
+      : downloadAction
+        ? '<div class="detail-actions">' + downloadAction + '</div>'
+        : readAction
+          ? ""
+          : (!currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled)
+            ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
+            : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   const detailMetadata = [
     bookDetailVisibility.series && book.seriesName
       ? `<div class="book-detail-meta-item book-detail-series"><span>წიგნების სერია</span><b><button class="series-open-link" type="button" data-open-series="${escapeHtml(book.seriesName)}">${escapeHtml(book.seriesName)}${book.seriesNumber ? " · წიგნი №" + escapeHtml(book.seriesNumber) : ""} ↗</button></b></div>`
@@ -3673,7 +3677,7 @@ async function openBook(id) {
     bookDetailVisibility.metadataSource && book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
-    <div class="detail-layout">${cover(book)}<div>
+    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction ? `<div class="detail-actions book-cover-actions">${readAction}</div>` : ""}</div><div>
       ${bookDetailVisibility.genre ? `<div class="eyebrow">${escapeHtml(book.genre)}</div>` : ""}
       <h2>${escapeHtml(book.title)}</h2>
       ${bookDetailVisibility.author ? `<div class="book-author-line"><button class="book-author-page-link" type="button" data-open-author="${escapeHtml(book.author)}">${escapeHtml(book.author)}</button>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>` : ""}
