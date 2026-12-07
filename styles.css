@@ -5596,13 +5596,27 @@ html.site-initializing .site-boot-screen {
 .account-stat {
   display: grid;
   min-width: 0;
+  width: 100%;
   justify-items: center;
   gap: 4px;
   padding: 8px 3px;
   border: 1px solid rgba(161,141,101,.19);
   border-radius: 6px;
   background: rgba(9,10,13,.42);
+  color: inherit;
+  font: inherit;
   text-align: center;
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.account-stat:hover {
+  border-color: rgba(198,243,106,.58);
+  background: rgba(198,243,106,.07);
+  transform: translateY(-1px);
+}
+.account-stat:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
 }
 .account-stat strong {
   color: #dce5ad;
