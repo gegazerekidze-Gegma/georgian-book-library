@@ -5105,15 +5105,15 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 
 
 
-/* Keep both catalog sidebars at their own opening screen positions. */
+/* Keep the left, middle and right catalog panels fixed at their opening positions. */
 @media (min-width: 1101px) {
-  .catalog-sidebar-fixed {
+  .catalog-panel-fixed {
     position: fixed !important;
-    top: var(--catalog-sidebar-top) !important;
-    left: var(--catalog-sidebar-left) !important;
-    width: var(--catalog-sidebar-width) !important;
+    top: var(--catalog-panel-top) !important;
+    left: var(--catalog-panel-left) !important;
+    width: var(--catalog-panel-width) !important;
     margin-top: 0 !important;
-    max-height: calc(100vh - var(--catalog-sidebar-top) - 12px) !important;
+    max-height: calc(100vh - var(--catalog-panel-top) - 12px) !important;
     overflow-y: auto !important;
     align-self: start !important;
     z-index: 2 !important;
@@ -5121,22 +5121,28 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     box-sizing: border-box;
   }
 
-  .catalog-sidebar-fixed.account-sidebar {
+  .catalog-panel-fixed.account-sidebar {
     scrollbar-color: #51465a transparent;
   }
 
-  .catalog-sidebar-fixed.catalog-sidebars {
+  .catalog-panel-fixed.catalog-sidebars {
     scrollbar-color: #59465a transparent;
   }
 
-  .catalog-sidebar-fixed.catalog-sidebar-outside {
+  .catalog-panel-outside {
     visibility: hidden !important;
     pointer-events: none !important;
+  }
+
+  .catalog-panel-placeholder {
+    display: block;
+    visibility: hidden;
+    pointer-events: none;
   }
 }
 
 @media (max-width: 1100px) {
-  .catalog-sidebar-fixed {
+  .catalog-panel-fixed {
     position: static !important;
     top: auto !important;
     left: auto !important;
