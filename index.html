@@ -37,26 +37,6 @@
 
     <section class="catalog section" id="catalog">
       <div id="catalogBrowse">
-        <div class="filters" id="filters"></div>
-        <div class="catalog-control-bar" aria-label="წიგნების დალაგება და ფილტრები">
-          <label class="catalog-control">დალაგება
-            <select id="sortBooks">
-              <option value="latest">ბოლოს დამატებული</option>
-              <option value="rating">მაღალი შეფასება</option>
-              <option value="title">სათაური: ა-ჰ</option>
-              <option value="year_desc">გამოცემის წელი: ახალი</option>
-              <option value="year_asc">გამოცემის წელი: ძველი</option>
-            </select>
-          </label>
-          <label class="catalog-control">ფორმატი
-            <select id="filterFormat"><option value="">ყველა ფორმატი</option></select>
-          </label>
-          <label class="catalog-control">გამოცემის წელი
-            <select id="filterYear"><option value="">ყველა წელი</option></select>
-          </label>
-        </div>
-        <div class="active-filter hidden" id="activeFilter" aria-live="polite"></div>
-
         <div class="catalog-columns">
           <aside class="account-sidebar" id="accountSidebar" aria-labelledby="accountSidebarHeading">
             <div class="account-sidebar-heading">
@@ -85,6 +65,25 @@
             <div id="accountNotice" class="notice hidden" role="status"></div>
           </aside>
           <div class="catalog-results">
+            <div class="filters" id="filters"></div>
+            <div class="catalog-control-bar" aria-label="წიგნების დალაგება და ფილტრები">
+              <label class="catalog-control">დალაგება
+                <select id="sortBooks">
+                  <option value="latest">ბოლოს დამატებული</option>
+                  <option value="rating">მაღალი შეფასება</option>
+                  <option value="title">სათაური: ა-ჰ</option>
+                  <option value="year_desc">გამოცემის წელი: ახალი</option>
+                  <option value="year_asc">გამოცემის წელი: ძველი</option>
+                </select>
+              </label>
+              <label class="catalog-control">ფორმატი
+                <select id="filterFormat"><option value="">ყველა ფორმატი</option></select>
+              </label>
+              <label class="catalog-control">გამოცემის წელი
+                <select id="filterYear"><option value="">ყველა წელი</option></select>
+              </label>
+            </div>
+            <div class="active-filter hidden" id="activeFilter" aria-live="polite"></div>
             <div class="catalog-meta"><span id="count">იტვირთება...</span></div>
             <div class="book-grid" id="bookGrid"></div>
             <div class="empty hidden" id="empty">ამ ძიებით წიგნი ვერ მოიძებნა.</div>
