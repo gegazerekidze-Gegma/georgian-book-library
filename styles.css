@@ -5203,3 +5203,67 @@ html.site-initializing .site-boot-screen {
 @media (prefers-reduced-motion: reduce) {
   .site-boot-spinner { animation: none; }
 }
+
+
+/* Compact thematic collections panel in place of the latest-books sidebar. */
+.collections-sidebar-intro {
+  margin: 12px 0 0;
+  color: #a99da6;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.collections-sidebar .collection-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 13px;
+}
+.collections-sidebar .collection-card {
+  grid-template-columns: minmax(0, 1fr) 62px;
+  min-height: 112px;
+  gap: 5px;
+  padding: 10px;
+}
+.collections-sidebar .collection-card-copy {
+  gap: 6px;
+}
+.collections-sidebar .collection-card-copy small {
+  font-size: 8px;
+  line-height: 1.45;
+  letter-spacing: .25px;
+}
+.collections-sidebar .collection-card-copy b {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.collections-sidebar .collection-card-copy span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.collections-sidebar .collection-card-art img {
+  width: 37px;
+  height: 58px;
+}
+.collections-sidebar .collection-card-art img:nth-child(1) {
+  transform: translateX(-11px) rotate(-13deg);
+}
+.collections-sidebar .collection-card-art img:nth-child(2) {
+  transform: translateX(0) translateY(-2px);
+}
+.collections-sidebar .collection-card-art img:nth-child(3) {
+  transform: translateX(11px) rotate(13deg);
+}
+@media (max-width: 760px) {
+  .collections-sidebar .collection-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .collections-sidebar .collection-card {
+    grid-template-columns: minmax(0, 1fr) 62px;
+    min-height: 112px;
+    flex-direction: initial;
+    align-items: initial;
+  }
+}
