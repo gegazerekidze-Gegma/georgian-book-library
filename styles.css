@@ -6717,3 +6717,181 @@ html.community-route main{min-height:calc(100vh - 82px)}
     max-width: 104px !important;
   }
 }
+
+
+/* Categorized administration settings */
+.settings-category-tabs {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin:4px 0 20px;
+  padding-bottom:13px;
+  border-bottom:1px solid var(--line);
+}
+.settings-category-tab {
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:#17191e;
+  color:#b2b4bc;
+  padding:9px 12px;
+  font:inherit;
+  font-size:10px;
+  cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.settings-category-tab:hover { border-color:#74745e; color:#f1f0ed; }
+.settings-category-tab.active {
+  background:var(--lime);
+  border-color:var(--lime);
+  color:#171a12;
+  font-weight:700;
+}
+.settings-category-panel { min-height:120px; }
+.settings-category-panel.hidden { display:none !important; }
+.settings-category-heading { margin:4px 0 12px; }
+.settings-category-heading h3 { margin:0 0 6px; color:#f0ece5; font-size:17px; }
+.settings-category-heading p { margin:0; color:var(--muted); font-size:10px; line-height:1.65; }
+.settings-category-action {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  padding:16px 0 4px;
+}
+.settings-category-action > .muted { margin:0; max-width:620px; }
+.maintenance-message-field {
+  display:grid;
+  gap:8px;
+  margin-top:20px;
+  color:#ded9d1;
+  font-size:11px;
+}
+.maintenance-message-field textarea {
+  width:100%;
+  min-height:76px;
+  resize:vertical;
+  border:1px solid #393d45;
+  border-radius:7px;
+  background:#111318;
+  color:#f1f0ed;
+  padding:11px 12px;
+  font:inherit;
+  font-size:11px;
+  line-height:1.7;
+}
+.maintenance-message-field textarea:focus {
+  outline:1px solid var(--lime);
+  border-color:var(--lime);
+}
+.settings-category-panel .setting-row { padding:14px 0; }
+
+/* Full-screen technical-maintenance page; administrators retain the admin route. */
+.maintenance-screen {
+  position:fixed;
+  inset:0;
+  z-index:10000;
+  display:grid;
+  place-items:center;
+  padding:24px;
+  overflow:auto;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(120,100,72,.2),transparent 45%),
+    #101114;
+}
+.maintenance-card {
+  width:min(520px,100%);
+  padding:clamp(26px,5vw,44px);
+  border:1px solid rgba(161,141,101,.34);
+  border-radius:16px;
+  background:linear-gradient(145deg,rgba(33,30,36,.97),rgba(17,18,23,.98));
+  box-shadow:0 25px 80px rgba(0,0,0,.42);
+  text-align:center;
+}
+.maintenance-mark {
+  width:54px;
+  height:54px;
+  display:grid;
+  place-items:center;
+  margin:0 auto 22px;
+  border:1px solid rgba(198,243,106,.5);
+  border-radius:15px;
+  color:var(--lime);
+  font-size:27px;
+  font-weight:800;
+}
+.maintenance-card .eyebrow { justify-content:center; }
+.maintenance-card h1 {
+  margin:14px 0 12px;
+  color:#f1ede7;
+  font-size:clamp(25px,4vw,36px);
+  letter-spacing:-1px;
+}
+.maintenance-card p {
+  margin:0 auto 25px;
+  max-width:390px;
+  color:#b3b0b7;
+  font-size:12px;
+  line-height:1.9;
+}
+.maintenance-card .secondary-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:11px 16px;
+}
+html.site-maintenance-active body > .topbar,
+html.site-maintenance-active body > main,
+html.site-maintenance-active body > footer {
+  display:none !important;
+}
+html.site-maintenance-active body > #maintenanceScreen {
+  display:grid !important;
+}
+
+/* Temporary account block controls in the admin user list. */
+.admin-user-management {
+  align-items:center;
+  flex-wrap:wrap;
+  gap:7px;
+}
+.admin-user-block {
+  border:1px solid rgba(198,243,106,.34);
+  background:rgba(89,112,47,.14);
+  color:#d8efab;
+  border-radius:6px;
+  padding:8px 11px;
+  font:inherit;
+  font-size:10px;
+  cursor:pointer;
+}
+.admin-user-block:hover { background:rgba(89,112,47,.25); border-color:var(--lime); }
+.admin-user-block.is-blocked {
+  border-color:rgba(180,82,92,.55);
+  background:rgba(105,37,48,.18);
+  color:#efaaaa;
+}
+.admin-user-block:disabled { opacity:.55; cursor:wait; }
+.admin-user-block-duration {
+  min-height:33px;
+  border:1px solid #41444d;
+  border-radius:6px;
+  background:#17191e;
+  color:#ddd;
+  padding:6px 8px;
+  font:inherit;
+  font-size:10px;
+}
+.admin-user-block-status {
+  display:block;
+  margin-top:5px;
+  color:#efaaaa;
+  font-size:9px;
+}
+@media(max-width:760px) {
+  .settings-category-tabs { gap:5px; }
+  .settings-category-tab { padding:8px 9px; font-size:9px; }
+  .settings-category-action { align-items:flex-start; flex-direction:column; }
+  .admin-user-management { justify-content:flex-start; }
+  .admin-user-block-duration { flex:1 1 110px; }
+}
