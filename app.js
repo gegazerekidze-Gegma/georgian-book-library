@@ -2583,8 +2583,8 @@ async function refreshCurrentUser(user) {
         await db.auth.signOut({scope:"local"}).catch(signOutError =>
           console.warn("Could not clear a blocked user's local session:", signOutError)
         );
-        if (revision !== authStateRevision) return;
-        await refreshCurrentUser(null);
+        // The sign-out event may already have cleared the local account state.
+        if (currentUser?.id === nextUser.id) await refreshCurrentUser(null);
         setNotice(document.querySelector("#accountNotice"), "ეს ანგარიში დროებით დაბლოკილია. წვდომის აღსადგენად დაუკავშირდი ადმინისტრატორს.", true);
         return;
       }
