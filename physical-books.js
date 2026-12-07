@@ -357,7 +357,7 @@
       ["სერია", book.series_name ? book.series_name + (book.series_number ? " · წიგნი №" + book.series_number : "") : ""],
       ["ფიზიკური მდგომარეობა", CONDITION_LABELS[book.condition] || book.condition],
       ["თაროს / შენახვის ადგილი", book.shelf_location]
-    ].filter(([,value]) => value !== null && value !== undefined && String(value).trim() !== "");
+    ].filter(([label,value]) => !/isbn/i.test(String(label)) && value !== null && value !== undefined && String(value).trim() !== "");
 
     const metaMarkup = fields.length
       ? fields.map(([label,value]) => `<div class="physical-book-meta-item"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("")
