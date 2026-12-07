@@ -2266,32 +2266,63 @@ async function submitUserLogin(event) {
   }
 }
 
-async function registerUser() {
-  if (!configured) return setNotice(document.querySelector("#accountNotice"), "Supabase ჯერ კონფიგურირებული არ არის.", true);
-  const email = document.querySelector("#userEmail").value.trim();
-  const password = document.querySelector("#userPassword").value;
+function openUserRegistrationDialog() {
+  const dialog = document.querySelector("#userRegistrationDialog");
+  const form = document.querySelector("#userRegistrationForm");
+  const notice = document.querySelector("#userRegistrationNotice");
+  if (!dialog || !form) return;
+
+  form.reset();
+  notice?.classList.add("hidden");
+  const loginEmail = document.querySelector("#userEmail")?.value.trim() || "";
+  if (loginEmail) form.elements.email.value = loginEmail;
+  dialog.showModal();
+  form.elements.email.focus({preventScroll:true});
+}
+
+async function registerUser(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const notice = document.querySelector("#userRegistrationNotice");
+  const button = document.querySelector("#userRegistrationSubmit");
+  if (!configured) return setNotice(notice, "Supabase ჯერ კონფიგურირებული არ არის.", true);
+
+  const firstName = form.elements.firstName.value.trim();
+  const lastName = form.elements.lastName.value.trim();
+  const email = form.elements.email.value.trim();
+  const password = form.elements.password.value;
+  const passwordConfirm = form.elements.passwordConfirm.value;
+
   if (!email || password.length < 6) {
-    return setNotice(document.querySelector("#accountNotice"), "შეიყვანე სწორი ელფოსტა და მინიმუმ 6-სიმბოლოიანი პაროლი.", true);
+    return setNotice(notice, "შეიყვანე სწორი ელფოსტა და მინიმუმ 6-სიმბოლოიანი პაროლი.", true);
+  }
+  if (password !== passwordConfirm) {
+    return setNotice(notice, "პაროლები ერთმანეთს არ ემთხვევა.", true);
   }
 
-  const button = document.querySelector("#userRegisterButton");
   button.disabled = true;
   try {
     const {data, error} = await db.auth.signUp({
       email,
       password,
-      options:{emailRedirectTo:window.location.origin}
+      options:{
+        emailRedirectTo:window.location.origin,
+        data:{first_name:firstName,last_name:lastName}
+      }
     });
     if (error) throw error;
+
     if (data.session && data.user) {
       await refreshCurrentUser(data.user);
+      document.querySelector("#userRegistrationDialog").close();
       setNotice(document.querySelector("#accountNotice"), "რეგისტრაცია დასრულდა. ახლა ადმინმა უნდა ჩაგირთოს საჭირო უფლებები.");
     } else {
-      setNotice(document.querySelector("#accountNotice"), "რეგისტრაცია მიღებულია. ანგარიშის გასააქტიურებლად ელფოსტაზე გამოგზავნილ ბმულს მიჰყევი.");
+      form.elements.password.value = "";
+      form.elements.passwordConfirm.value = "";
+      setNotice(notice, "რეგისტრაცია მიღებულია. ანგარიშის გასააქტიურებლად ელფოსტაზე გამოგზავნილ ბმულს მიჰყევი.");
     }
-    document.querySelector("#userPassword").value = "";
   } catch (error) {
-    setNotice(document.querySelector("#accountNotice"), error.message || "რეგისტრაცია ვერ მოხერხდა.", true);
+    setNotice(notice, error.message || "რეგისტრაცია ვერ მოხერხდა.", true);
   } finally {
     button.disabled = false;
   }
@@ -4780,7 +4811,8 @@ document.querySelector("#adminBackToSite").addEventListener("click", () => {
   window.location.assign("/");
 });
 document.querySelector("#userLoginForm").addEventListener("submit", submitUserLogin);
-document.querySelector("#userRegisterButton").addEventListener("click", registerUser);
+document.querySelector("#userRegisterButton").addEventListener("click", openUserRegistrationDialog);
+document.querySelector("#userRegistrationForm").addEventListener("submit", registerUser);
 document.querySelector("#userLogoutSidebar").addEventListener("click", logoutUser);
 document.querySelector("#accountProfileForm").addEventListener("submit", saveAccountProfile);
 document.querySelector("#accountProfileForm").addEventListener("change",event=>{
