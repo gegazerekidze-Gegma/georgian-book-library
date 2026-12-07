@@ -1693,10 +1693,8 @@ body.admin-page-mode{min-height:100vh;background:var(--bg)}
 body.admin-page-mode>main,
 body.admin-page-mode>footer,
 body.admin-page-mode .topbar nav,
-body.admin-page-mode .topbar-search,
 body.admin-page-mode #myShelfOpen,
 body.admin-page-mode #userAccountOpen,
-body.admin-page-mode #favoriteAuthorsOpen,
 body.admin-page-mode #adminOpen{display:none!important}
 body.admin-page-mode .topbar{justify-content:space-between}
 body.admin-page-mode .topbar-actions{display:flex;align-items:center;gap:10px}
@@ -2123,10 +2121,8 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
 html.admin-route-pending body > main,
 html.admin-route-pending body > footer,
 html.admin-route-pending body .topbar nav,
-html.admin-route-pending body .topbar-search,
 html.admin-route-pending body #myShelfOpen,
 html.admin-route-pending body #userAccountOpen,
-html.admin-route-pending body #favoriteAuthorsOpen,
 html.admin-route-pending body #adminOpen {
   display: none !important;
 }
@@ -2622,9 +2618,7 @@ button.book-series-badge {
 .detail-actions.discovery-detail-actions {
   margin-top: 15px;
 }
-html.admin-route-pending body #favoriteAuthorsOpen {
-  display: none !important;
-}
+
 
 
 /* Place curated collections after the catalog with a balanced transition. */
