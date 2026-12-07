@@ -1782,10 +1782,10 @@ async function refreshCurrentUser(user) {
   isAdmin = false;
   adminUser = null;
 
-  // Render the account panel immediately; permission and library requests continue below.
-  renderAccountState();
-
   if (currentUser) {
+    // Resolve administrator status and account permissions before revealing
+    // either the account panel contents or the admin button. Both are updated
+    // together by the single renderAccountState() call below.
     try {
       const allowed = await getAdminRecord(currentUser);
       isAdmin = allowed;
@@ -1802,15 +1802,26 @@ async function refreshCurrentUser(user) {
       console.error("Could not load account permissions:", error);
       currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
     }
+
     userAccessReady = true;
+    renderAccountState();
+
+    // These personal features are independent of the account panel. Load them
+    // in the background so they do not delay the initial account/admin reveal.
     void syncUserActivity();
-    await loadPersonalLibrary();
-    await loadFavoriteAuthors();
-  } else {
-    userBookShelves=new Map();userBookRatings=new Map();personalLibraryReady=true;personalLibraryAvailable=true;
-    favoriteAuthors = new Map(); favoriteAuthorsAvailable = true; favoriteAuthorsReady = true;
-    renderFavoriteAuthorFeed();
+    void loadPersonalLibrary();
+    void loadFavoriteAuthors().catch(error => {
+      console.warn("Could not load favorite authors:", error);
+      favoriteAuthorsAvailable = false;
+      favoriteAuthorsReady = true;
+      renderFavoriteAuthorFeed();
+    });
+    return;
   }
+
+  userBookShelves=new Map();userBookRatings=new Map();personalLibraryReady=true;personalLibraryAvailable=true;
+  favoriteAuthors = new Map(); favoriteAuthorsAvailable = true; favoriteAuthorsReady = true;
+  renderFavoriteAuthorFeed();
   renderAccountState();
 }
 
