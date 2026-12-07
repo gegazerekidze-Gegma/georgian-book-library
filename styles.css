@@ -3533,18 +3533,16 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 }
 
 
-/* Keep the right sidebar pinned in place while the catalog scrolls. */
+/* Side panels are pinned by the scroll handler once they reach the viewport top. */
 .catalog-sidebars {
-  position: sticky;
-  top: 98px;
+  position: static;
+  top: auto;
   right: auto;
   width: auto;
-  max-height: calc(100vh - 118px);
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
   align-self: start;
-  z-index: 2;
-  scrollbar-width: thin;
-  scrollbar-color: #51465a transparent;
+  z-index: auto;
 }
 
 /* Administrator-only personal inventory of physical books. */
@@ -4881,14 +4879,14 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   align-items: start;
 }
 .account-sidebar {
-  position: sticky;
-  top: 98px;
+  position: static;
+  top: auto;
   align-self: start;
-  height: fit-content;
+  height: auto;
   margin-top: 45px;
   min-width: 0;
-  max-height: calc(100vh - 118px);
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
   padding: 18px 15px 16px;
   border: 1px solid rgba(161,141,101,.38);
   border-radius: 10px;
@@ -5103,12 +5101,31 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   }
 }
 
-/* Both side panels use the same sticky positioning as the original right sidebar. */
-@media (min-width: 1101px) {
-  #catalogBrowse > .catalog-columns > .account-sidebar,
-  #catalogBrowse > .catalog-columns > .catalog-sidebars {
-    position: sticky !important;
-    top: 98px !important;
-    align-self: start !important;
+/* Panels moved to the body are truly fixed to the viewport; placeholders preserve the grid. */
+.catalog-sidebar-pinned {
+  position: fixed !important;
+  top: 98px !important;
+  margin-top: 0 !important;
+  max-height: calc(100vh - 118px) !important;
+  overflow-y: auto !important;
+  align-self: start !important;
+  z-index: 30 !important;
+  scrollbar-width: thin;
+  scrollbar-color: #51465a transparent;
+}
+.catalog-sidebar-pin-placeholder {
+  display: block;
+  min-width: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 1100px) {
+  .catalog-sidebar-pinned {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    width: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 }
