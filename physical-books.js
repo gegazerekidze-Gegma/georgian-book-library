@@ -45,6 +45,7 @@
   let db = null;
   let adminUser = null;
   let physicalBooks = [];
+  let activePhysicalAuthor = "";
 
   function escapeHtml(value = "") {
     return String(value).replace(/[&<>"']/g, character => ({
@@ -120,6 +121,7 @@
     const sort = sortSelect?.value || "newest";
 
     const filtered = physicalBooks.filter(book => {
+      if (activePhysicalAuthor && normalizeSearchText(book.author) !== normalizeSearchText(activePhysicalAuthor)) return false;
       if (status && String(book.status || "owned") !== status) return false;
       if (genre && String(book.genre || "") !== genre) return false;
       if (year && String(book.year || "") !== year) return false;
@@ -147,14 +149,21 @@
   function updateFilterSummary(filtered) {
     if (!filterSummary) return;
     const hasFilters = Boolean(
-      searchInput?.value.trim() || statusFilter?.value || genreFilter?.value ||
+      activePhysicalAuthor || searchInput?.value.trim() || statusFilter?.value || genreFilter?.value ||
       yearFilter?.value || conditionFilter?.value
     );
-    filterSummary.textContent = hasFilters
-      ? "ნაჩვენებია " + filtered.length + " წიგნი " + physicalBooks.length + "-დან."
-      : physicalBooks.length
-        ? "შეგიძლია მოძებნო წიგნი სათაურით, ავტორით ან გამოიყენო ფილტრები."
-        : "";
+    if (activePhysicalAuthor) {
+      filterSummary.innerHTML =
+        '<span>ავტორი: <b>' + escapeHtml(activePhysicalAuthor) + '</b> · ნაჩვენებია ' +
+        filtered.length + ' წიგნი</span>' +
+        '<button class="physical-author-filter-clear" type="button" data-clear-physical-author>ყველა წიგნი ×</button>';
+    } else {
+      filterSummary.textContent = hasFilters
+        ? "ნაჩვენებია " + filtered.length + " წიგნი " + physicalBooks.length + "-დან."
+        : physicalBooks.length
+          ? "შეგიძლია მოძებნო წიგნი სათაურით, ავტორით ან გამოიყენო ფილტრები."
+          : "";
+    }
     if (exportCsvButton) exportCsvButton.disabled = filtered.length === 0;
   }
 
@@ -263,7 +272,7 @@
         ${clickableCover}
         <div class="physical-book-main">
           <button class="physical-book-open-title" type="button" data-physical-view="${bookId}"><b>${escapeHtml(book.title)}</b></button>
-          <small>${escapeHtml(book.author)}</small>
+          <button class="physical-book-author-filter" type="button" data-physical-author-filter="${escapeHtml(book.author)}" aria-label="აჩვენე ${escapeHtml(book.author)}-ის წიგნები">${escapeHtml(book.author)}</button>
         </div>
         <div class="physical-book-actions">
           <button type="button" data-physical-view="${bookId}">ნახვა</button>
@@ -440,6 +449,7 @@
     control.addEventListener("change", renderBooks);
   });
   document.querySelector("#physicalBooksClearFilters").addEventListener("click", () => {
+    activePhysicalAuthor = "";
     searchInput.value = "";
     statusFilter.value = "";
     genreFilter.value = "";
@@ -451,7 +461,27 @@
   exportCsvButton.addEventListener("click", exportFilteredCsv);
   exportJsonButton.addEventListener("click", exportAllJson);
 
+  filterSummary.addEventListener("click", event => {
+    const clearAuthor = event.target.closest("[data-clear-physical-author]");
+    if (!clearAuthor) return;
+    activePhysicalAuthor = "";
+    renderBooks();
+  });
+
   list.addEventListener("click", event => {
+    const authorFilter = event.target.closest("[data-physical-author-filter]");
+    if (authorFilter) {
+      activePhysicalAuthor = authorFilter.dataset.physicalAuthorFilter || "";
+      searchInput.value = "";
+      statusFilter.value = "";
+      genreFilter.value = "";
+      yearFilter.value = "";
+      conditionFilter.value = "";
+      renderBooks();
+      document.querySelector(".physical-page-list-heading")?.scrollIntoView({behavior:"smooth",block:"start"});
+      return;
+    }
+
     const closeDetails = event.target.closest("[data-physical-details-close]");
     if (closeDetails) {
       const panel = closeDetails.closest("[data-physical-details]");
