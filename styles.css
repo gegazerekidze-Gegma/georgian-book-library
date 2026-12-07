@@ -5242,3 +5242,326 @@ body[data-site-skin="library"] #userAccountOpen,
 body[data-site-skin="library"] #adminOpen {
   color: #ecd5aa;
 }
+
+
+/* Library skin — turn the main panels into ornate, book-like surfaces. */
+body[data-site-skin="library"] .hero {
+  position: relative;
+  margin: 14px auto 0;
+  width: min(1440px, calc(100% - 42px));
+  min-height: 430px;
+  padding: 66px clamp(28px,5vw,74px) 56px;
+  overflow: hidden;
+  border: 1px solid #916839;
+  border-radius: 7px 17px 17px 7px;
+  box-shadow:
+    inset 0 0 0 5px rgba(71,39,19,.62),
+    inset 0 0 0 7px rgba(219,175,105,.43),
+    0 18px 42px rgba(0,0,0,.52);
+}
+body[data-site-skin="library"] .hero::after {
+  content: "";
+  position: absolute;
+  inset: 13px;
+  border: 1px solid rgba(224,181,117,.4);
+  border-radius: 4px 12px 12px 4px;
+  pointer-events: none;
+  box-shadow: inset 0 0 35px rgba(0,0,0,.25);
+}
+body[data-site-skin="library"] .hero-copy {
+  padding: 22px 24px;
+  border-left: 3px solid #9b6938;
+  background: linear-gradient(90deg,rgba(12,7,4,.76),rgba(12,7,4,.35) 78%,transparent);
+}
+body[data-site-skin="library"] .hero-copy h1 {
+  color: #f5dba9;
+  font-size: clamp(38px,4.4vw,62px);
+  text-shadow: 0 3px 14px rgba(0,0,0,.72);
+}
+body[data-site-skin="library"] .hero-foot {
+  color: #c9a878;
+}
+body[data-site-skin="library"] .hero-art .book {
+  border: 1px solid rgba(240,198,126,.66);
+}
+body[data-site-skin="library"] .hero-art .book-front {
+  outline: 1px solid rgba(240,198,126,.38);
+  outline-offset: 5px;
+}
+
+/* Parchment panels with a visible spine, double frame and page-like edges. */
+body[data-site-skin="library"] .latest-books-sidebar,
+body[data-site-skin="library"] .catalog-sidebars .authors-sidebar {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  padding: 23px 18px 20px 23px;
+  border: 1px solid #a77a48;
+  border-radius: 7px 17px 17px 7px;
+  background:
+    linear-gradient(90deg,
+      #6d4325 0, #3b2416 7px, #b48a57 8px, #e5d0a9 11px,
+      #ead9b8 23px, #ddc49a 100%);
+  color: #302013;
+  box-shadow:
+    0 14px 32px rgba(0,0,0,.42),
+    inset 0 0 0 3px rgba(92,53,24,.28),
+    inset 0 0 0 5px rgba(255,238,201,.28),
+    inset 0 0 30px rgba(117,73,34,.13);
+}
+body[data-site-skin="library"] .latest-books-sidebar::before,
+body[data-site-skin="library"] .catalog-sidebars .authors-sidebar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 8px 7px 8px 15px;
+  border: 1px solid rgba(109,69,32,.42);
+  border-radius: 3px 10px 10px 3px;
+  box-shadow: inset 0 0 0 2px rgba(255,248,225,.2);
+  pointer-events: none;
+}
+body[data-site-skin="library"] .latest-books-sidebar::after,
+body[data-site-skin="library"] .catalog-sidebars .authors-sidebar::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 24px;
+  width: 29px;
+  height: 54px;
+  background: linear-gradient(90deg,#6f1714,#a22b21 45%,#5c100f);
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);
+  filter: drop-shadow(2px 3px 2px rgba(0,0,0,.35));
+  opacity: .92;
+  pointer-events: none;
+}
+body[data-site-skin="library"] .latest-books-heading,
+body[data-site-skin="library"] .authors-sidebar-heading,
+body[data-site-skin="library"] .authors-dropdown[open] > .authors-sidebar-heading {
+  position: relative;
+  border-bottom-color: rgba(100,63,29,.34);
+}
+body[data-site-skin="library"] .latest-books-heading .eyebrow {
+  color: #79411e;
+  font-weight: 800;
+}
+body[data-site-skin="library"] .latest-books-heading h2,
+body[data-site-skin="library"] .authors-sidebar-heading h2 {
+  color: #2b190e;
+  text-shadow: 0 1px rgba(255,246,221,.5);
+}
+body[data-site-skin="library"] .latest-books-list {
+  gap: 9px;
+}
+body[data-site-skin="library"] .latest-book-item {
+  border-bottom: 1px solid rgba(105,68,34,.18);
+  border-radius: 3px;
+  background: rgba(255,248,225,.25);
+  color: #382313;
+}
+body[data-site-skin="library"] .latest-book-item:hover {
+  border-color: rgba(116,61,28,.35);
+  background: rgba(255,248,225,.56);
+}
+body[data-site-skin="library"] .latest-book-thumb {
+  border: 2px solid #8c663a;
+  box-shadow: 2px 3px 7px rgba(59,34,15,.28);
+}
+body[data-site-skin="library"] .latest-book-copy strong {
+  color: #362012;
+  font-family: 'Noto Serif Georgian', Georgia, serif;
+  font-size: 11px;
+}
+body[data-site-skin="library"] .latest-book-copy small {
+  color: #735638;
+}
+body[data-site-skin="library"] .authors-sidebar-intro,
+body[data-site-skin="library"] .authors-empty {
+  color: #775a3b;
+}
+body[data-site-skin="library"] .authors-total,
+body[data-site-skin="library"] .authors-chevron {
+  border-color: rgba(112,65,30,.38);
+  background: rgba(112,65,30,.08);
+  color: #713321;
+}
+body[data-site-skin="library"] .author-list-item {
+  border-bottom: 1px solid rgba(105,68,34,.16);
+  border-radius: 3px;
+  background: rgba(255,248,225,.18);
+  color: #3c2716;
+}
+body[data-site-skin="library"] .author-list-item:hover,
+body[data-site-skin="library"] .author-list-item.active {
+  border-color: rgba(111,54,30,.4);
+  background: rgba(255,248,225,.58);
+  color: #7e2b1c;
+}
+body[data-site-skin="library"] .author-list-count {
+  background: rgba(119,66,34,.13);
+  color: #754727;
+}
+body[data-site-skin="library"] .author-list-item.active .author-list-count {
+  background: #77231b;
+  color: #f7dfb5;
+}
+
+/* Hardcover book cards: raised covers, visible spines and gilt page borders. */
+body[data-site-skin="library"] .book-grid .book-card {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  padding: 11px 11px 13px 16px;
+  border: 1px solid #76502c;
+  border-radius: 5px 12px 12px 5px;
+  background:
+    linear-gradient(90deg,#57351f 0,#24160e 7px,#1c120c 9px,#26180f 100%);
+  box-shadow:
+    0 12px 25px rgba(0,0,0,.4),
+    inset 0 0 0 2px rgba(210,163,95,.12);
+}
+body[data-site-skin="library"] .book-grid .book-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 8px;
+  bottom: 8px;
+  left: 12px;
+  width: 1px;
+  background: linear-gradient(transparent,#b58a53 12%,#b58a53 88%,transparent);
+  opacity: .7;
+}
+body[data-site-skin="library"] .book-grid .book-card::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 5px;
+  border: 1px solid rgba(201,154,91,.18);
+  border-radius: 2px 8px 8px 2px;
+  pointer-events: none;
+}
+body[data-site-skin="library"] .book-grid .book-card .cover {
+  border: 1px solid rgba(223,178,105,.52);
+  border-radius: 3px 7px 7px 3px;
+  box-shadow: 4px 7px 14px rgba(0,0,0,.48), inset 0 0 0 3px rgba(0,0,0,.2);
+}
+body[data-site-skin="library"] .book-grid .book-card .book-info {
+  padding: 13px 3px 2px;
+}
+body[data-site-skin="library"] .book-info h3 {
+  color: #f3d7a7;
+  font-weight: 700;
+}
+body[data-site-skin="library"] .book-info p {
+  color: #c3a985;
+}
+body[data-site-skin="library"] .book-tags {
+  align-items: center;
+  gap: 6px;
+}
+body[data-site-skin="library"] .tag {
+  border: 1px solid rgba(185,111,57,.6);
+  border-radius: 3px 9px 9px 3px;
+  background: linear-gradient(90deg,#65251b,#38130f);
+  color: #f1d4a0;
+  padding: 5px 9px;
+}
+body[data-site-skin="library"] .filters {
+  padding: 9px 10px;
+  border: 1px solid rgba(169,124,69,.38);
+  border-radius: 5px 14px 14px 5px;
+  background: linear-gradient(100deg,rgba(77,47,27,.7),rgba(27,16,10,.82));
+  box-shadow: inset 0 0 0 3px rgba(205,157,92,.06), 0 6px 16px rgba(0,0,0,.22);
+}
+body[data-site-skin="library"] .catalog-control-bar {
+  padding: 12px;
+  border: 1px solid rgba(162,117,65,.32);
+  border-radius: 5px 12px 12px 5px;
+  background: rgba(38,24,15,.6);
+}
+body[data-site-skin="library"] .catalog-meta {
+  padding: 10px 13px;
+  border: 1px solid rgba(162,117,65,.34);
+  border-radius: 4px 10px 10px 4px;
+  background: linear-gradient(90deg,rgba(98,62,34,.28),rgba(31,19,11,.5));
+}
+
+/* Large page sections, detail views and reading shelves resemble bound volumes. */
+body[data-site-skin="library"] .curated-section,
+body[data-site-skin="library"] .book-inline-view,
+body[data-site-skin="library"] .favorite-authors-page,
+body[data-site-skin="library"] .series-page {
+  position: relative;
+  border: 1px solid #80582f;
+  border-radius: 6px 16px 16px 6px;
+  background:
+    linear-gradient(90deg,#4d2c19 0,#24160e 8px,#1c120c 10px,#21150e 100%);
+  box-shadow: 0 14px 32px rgba(0,0,0,.36), inset 0 0 0 3px rgba(209,164,100,.08);
+}
+body[data-site-skin="library"] .curated-section::before,
+body[data-site-skin="library"] .book-inline-view::before,
+body[data-site-skin="library"] .favorite-authors-page::before,
+body[data-site-skin="library"] .series-page::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(203,155,91,.2);
+  border-radius: 3px 10px 10px 3px;
+  pointer-events: none;
+}
+body[data-site-skin="library"] .curated-section-heading,
+body[data-site-skin="library"] .favorite-authors-page-heading {
+  border-bottom: 1px solid rgba(190,143,80,.28);
+}
+body[data-site-skin="library"] .quote-band {
+  position: relative;
+  margin: 34px auto;
+  width: min(1280px, calc(100% - 40px));
+  border: 1px solid #a17a4c;
+  border-radius: 6px 16px 16px 6px;
+  box-shadow: inset 0 0 0 5px rgba(93,55,27,.35), 0 15px 36px rgba(0,0,0,.3);
+}
+body[data-site-skin="library"] .quote-band::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgba(225,185,122,.24);
+  pointer-events: none;
+}
+body[data-site-skin="library"] .dialog {
+  border-radius: 6px 18px 18px 6px;
+  box-shadow: inset 0 0 0 4px rgba(104,66,32,.24), 0 24px 80px rgba(0,0,0,.72);
+}
+body[data-site-skin="library"] .detail-layout .cover,
+body[data-site-skin="library"] .book-detail-cover {
+  border: 3px solid #966c3e;
+  border-radius: 3px 9px 9px 3px;
+  box-shadow: 5px 9px 21px rgba(0,0,0,.42);
+}
+body[data-site-skin="library"] .book-inline-toolbar .secondary-btn,
+body[data-site-skin="library"] .detail-actions .secondary-btn {
+  border-radius: 3px 9px 9px 3px;
+}
+@media (max-width: 760px) {
+  body[data-site-skin="library"] .hero {
+    width: calc(100% - 20px);
+    margin-top: 9px;
+    padding: 35px 18px 45px;
+    border-radius: 5px 12px 12px 5px;
+  }
+  body[data-site-skin="library"] .hero-copy {
+    padding: 15px 14px;
+  }
+  body[data-site-skin="library"] .latest-books-sidebar,
+  body[data-site-skin="library"] .catalog-sidebars .authors-sidebar {
+    padding: 18px 13px 16px 18px;
+  }
+  body[data-site-skin="library"] .book-grid .book-card {
+    padding: 8px 8px 10px 11px;
+  }
+  body[data-site-skin="library"] .book-grid .book-card::before {
+    left: 8px;
+  }
+  body[data-site-skin="library"] .quote-band {
+    width: calc(100% - 24px);
+  }
+}
