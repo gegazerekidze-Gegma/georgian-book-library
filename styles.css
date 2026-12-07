@@ -5531,3 +5531,96 @@ html.site-initializing .site-boot-screen {
   }
 }
 
+/* All authors directory page. */
+.all-authors-page {
+  padding: 4px 0 28px;
+}
+.all-authors-back {
+  margin-bottom: 22px;
+}
+.all-authors-heading {
+  margin: 0 0 24px;
+  padding: 0 0 20px;
+  border-bottom: 1px solid rgba(161,141,101,.22);
+}
+.all-authors-heading h2 {
+  margin: 6px 0 8px;
+  color: var(--text);
+  font-family: 'Noto Serif Georgian', Georgia, serif;
+  font-size: clamp(25px, 3vw, 36px);
+}
+.all-authors-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.all-authors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr));
+  gap: 11px;
+  max-width: 1040px;
+}
+.all-author-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(161,141,101,.24);
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(34,30,38,.78), rgba(17,19,24,.92));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .18s, background .18s, transform .18s;
+}
+.all-author-card:hover {
+  border-color: rgba(189,202,134,.5);
+  background: linear-gradient(145deg, rgba(48,46,43,.9), rgba(22,23,27,.98));
+  transform: translateY(-1px);
+}
+.all-author-monogram {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(189,202,134,.36);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, rgba(189,202,134,.2), rgba(161,141,101,.06));
+  color: #dce5ad;
+  font-family: 'Noto Serif Georgian', Georgia, serif;
+  font-size: 18px;
+}
+.all-author-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+}
+.all-author-copy b {
+  overflow-wrap: anywhere;
+  color: #e9e1d6;
+  font-size: 12px;
+  font-weight: 600;
+}
+.all-author-copy small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.all-author-arrow {
+  flex: none;
+  color: #c7b68e;
+  font-size: 25px;
+  line-height: 1;
+}
+@media (max-width: 620px) {
+  .all-authors-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+  .all-author-card {
+    padding: 11px 12px;
+  }
+}
+
