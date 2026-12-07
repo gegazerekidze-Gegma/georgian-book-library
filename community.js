@@ -114,7 +114,7 @@
       <h3>${escapeHtml(post.title)}</h3><div class="community-post-body">${escapeHtml(post.body)}</div>
       <div class="community-post-actions">
         <button type="button" data-community-like="${escapeHtml(post.id)}" class="${isLiked ? "is-liked" : ""}" aria-pressed="${isLiked}" ${communityUser ? "" : "disabled"}>♡ ${likes} მოწონება</button>
-        <button type="button" data-community-comments="${escapeHtml(post.id)}" aria-expanded="${isExpanded}">☰ კომენტარის დამატება</button>
+        <button type="button" data-community-comments="${escapeHtml(post.id)}" aria-expanded="${isExpanded}">☰ კომენტარების ნახვა/დამატება</button>
       </div>
       <div class="community-comments-panel ${isExpanded ? "" : "hidden"}" data-community-comments-panel="${escapeHtml(post.id)}">
         ${isExpanded ? renderComments(post.id) : ""}
@@ -303,7 +303,7 @@
       if (post) {
         renderStats();
         const button = feed.querySelector(`[data-community-comments="${CSS.escape(postId)}"]`);
-        if (button) button.textContent = "☰ კომენტარის დამატება";
+        if (button) button.textContent = "☰ კომენტარების ნახვა/დამატება";
       }
     } catch (error) {
       console.error("Community comment could not be saved:",error);
