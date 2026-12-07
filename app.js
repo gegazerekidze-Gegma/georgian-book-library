@@ -2237,7 +2237,7 @@ function renderAccountStateSafely() {
   }
 }
 
-function openAccountDialog()
+function openAccountDialog() {
   renderAccountState();
   const notice = document.querySelector("#accountNotice");
   notice?.classList.add("hidden");
