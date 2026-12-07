@@ -4606,5 +4606,3 @@ if (!configured) {
   });
   loadSettings().catch(console.error);
 }
-// Apply pinning after the initial layout has been painted.
-window.setTimeout(updateCatalogSidebarPinning, 0);
