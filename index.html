@@ -20,8 +20,6 @@
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
       <button class="outline-btn hidden" id="myShelfOpen" type="button">ჩემი თარო</button>
       <button class="outline-btn hidden" id="favoriteAuthorsOpen" type="button">♡ ჩემი ავტორები</button>
-      <button class="outline-btn" id="userAccountOpen">შესვლა / რეგისტრაცია</button>
-      <button class="outline-btn hidden topbar-logout" id="userLogoutTopbar" type="button">გასვლა</button>
       <button class="outline-btn hidden" id="adminOpen">⚙ ადმინ პანელი</button>
       <button class="outline-btn hidden topbar-physical-books" id="physicalBooksQuickOpen" type="button">ჩემი ფიზიკური წიგნები</button>
       <button class="outline-btn hidden" id="adminBackToSite" type="button">← საიტზე დაბრუნება</button>
@@ -61,6 +59,31 @@
         <div class="active-filter hidden" id="activeFilter" aria-live="polite"></div>
 
         <div class="catalog-columns">
+          <aside class="account-sidebar" id="accountSidebar" aria-labelledby="accountSidebarHeading">
+            <div class="account-sidebar-heading">
+              <span class="account-sidebar-icon" aria-hidden="true">♙</span>
+              <div>
+                <div class="eyebrow">GegaEbooks</div>
+                <h2 id="accountSidebarHeading">ჩემი ანგარიში</h2>
+              </div>
+            </div>
+            <section id="accountLoggedOut">
+              <p class="muted">შედი შენს ანგარიშში, რომ წაიკითხო წიგნები და ისარგებლო პირადი ბიბლიოთეკით.</p>
+              <form id="userLoginForm" class="account-form">
+                <label>ელფოსტა<input id="userEmail" type="email" autocomplete="email" required placeholder="ელფოსტა"></label>
+                <label>პაროლი<input id="userPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="პაროლი"></label>
+                <button class="primary-btn full" type="submit">შესვლა <span>↗</span></button>
+              </form>
+              <button class="secondary-btn account-register" id="userRegisterButton" type="button">რეგისტრაცია</button>
+            </section>
+            <section id="accountLoggedIn" class="hidden">
+              <p class="account-signed-in-label">შესული ხარ ანგარიშით</p>
+              <p class="account-signed-in-email" id="userSignedInAs"></p>
+              <div class="account-permissions" id="userAccessSummary"></div>
+              <button class="secondary-btn account-sidebar-logout" id="userLogoutSidebar" type="button">გასვლა</button>
+            </section>
+            <div id="accountNotice" class="notice hidden" role="status"></div>
+          </aside>
           <div class="catalog-results">
             <div class="catalog-meta"><span id="count">იტვირთება...</span></div>
             <div class="book-grid" id="bookGrid"></div>
@@ -149,25 +172,7 @@
 
 
 
-  <dialog id="accountDialog" class="dialog account-dialog">
-    <button class="close" data-close="accountDialog" type="button">×</button>
-    <div class="eyebrow">მომხმარებლის ანგარიში</div>
-    <h2>შესვლა / რეგისტრაცია<span class="accent">.</span></h2>
-    <section id="accountLoggedOut">
-      <p class="muted">რეგისტრაციის შემდეგ ადმინი ჩაგირთავს ონლაინ კითხვის ან ჩამოტვირთვის უფლებას.</p>
-      <form id="userLoginForm" class="account-form">
-        <label>ელფოსტა<input id="userEmail" type="email" autocomplete="email" required placeholder="ელფოსტა"></label>
-        <label>პაროლი<input id="userPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="პაროლი"></label>
-        <button class="primary-btn full" type="submit">შესვლა <span>↗</span></button>
-      </form>
-      <button class="secondary-btn account-register" id="userRegisterButton" type="button">რეგისტრაცია: შეიყვანეთ ელ.ფოსტა და პაროლი, შემდეგ დააჭირეთ აქ</button>
-    </section>
-    <section id="accountLoggedIn" class="hidden">
-      <p class="muted" id="userSignedInAs"></p>
-      <div class="account-permissions" id="userAccessSummary"></div>
-    </section>
-    <div id="accountNotice" class="notice hidden" role="status"></div>
-  </dialog>
+
 
   <dialog id="myShelfDialog" class="dialog my-shelf-dialog">
     <button class="close" data-close="myShelfDialog" type="button" aria-label="თაროს დახურვა">×</button>
