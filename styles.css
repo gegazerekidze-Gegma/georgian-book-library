@@ -4787,3 +4787,15 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     max-width: 175px;
   }
 }
+
+/* Align the right-hand sidebar with the first row of book covers. */
+@media (min-width: 761px) {
+  .catalog-sidebars {
+    margin-top: 45px;
+  }
+}
+@media (max-width: 760px) {
+  .catalog-sidebars {
+    margin-top: 0;
+  }
+}
