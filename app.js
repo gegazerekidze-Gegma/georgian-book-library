@@ -4496,6 +4496,8 @@ async function saveBookEdits(event) {
   const allowDownload = fd.get("downloadEnabled") === "on";
   const newFile = fd.get("file");
   const newCover = fd.get("cover");
+  const coverUrl = String(fd.get("coverUrl") || "").trim();
+  const hasNewCoverFile = newCover instanceof File && newCover.size > 0;
   const notice = document.querySelector("#editBookNotice");
 
   if (!title || !author) {
@@ -4512,6 +4514,17 @@ async function saveBookEdits(event) {
   }
   if (seriesNumberInput && !seriesName) {
     return setNotice(notice, "სერიის ნომრის მითითებისთვის სერიის სახელიც შეავსე.", true);
+  }
+  if (coverUrl && !hasNewCoverFile) {
+    try {
+      const parsedCoverUrl = new URL(coverUrl);
+      if (!["http:", "https:"].includes(parsedCoverUrl.protocol)) throw new Error("invalid protocol");
+    } catch {
+      return setNotice(notice, "პოსტერის ლინკი უნდა იწყებოდეს http:// ან https://-ით და იყოს სწორი ბმული.", true);
+    }
+    if (!bookMetadataColumnsAvailable) {
+      return setNotice(notice, "პოსტერის ლინკის შესანახად ჯერ წიგნის მეტამონაცემების SQL მიგრაცია უნდა გაუშვა.", true);
+    }
   }
 
   let fileExt = null;
@@ -4585,7 +4598,11 @@ async function saveBookEdits(event) {
       changes.language = String(fd.get("language") || "").trim() || null;
       changes.metadata_source = String(fd.get("metadataSource") || "").trim() || null;
       changes.metadata_source_url = String(fd.get("metadataSourceUrl") || "").trim() || null;
-      changes.cover_url = String(fd.get("coverUrl") || "").trim() || null;
+      changes.cover_url = coverUrl || null;
+    }
+    if (coverUrl && !hasNewCoverFile) {
+      // A remote poster replaces any previously uploaded cover.
+      changes.cover_path = null;
     }
     if (newFilePath) {
       changes.file_path = newFilePath;
@@ -4614,7 +4631,7 @@ async function saveBookEdits(event) {
     if (newFilePath && book.filePath) {
       cleanup.push(db.storage.from("book-files").remove([book.filePath]));
     }
-    if (newCoverPath && book.coverPath) {
+    if ((newCoverPath || (coverUrl && !hasNewCoverFile)) && book.coverPath) {
       cleanup.push(db.storage.from("book-covers").remove([book.coverPath]));
     }
     const cleanupResults = await Promise.allSettled(cleanup);
