@@ -6639,3 +6639,78 @@ html.community-route main{min-height:calc(100vh - 82px)}
     justify-content: center;
   }
 }
+
+
+/* Compact book cards returned by the "What mood are you in?" filter. */
+#discoveryMoodResults .discovery-result-heading {
+  margin-bottom: 10px;
+}
+#discoveryMoodResults .discovery-result-heading h3 {
+  font-size: 15px;
+}
+#discoveryMoodResults .discovery-book-grid {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 150px));
+  justify-content: start;
+  align-items: start;
+  column-gap: 14px;
+  row-gap: 18px;
+  padding-top: 0;
+}
+#discoveryMoodResults .discovery-book-grid .book-card {
+  width: 100%;
+  max-width: 150px;
+  min-width: 0;
+}
+#discoveryMoodResults .discovery-book-grid .book-card .cover,
+#discoveryMoodResults .discovery-book-grid .book-card .cover:has(.book-poster) {
+  width: 112px !important;
+  max-width: 112px !important;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  margin: 0;
+}
+#discoveryMoodResults .discovery-book-grid .book-card .cover .book-poster {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  object-fit: contain !important;
+}
+#discoveryMoodResults .discovery-book-grid .book-card .book-info {
+  width: 100%;
+  max-width: 150px;
+  padding: 8px 0 0;
+}
+#discoveryMoodResults .discovery-book-grid .book-card .book-info h3 {
+  margin-bottom: 4px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+#discoveryMoodResults .discovery-book-grid .book-card .book-info .book-author-line {
+  font-size: 8px;
+  line-height: 1.45;
+}
+#discoveryMoodResults .discovery-book-grid .book-card .book-tags {
+  margin-top: 5px;
+  font-size: 8px;
+}
+@media (max-width: 600px) {
+  #discoveryMoodResults .discovery-book-grid {
+    grid-template-columns: repeat(2, minmax(0, 140px));
+    column-gap: 12px;
+    row-gap: 16px;
+  }
+  #discoveryMoodResults .discovery-book-grid .book-card {
+    max-width: 140px;
+  }
+  #discoveryMoodResults .discovery-book-grid .book-info {
+    max-width: 140px;
+  }
+}
+@media (max-width: 360px) {
+  #discoveryMoodResults .discovery-book-grid .book-card .cover,
+  #discoveryMoodResults .discovery-book-grid .book-card .cover:has(.book-poster) {
+    width: 104px !important;
+    max-width: 104px !important;
+  }
+}
