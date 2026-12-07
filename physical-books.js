@@ -16,6 +16,15 @@
   const count = document.querySelector("#physicalBooksCount");
   const notice = document.querySelector("#physicalBooksPageNotice");
   const refresh = document.querySelector("#physicalBooksRefresh");
+  const searchInput = document.querySelector("#physicalBooksSearch");
+  const statusFilter = document.querySelector("#physicalBooksFilterStatus");
+  const genreFilter = document.querySelector("#physicalBooksFilterGenre");
+  const yearFilter = document.querySelector("#physicalBooksFilterYear");
+  const conditionFilter = document.querySelector("#physicalBooksFilterCondition");
+  const sortSelect = document.querySelector("#physicalBooksSort");
+  const filterSummary = document.querySelector("#physicalBooksFilterSummary");
+  const exportCsvButton = document.querySelector("#physicalBooksExportCsv");
+  const exportJsonButton = document.querySelector("#physicalBooksExportJson");
 
   const STATUS_LABELS = {
     owned:"ჩემს თაროზეა",
@@ -63,13 +72,180 @@
     window.location.replace("/");
   }
 
+  function normalizeSearchText(value) {
+    return String(value ?? "").toLocaleLowerCase().normalize("NFKC").replace(/\\s+/g, " ").trim();
+  }
+
+  function renderStatistics() {
+    const countStatus = status => physicalBooks.filter(book => String(book.status || "owned") === status).length;
+    const values = {
+      physicalStatTotal:physicalBooks.length,
+      physicalStatRead:countStatus("read"),
+      physicalStatToRead:countStatus("to_read"),
+      physicalStatReading:countStatus("reading"),
+      physicalStatOwned:countStatus("owned"),
+      physicalStatBorrowed:countStatus("lent") + countStatus("borrowed")
+    };
+    Object.entries(values).forEach(([id,value]) => {
+      const element = document.getElementById(id);
+      if (element) element.textContent = value.toLocaleString("ka-GE");
+    });
+  }
+
+  function populateFilterOptions() {
+    if (genreFilter) {
+      const selected = genreFilter.value;
+      const genres = [...new Set(physicalBooks.map(book => String(book.genre || "").trim()).filter(Boolean))]
+        .sort((a,b) => a.localeCompare(b, "ka"));
+      genreFilter.innerHTML = '<option value="">ყველა ჟანრი</option>' +
+        genres.map(genre => '<option value="' + escapeHtml(genre) + '">' + escapeHtml(genre) + '</option>').join("");
+      if (genres.includes(selected)) genreFilter.value = selected;
+    }
+    if (yearFilter) {
+      const selected = yearFilter.value;
+      const years = [...new Set(physicalBooks.map(book => String(book.year || "").trim()).filter(Boolean))]
+        .sort((a,b) => Number(b) - Number(a) || b.localeCompare(a));
+      yearFilter.innerHTML = '<option value="">ყველა წელი</option>' +
+        years.map(year => '<option value="' + escapeHtml(year) + '">' + escapeHtml(year) + '</option>').join("");
+      if (years.includes(selected)) yearFilter.value = selected;
+    }
+  }
+
+  function getFilteredBooks() {
+    const query = normalizeSearchText(searchInput?.value);
+    const status = statusFilter?.value || "";
+    const genre = genreFilter?.value || "";
+    const year = yearFilter?.value || "";
+    const condition = conditionFilter?.value || "";
+    const sort = sortSelect?.value || "newest";
+
+    const filtered = physicalBooks.filter(book => {
+      if (status && String(book.status || "owned") !== status) return false;
+      if (genre && String(book.genre || "") !== genre) return false;
+      if (year && String(book.year || "") !== year) return false;
+      if (condition && String(book.condition || "") !== condition) return false;
+      if (query) {
+        const searchable = [
+          book.title, book.author, book.genre, book.publisher,
+          book.language, book.series_name, book.series_number,
+          book.year, book.isbn, book.description, book.notes
+        ].map(normalizeSearchText).join(" ");
+        if (!searchable.includes(query)) return false;
+      }
+      return true;
+    });
+
+    const compareText = (a,b) => String(a || "").localeCompare(String(b || ""), "ka", {sensitivity:"base"});
+    if (sort === "title") filtered.sort((a,b) => compareText(a.title,b.title));
+    else if (sort === "author") filtered.sort((a,b) => compareText(a.author,b.author) || compareText(a.title,b.title));
+    else if (sort === "year_desc") filtered.sort((a,b) => (Number(b.year) || 0) - (Number(a.year) || 0) || compareText(a.title,b.title));
+    else if (sort === "year_asc") filtered.sort((a,b) => (Number(a.year) || 999999) - (Number(b.year) || 999999) || compareText(a.title,b.title));
+    else filtered.sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+    return filtered;
+  }
+
+  function updateFilterSummary(filtered) {
+    if (!filterSummary) return;
+    const hasFilters = Boolean(
+      searchInput?.value.trim() || statusFilter?.value || genreFilter?.value ||
+      yearFilter?.value || conditionFilter?.value
+    );
+    filterSummary.textContent = hasFilters
+      ? "ნაჩვენებია " + filtered.length + " წიგნი " + physicalBooks.length + "-დან."
+      : physicalBooks.length
+        ? "შეგიძლია მოძებნო წიგნი სათაურით, ავტორით ან გამოიყენო ფილტრები."
+        : "";
+    if (exportCsvButton) exportCsvButton.disabled = filtered.length === 0;
+  }
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], {type:mimeType});
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function getExportDate() {
+    return new Date().toISOString().slice(0,10);
+  }
+
+  function csvCell(value) {
+    let text = value === null || value === undefined ? "" : String(value);
+    if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  function exportFilteredCsv() {
+    const rows = getFilteredBooks();
+    if (!rows.length) {
+      setPageNotice("ექსპორტისთვის წიგნები არ მოიძებნა.", true);
+      return;
+    }
+    const columns = [
+      ["სათაური","title"],["ავტორი","author"],["ჟანრი","genre"],
+      ["გამოცემის წელი","year"],["გვერდების რაოდენობა","page_count"],
+      ["გამომცემლობა","publisher"],["გამოცემის ენა","language"],
+      ["სერია","series_name"],["სერიაში რიგითი ნომერი","series_number"],
+      ["სტატუსი","status"],["სტატუსის დასახელება",book => STATUS_LABELS[book.status] || book.status],
+      ["ფიზიკური მდგომარეობა","condition"],
+      ["მდგომარეობის დასახელება",book => CONDITION_LABELS[book.condition] || book.condition],
+      ["თაროს / შენახვის ადგილი","shelf_location"],["ISBN","isbn"],
+      ["ყდის ბმული","cover_url"],["აღწერა","description"],
+      ["პირადი შენიშვნები","notes"],["დამატების თარიღი","created_at"],
+      ["განახლების თარიღი","updated_at"],["ID","id"]
+    ];
+    const lines = [
+      columns.map(([label]) => csvCell(label)).join(","),
+      ...rows.map(book => columns.map(([,key]) => csvCell(typeof key === "function" ? key(book) : book[key])).join(","))
+    ];
+    downloadFile("GegaEbooks-physical-library-" + getExportDate() + ".csv", "\\uFEFF" + lines.join("\\r\\n"), "text/csv;charset=utf-8");
+    setPageNotice(rows.length + " წიგნის მონაცემები Excel-ისთვის ჩამოიტვირთა.");
+  }
+
+  function exportAllJson() {
+    if (!physicalBooks.length) {
+      setPageNotice("სარეზერვო ასლის შესაქმნელად ბიბლიოთეკა ცარიელია.", true);
+      return;
+    }
+    const backup = {
+      exported_at:new Date().toISOString(),
+      source:"GegaEbooks",
+      type:"physical_books_backup",
+      total:physicalBooks.length,
+      books:physicalBooks
+    };
+    downloadFile(
+      "GegaEbooks-physical-library-backup-" + getExportDate() + ".json",
+      JSON.stringify(backup,null,2),
+      "application/json;charset=utf-8"
+    );
+    setPageNotice("სრული სარეზერვო ასლი ჩამოიტვირთა (" + physicalBooks.length + " წიგნი).");
+  }
+
   function renderBooks() {
+    renderStatistics();
+    const filteredBooks = getFilteredBooks();
+    count.textContent = filteredBooks.length === physicalBooks.length
+      ? physicalBooks.length + " წიგნი"
+      : filteredBooks.length + " / " + physicalBooks.length + " წიგნი";
+    updateFilterSummary(filteredBooks);
+
     if (!physicalBooks.length) {
       list.innerHTML = '<div class="physical-books-empty"><b>ფიზიკური წიგნები ჯერ არ დაგიმატებია.</b><span>წიგნის დასამატებლად გახსენი ადმინ პანელი და აირჩიე „ფიზიკური წიგნის დამატება“.</span></div>';
       return;
     }
+    if (!filteredBooks.length) {
+      list.innerHTML = '<div class="physical-books-empty"><b>შესაბამისი წიგნი ვერ მოიძებნა.</b><span>შეცვალე ძებნის ტექსტი ან გაასუფთავე ფილტრები.</span></div>';
+      return;
+    }
 
-    list.innerHTML = physicalBooks.map(book => {
+    list.innerHTML = filteredBooks.map(book => {
       let coverMarkup = '<div class="physical-book-cover-placeholder">✦</div>';
       if (book.cover_url) {
         try {
@@ -112,7 +288,7 @@
       if (error) throw error;
 
       physicalBooks = data || [];
-      count.textContent = physicalBooks.length + " წიგნი";
+      populateFilterOptions();
       renderBooks();
     } catch (error) {
       physicalBooks = [];
@@ -259,6 +435,22 @@
   }
 
   refresh.addEventListener("click", () => void loadBooks());
+  searchInput.addEventListener("input", renderBooks);
+  [statusFilter,genreFilter,yearFilter,conditionFilter,sortSelect].forEach(control => {
+    control.addEventListener("change", renderBooks);
+  });
+  document.querySelector("#physicalBooksClearFilters").addEventListener("click", () => {
+    searchInput.value = "";
+    statusFilter.value = "";
+    genreFilter.value = "";
+    yearFilter.value = "";
+    conditionFilter.value = "";
+    sortSelect.value = "newest";
+    renderBooks();
+  });
+  exportCsvButton.addEventListener("click", exportFilteredCsv);
+  exportJsonButton.addEventListener("click", exportAllJson);
+
   list.addEventListener("click", event => {
     const closeDetails = event.target.closest("[data-physical-details-close]");
     if (closeDetails) {
