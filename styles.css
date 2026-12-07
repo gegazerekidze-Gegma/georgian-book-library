@@ -6294,3 +6294,11 @@ body.registration-page {
     font-size: 17px;
   }
 }
+
+
+/* Align the right discovery panel with the top edge of the account sidebar. */
+@media (min-width: 1101px) {
+  #catalogBrowse > .catalog-columns > .catalog-sidebars {
+    margin-top: 45px;
+  }
+}
