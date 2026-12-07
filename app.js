@@ -68,6 +68,7 @@ let favoriteAuthorsReady = !configured;
 let favoriteAuthorsPageOpen = false;
 let activeFavoriteAuthorKey = "";
 let activeDiscoveryMood = "";
+let discoveryPanelOpen = false;
 let handledSharedBookId = "";
 const grid = document.querySelector("#bookGrid");
 const filters = document.querySelector("#filters");
@@ -476,7 +477,9 @@ function renderDiscoveryHub() {
   const hub = document.querySelector("#discoveryHub");
   if (!hub) return;
   const published = getPublishedDiscoveryBooks();
-  hub.classList.toggle("hidden", published.length === 0);
+  const discoveryToggle = document.querySelector("#discoveryToggle");
+  if (discoveryToggle) discoveryToggle.disabled = published.length === 0;
+  hub.classList.toggle("hidden", published.length === 0 || !discoveryPanelOpen);
   if (!published.length) return;
 
   const moodButtons = hub.querySelector("#discoveryMoodButtons");
@@ -5013,6 +5016,21 @@ document.querySelector("#collectionsGrid").addEventListener("click",event=>{
 document.querySelector("#favoriteAuthorFeed").addEventListener("click",event=>{
   const card=event.target.closest("[data-discovery-book]");
   if(card)void openBook(card.dataset.discoveryBook);
+});
+document.querySelector("#discoveryToggle").addEventListener("click", () => {
+  discoveryPanelOpen = !discoveryPanelOpen;
+  const toggle = document.querySelector("#discoveryToggle");
+  toggle?.setAttribute("aria-expanded", String(discoveryPanelOpen));
+  renderDiscoveryHub();
+  if (discoveryPanelOpen) {
+    document.querySelector("#discoveryHub")?.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+});
+document.querySelector("#discoveryClose").addEventListener("click", () => {
+  discoveryPanelOpen = false;
+  document.querySelector("#discoveryToggle")?.setAttribute("aria-expanded", "false");
+  renderDiscoveryHub();
+  document.querySelector("#discoveryToggle")?.focus({preventScroll:true});
 });
 document.querySelector("#discoveryHub").addEventListener("click",event=>{
   const mood=event.target.closest("[data-discovery-mood]");
