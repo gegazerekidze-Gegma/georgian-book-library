@@ -4582,14 +4582,25 @@ const catalogFixedSidebarStates = new Map();
 
 function restoreCatalogFixedSidebar(panel) {
   if (!panel || !catalogFixedSidebarStates.has(panel)) return;
+  const state = catalogFixedSidebarStates.get(panel);
+
   panel.classList.remove("catalog-sidebar-fixed");
   panel.style.removeProperty("--catalog-sidebar-left");
   panel.style.removeProperty("--catalog-sidebar-top");
   panel.style.removeProperty("--catalog-sidebar-width");
+
+  // The account panel is portaled to body so transforms/grid ancestors cannot
+  // turn its fixed position into a scrolling position. Put it back in its
+  // original grid cell whenever pinning is disabled or the viewport changes.
   if (panel.id === "accountSidebar") {
-    ["position", "top", "left", "width", "margin-top", "max-height", "overflow-y", "z-index"]
+    if (state.placeholder?.parentNode) {
+      state.placeholder.parentNode.insertBefore(panel, state.placeholder);
+      state.placeholder.remove();
+    }
+    ["position", "top", "left", "width", "margin-top", "max-height", "overflow-y", "z-index", "box-sizing"]
       .forEach(property => panel.style.removeProperty(property));
   }
+
   catalogFixedSidebarStates.delete(panel);
 }
 
@@ -4615,9 +4626,36 @@ function pinCatalogSidebarsAtCurrentPosition() {
     panel.style.setProperty("--catalog-sidebar-width", Math.round(rect.width) + "px");
     panel.classList.add("catalog-sidebar-fixed");
 
-    // Keep the account panel at its exact page-open viewport coordinates.
-    // Inline !important values prevent legacy account styles from letting it drift.
     if (panel.id === "accountSidebar") {
+      const originalParent = panel.parentNode;
+      if (!originalParent) {
+        panel.classList.remove("catalog-sidebar-fixed");
+        return;
+      }
+
+      const computed = window.getComputedStyle(panel);
+      const placeholder = document.createElement("div");
+      placeholder.className = "catalog-sidebar-pin-placeholder";
+      placeholder.setAttribute("aria-hidden", "true");
+      Object.assign(placeholder.style, {
+        display: "block",
+        width: Math.round(rect.width) + "px",
+        height: Math.round(rect.height) + "px",
+        minHeight: Math.round(rect.height) + "px",
+        marginTop: computed.marginTop,
+        gridColumn: computed.gridColumn,
+        gridRow: computed.gridRow,
+        alignSelf: computed.alignSelf,
+        justifySelf: computed.justifySelf,
+        boxSizing: "border-box",
+        visibility: "hidden",
+        pointerEvents: "none"
+      });
+
+      // Preserve the original grid slot, then move the visible panel out of
+      // any ancestor stacking/containing context and pin it to the viewport.
+      originalParent.insertBefore(placeholder, panel);
+      document.body.appendChild(panel);
       panel.style.setProperty("position", "fixed", "important");
       panel.style.setProperty("top", Math.round(rect.top) + "px", "important");
       panel.style.setProperty("left", Math.round(rect.left) + "px", "important");
@@ -4626,6 +4664,16 @@ function pinCatalogSidebarsAtCurrentPosition() {
       panel.style.setProperty("max-height", "calc(100vh - " + Math.round(rect.top + 18) + "px)", "important");
       panel.style.setProperty("overflow-y", "auto", "important");
       panel.style.setProperty("z-index", "40", "important");
+      panel.style.setProperty("box-sizing", "border-box", "important");
+
+      catalogFixedSidebarStates.set(panel, {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        placeholder,
+        originalParent
+      });
+      return;
     }
 
     catalogFixedSidebarStates.set(panel, {left: rect.left, top: rect.top, width: rect.width});
