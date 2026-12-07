@@ -572,3 +572,169 @@
     grid-column: auto;
   }
 }
+
+/* Match the physical library cards to the poster-first catalog layout. */
+.physical-books-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 210px));
+  justify-content: start;
+  align-items: stretch;
+  gap: 28px 22px;
+}
+
+.physical-book-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  align-content: start;
+  align-items: start;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  transition: transform .22s ease, border-color .22s ease, background .22s ease;
+}
+
+.physical-book-row:not(.hidden):hover {
+  transform: translateY(-3px);
+  border-color: rgba(161, 141, 101, .22);
+  background: rgba(255, 255, 255, .025);
+}
+
+.physical-book-open-cover {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: #111318;
+  overflow: hidden;
+}
+
+.physical-book-cover,
+.physical-book-cover-placeholder {
+  display: grid;
+  width: 100%;
+  max-width: 210px;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  object-position: center;
+  place-items: center;
+  overflow: hidden;
+  padding: 7px;
+  border-radius: 5px;
+  background: #111318;
+  color: #d2c29d;
+  font-size: 38px;
+  box-shadow: 0 12px 25px rgba(0, 0, 0, .28);
+}
+
+.physical-book-main {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  align-content: start;
+  padding: 13px 2px 10px;
+}
+
+.physical-book-open-title {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.physical-book-open-title > b {
+  display: block;
+  color: #eee8e2;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.physical-book-open-title:hover > b {
+  color: #d4e3a0;
+}
+
+.physical-book-main > small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.physical-book-actions {
+  display: flex;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 2px 2px;
+}
+
+.physical-book-actions button,
+.physical-book-actions a {
+  min-height: 30px;
+  padding: 7px 9px;
+  border: 1px solid #41444d;
+  border-radius: 5px;
+  background: #252832;
+  color: #ded7cf;
+  font-size: 9px;
+  text-decoration: none;
+}
+
+.physical-book-row > .physical-book-inline-details {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .physical-books-list {
+    grid-template-columns: repeat(3, minmax(0, 210px));
+    gap: 26px 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .physical-books-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 14px;
+  }
+
+  .physical-book-row {
+    min-width: 0;
+  }
+
+  .physical-book-cover,
+  .physical-book-cover-placeholder {
+    max-width: none;
+    padding: 5px;
+  }
+
+  .physical-book-open-title > b {
+    font-size: 12px;
+  }
+
+  .physical-book-main {
+    padding-top: 10px;
+  }
+
+  .physical-book-actions {
+    gap: 5px;
+  }
+
+  .physical-book-actions button,
+  .physical-book-actions a {
+    padding: 6px 7px;
+    font-size: 8px;
+  }
+}
