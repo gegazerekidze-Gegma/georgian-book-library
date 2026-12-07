@@ -5588,8 +5588,8 @@ html.site-initializing .site-boot-screen {
 }
 .account-stats-grid {
   display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 5px;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 7px;
 }
 .account-stat {
   display: grid;
@@ -5623,7 +5623,7 @@ html.site-initializing .site-boot-screen {
 }
 .account-personal-quicklinks {
   display: grid;
-  gap: 2px;
+  gap: 8px;
   margin: 7px 0 12px;
 }
 .account-sidebar .account-personal-quicklinks > button {
