@@ -610,13 +610,23 @@ function renderFavoriteAuthorsPage() {
     <div class="favorite-authors-page">
       <button class="secondary-btn favorite-authors-back" type="button"
         data-favorite-authors-back>← ყველა ავტორი</button>
-      <div class="favorite-authors-page-heading favorite-authors-selected-heading">
-        <div class="eyebrow">რჩეული ავტორი</div>
-        <h2>${escapeHtml(selectedAuthor.name)}</h2>
-        <p>${selectedAuthor.books.length} წიგნი</p>
+      <div class="author-page-heading favorite-author-profile-heading"
+        data-favorite-author-profile data-author-key="${escapeHtml(selectedAuthor.key)}">
+        <div data-favorite-author-avatar>
+          <div class="author-page-monogram" aria-hidden="true">${escapeHtml(selectedAuthor.name.charAt(0).toLocaleUpperCase("ka"))}</div>
+        </div>
+        <div class="author-page-heading-copy">
+          <div class="eyebrow">რჩეული ავტორი</div>
+          <h2>${escapeHtml(selectedAuthor.name)}</h2>
+          <p>${selectedAuthor.books.length} წიგნი GegaEbooks-ის ბიბლიოთეკაში</p>
+        </div>
       </div>
+      <section class="author-page-biography" data-favorite-author-biography>
+        <h3>ბიოგრაფია</h3>
+        <p>ბიოგრაფია იტვირთება...</p>
+      </section>
       <div class="favorite-author-page-heading">
-        <div></div>
+        <div><h3>წიგნები</h3><span>${selectedAuthor.books.length} წიგნი</span></div>
         <button class="favorite-author-toggle is-favorite" type="button"
           data-favorite-author="${escapeHtml(selectedAuthor.name)}"
           aria-label="${escapeHtml(selectedAuthor.name)}-ის რჩეულებიდან ამოღება">★ რჩეულებიდან ამოღება</button>
@@ -625,6 +635,37 @@ function renderFavoriteAuthorsPage() {
         ? `<div class="series-page-list">${renderDiscoveryBookCards(selectedAuthor.books)}</div>`
         : '<p class="favorite-author-no-books">ამ ავტორის გამოქვეყნებული წიგნები ჯერ არ არის.</p>'}
     </div>`;
+
+  void (async () => {
+    const profile = await loadAuthorProfile(selectedAuthor.name);
+    const currentDetails = document.querySelector("#bookDetails");
+    const profileContainer = currentDetails?.querySelector("[data-favorite-author-profile]");
+    if (!profileContainer ||
+        profileContainer.dataset.authorKey !== selectedAuthor.key ||
+        activeFavoriteAuthorKey !== selectedAuthor.key ||
+        !favoriteAuthorsPageOpen) return;
+
+    const avatar = profileContainer.querySelector("[data-favorite-author-avatar]");
+    const imageUrl = profile?.image_path && db
+      ? db.storage.from("author-photos").getPublicUrl(profile.image_path).data.publicUrl
+      : "";
+    if (avatar) {
+      avatar.innerHTML = imageUrl
+        ? '<img class="author-page-photo" src="' + escapeHtml(imageUrl) + '" alt="' + escapeHtml(selectedAuthor.name) + '">'
+        : '<div class="author-page-monogram" aria-hidden="true">' + escapeHtml(selectedAuthor.name.charAt(0).toLocaleUpperCase("ka")) + '</div>';
+    }
+
+    const biographySection = currentDetails.querySelector("[data-favorite-author-biography]");
+    if (biographySection) {
+      const biography = String(profile?.biography || "").trim();
+      const biographyText = biography
+        ? escapeHtml(biography)
+        : (authorProfilesAvailable
+          ? "ბიოგრაფია ჯერ დამატებული არ არის."
+          : "ბიოგრაფიის ჩატვირთვა ვერ მოხერხდა. სცადე მოგვიანებით.");
+      biographySection.innerHTML = '<h3>ბიოგრაფია</h3><p>' + biographyText + '</p>';
+    }
+  })();
 }
 
 async function openFavoriteAuthorsPage() {
