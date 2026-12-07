@@ -2073,8 +2073,8 @@ function renderAccountPersonalSummary() {
   const readingCount = shelves.filter(item => item.shelf_status === "reading").length;
   const readCount = shelves.filter(item => item.shelf_status === "read").length;
   stats.innerHTML = [
-    ["want_to_read",wantToReadCount,"წასაკითხი"],
     ["reading",readingCount,"ვკითხულობ"],
+    ["want_to_read",wantToReadCount,"წასაკითხი"],
     ["read",readCount,"წაკითხული"]
   ].map(([key,count,label]) => `
     <button class="account-stat account-stat-${key}" type="button" data-account-shelf="${key}" aria-label="${label} წიგნების ნახვა">
