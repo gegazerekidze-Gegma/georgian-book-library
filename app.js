@@ -2267,65 +2267,10 @@ async function submitUserLogin(event) {
 }
 
 function openUserRegistrationDialog() {
-  const dialog = document.querySelector("#userRegistrationDialog");
-  const form = document.querySelector("#userRegistrationForm");
-  const notice = document.querySelector("#userRegistrationNotice");
-  if (!dialog || !form) return;
-
-  form.reset();
-  notice?.classList.add("hidden");
-  const loginEmail = document.querySelector("#userEmail")?.value.trim() || "";
-  if (loginEmail) form.elements.email.value = loginEmail;
-  dialog.showModal();
-  form.elements.email.focus({preventScroll:true});
-}
-
-async function registerUser(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const notice = document.querySelector("#userRegistrationNotice");
-  const button = document.querySelector("#userRegistrationSubmit");
-  if (!configured) return setNotice(notice, "Supabase ჯერ კონფიგურირებული არ არის.", true);
-
-  const firstName = form.elements.firstName.value.trim();
-  const lastName = form.elements.lastName.value.trim();
-  const email = form.elements.email.value.trim();
-  const password = form.elements.password.value;
-  const passwordConfirm = form.elements.passwordConfirm.value;
-
-  if (!email || password.length < 6) {
-    return setNotice(notice, "შეიყვანე სწორი ელფოსტა და მინიმუმ 6-სიმბოლოიანი პაროლი.", true);
-  }
-  if (password !== passwordConfirm) {
-    return setNotice(notice, "პაროლები ერთმანეთს არ ემთხვევა.", true);
-  }
-
-  button.disabled = true;
-  try {
-    const {data, error} = await db.auth.signUp({
-      email,
-      password,
-      options:{
-        emailRedirectTo:window.location.origin,
-        data:{first_name:firstName,last_name:lastName}
-      }
-    });
-    if (error) throw error;
-
-    if (data.session && data.user) {
-      await refreshCurrentUser(data.user);
-      document.querySelector("#userRegistrationDialog").close();
-      setNotice(document.querySelector("#accountNotice"), "რეგისტრაცია დასრულდა. ახლა ადმინმა უნდა ჩაგირთოს საჭირო უფლებები.");
-    } else {
-      form.elements.password.value = "";
-      form.elements.passwordConfirm.value = "";
-      setNotice(notice, "რეგისტრაცია მიღებულია. ანგარიშის გასააქტიურებლად ელფოსტაზე გამოგზავნილ ბმულს მიჰყევი.");
-    }
-  } catch (error) {
-    setNotice(notice, error.message || "რეგისტრაცია ვერ მოხერხდა.", true);
-  } finally {
-    button.disabled = false;
-  }
+  const email = document.querySelector("#userEmail")?.value.trim() || "";
+  const registrationUrl = new URL("/register.html", window.location.origin);
+  if (email) registrationUrl.searchParams.set("email", email);
+  window.location.assign(registrationUrl.toString());
 }
 
 async function logoutUser() {
@@ -4812,7 +4757,6 @@ document.querySelector("#adminBackToSite").addEventListener("click", () => {
 });
 document.querySelector("#userLoginForm").addEventListener("submit", submitUserLogin);
 document.querySelector("#userRegisterButton").addEventListener("click", openUserRegistrationDialog);
-document.querySelector("#userRegistrationForm").addEventListener("submit", registerUser);
 document.querySelector("#userLogoutSidebar").addEventListener("click", logoutUser);
 document.querySelector("#accountProfileForm").addEventListener("submit", saveAccountProfile);
 document.querySelector("#accountProfileForm").addEventListener("change",event=>{
