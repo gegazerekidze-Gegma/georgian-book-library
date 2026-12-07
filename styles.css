@@ -1808,6 +1808,23 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   height: auto;
   aspect-ratio: 2 / 3;
 }
+.book-inline-view .detail-layout .book-detail-cover-column {
+  min-width: 0;
+}
+.book-inline-view .detail-layout .book-cover-actions {
+  display: grid;
+  gap: 0;
+  margin-top: 14px;
+}
+.book-inline-view .detail-layout .book-cover-actions .primary-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 10px 7px;
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: center;
+  white-space: normal;
+}
 .book-inline-view .detail-layout .cover:has(.book-poster) {
   width: 100%;
   height: auto;
@@ -1839,8 +1856,11 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   .book-inline-view .detail-layout {
     grid-template-columns: 1fr;
   }
-  .book-inline-view .detail-layout .cover {
+  .book-inline-view .detail-layout .book-detail-cover-column {
     width: min(65%, 220px);
+  }
+  .book-inline-view .detail-layout .book-detail-cover-column .cover {
+    width: 100%;
   }
 }
 
