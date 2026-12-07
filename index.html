@@ -8,7 +8,9 @@
   <script>
     const adminRoute = new URLSearchParams(window.location.search).get("admin") === "1";
     const discoveryRoute = new URLSearchParams(window.location.search).get("discover") === "1";
+    const communityRoute = new URLSearchParams(window.location.search).get("community") === "1";
     if (discoveryRoute) document.documentElement.classList.add("discovery-route");
+    if (communityRoute) document.documentElement.classList.add("community-route");
     if (adminRoute) {
       document.documentElement.classList.add("admin-route-pending");
     } else {
@@ -51,6 +53,7 @@
     <a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
     
     <div class="topbar-actions">
+      <a class="community-nav-link" href="/?community=1">♧ მკითხველების სივრცე</a>
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
       <button class="outline-btn hidden" id="adminOpen">⚙ ადმინ პანელი</button>
       <button class="outline-btn hidden" id="adminBackToSite" type="button">← საიტზე დაბრუნება</button>
@@ -111,6 +114,57 @@
         </div>
         <div id="discoveryPersonalBooks" class="book-grid discovery-book-grid"></div>
       </section>
+    </section>
+
+
+    <section id="communityHub" class="community-hub hidden" aria-labelledby="communityHeading">
+      <div class="community-page-header">
+        <div>
+          <div class="eyebrow">GegaEbooks · მკითხველების საზოგადოება</div>
+          <h1 id="communityHeading">მკითხველების სივრცე<span class="accent">.</span></h1>
+          <p>გაიცანი სხვა მკითხველები, გაუზიარე შთაბეჭდილებები და ერთად აღმოაჩინეთ ახალი წიგნები.</p>
+        </div>
+        <a class="secondary-btn community-back-link" href="/">← ბიბლიოთეკაში დაბრუნება</a>
+      </div>
+      <div class="community-stats" aria-label="საზოგადოების სტატისტიკა">
+        <div><strong id="communityPostCount">—</strong><span>პოსტი</span></div>
+        <div><strong id="communityMemberCount">—</strong><span>მონაწილე მკითხველი</span></div>
+        <div><strong id="communityCommentCount">—</strong><span>კომენტარი</span></div>
+      </div>
+      <div class="community-layout">
+        <aside class="community-welcome-card">
+          <div class="community-welcome-symbol" aria-hidden="true">✦</div>
+          <div class="eyebrow">ერთი წიგნი — ათასი აზრი</div>
+          <h2>აქ ყველა მკითხველის ხმა მნიშვნელოვანია.</h2>
+          <p>გააზიარე წაკითხულის შთაბეჭდილება, იკითხე რჩევა ან სხვებს შენი საყვარელი წიგნი ურჩიე.</p>
+          <div class="community-guidelines">
+            <h3>ჩვენი პატარა წესები</h3>
+            <ul>
+              <li>პატივისცემით მოექეცი სხვა მკითხველებს.</li>
+              <li>სპოილერის შემცველ პოსტს სათაურში მიუთითე.</li>
+              <li>დაწერე წიგნებზე და გაუზიარე სხვებს შენი გამოცდილება.</li>
+            </ul>
+          </div>
+        </aside>
+        <div class="community-main-column">
+          <section id="communityComposer" class="community-composer" aria-label="ახალი პოსტი"></section>
+          <section class="community-feed-section" aria-labelledby="communityFeedHeading">
+            <div class="community-feed-heading">
+              <div><div class="eyebrow">საზოგადოების საუბრები</div><h2 id="communityFeedHeading">მკითხველების პოსტები</h2></div>
+              <button id="communityRefresh" class="secondary-btn community-refresh" type="button">↻ განახლება</button>
+            </div>
+            <div id="communityTopicFilters" class="community-topic-filters" aria-label="პოსტების თემები">
+              <button type="button" class="active" data-community-topic="all">ყველა</button>
+              <button type="button" data-community-topic="discussion">დისკუსია</button>
+              <button type="button" data-community-topic="recommendation">რეკომენდაცია</button>
+              <button type="button" data-community-topic="review">შთაბეჭდილება</button>
+              <button type="button" data-community-topic="question">კითხვა</button>
+            </div>
+            <p id="communityFeedStatus" class="community-feed-status" role="status">საზოგადოების პოსტები იტვირთება...</p>
+            <div id="communityFeed" class="community-feed" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
     </section>
 
     <section class="catalog section" id="catalog">
@@ -817,5 +871,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
   <script src="app.js"></script>
+  <script src="community.js"></script>
 </body>
 </html>
