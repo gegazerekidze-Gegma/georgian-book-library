@@ -4597,6 +4597,7 @@ function restoreCatalogFixedPanel(panel) {
   panel.style.removeProperty("--catalog-panel-left");
   panel.style.removeProperty("--catalog-panel-top");
   panel.style.removeProperty("--catalog-panel-width");
+  panel.style.removeProperty("max-height");
   catalogFixedPanelStates.delete(panel);
 }
 
@@ -4604,13 +4605,33 @@ function updateCatalogFixedPanelVisibility() {
   const browse = document.querySelector("#catalogBrowse");
   if (!browse) return;
   const browseRect = browse.getBoundingClientRect();
+  const browseIsHidden = browse.classList.contains("hidden");
 
   catalogFixedPanelStates.forEach((state, panel) => {
-    const panelBottom = state.top + state.height;
-    const overlapsCatalog = browseRect.bottom > state.top && browseRect.top < panelBottom;
-    panel.classList.toggle(
-      "catalog-panel-outside",
-      !overlapsCatalog || browse.classList.contains("hidden")
+    // A fixed panel may only occupy the vertical area still covered by the catalog.
+    // Its top stays at the opening coordinate; its height shrinks at the catalog's end.
+    const panelTopIsInsideCatalog =
+      !browseIsHidden &&
+      browseRect.top <= state.top &&
+      browseRect.bottom > state.top;
+
+    panel.classList.toggle("catalog-panel-outside", !panelTopIsInsideCatalog);
+
+    if (!panelTopIsInsideCatalog) {
+      panel.style.setProperty("max-height", "0px", "important");
+      return;
+    }
+
+    const viewportRoom = Math.max(0, window.innerHeight - state.top - 12);
+    const catalogRoom = Math.max(0, browseRect.bottom - state.top);
+    const availableHeight = Math.max(
+      1,
+      Math.min(state.height, viewportRoom, catalogRoom)
+    );
+    panel.style.setProperty(
+      "max-height",
+      Math.floor(availableHeight) + "px",
+      "important"
     );
   });
 }
