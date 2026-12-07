@@ -160,8 +160,26 @@
               <button type="button" data-community-topic="review">შთაბეჭდილება</button>
               <button type="button" data-community-topic="question">კითხვა</button>
             </div>
+            <div class="community-feed-tools">
+              <form id="communitySearchForm" class="community-search-form" role="search">
+                <div class="community-search-field">
+                  <span aria-hidden="true">⌕</span>
+                  <input id="communitySearchInput" type="search" maxlength="80" placeholder="მოძებნე პოსტი, ავტორი ან წიგნი..." aria-label="პოსტების ძიება">
+                  <button id="communitySearchClear" class="hidden" type="button" aria-label="ძიების გასუფთავება">×</button>
+                </div>
+                <button class="secondary-btn" type="submit">ძიება</button>
+              </form>
+              <label class="community-sort-control">დალაგება
+                <select id="communitySort">
+                  <option value="newest">ჯერ ახალი</option>
+                  <option value="oldest">ჯერ ძველი</option>
+                  <option value="popular">პოპულარული</option>
+                </select>
+              </label>
+            </div>
             <p id="communityFeedStatus" class="community-feed-status" role="status">საზოგადოების პოსტები იტვირთება...</p>
             <div id="communityFeed" class="community-feed" aria-live="polite"></div>
+            <button id="communityLoadMore" class="secondary-btn community-load-more hidden" type="button">მეტის ნახვა</button>
           </section>
         </div>
       </div>
