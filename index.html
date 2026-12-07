@@ -623,6 +623,33 @@
         </form>
       </section>
       <section id="adminSettings" class="admin-pane hidden">
+        <section class="site-skin-settings" aria-labelledby="siteSkinHeading">
+          <div class="site-skin-settings-heading">
+            <div>
+              <div class="eyebrow">საიტის იერსახე</div>
+              <h3 id="siteSkinHeading">დიზაინის სკინები</h3>
+              <p class="muted">აირჩიე საიტის საერთო დიზაინი. შენახვის შემდეგ არჩეული სკინი ყველა მომხმარებელს გამოუჩნდება.</p>
+            </div>
+          </div>
+          <div class="site-skin-choices">
+            <button type="button" class="site-skin-choice" data-site-skin-option="classic" aria-pressed="true">
+              <span class="site-skin-preview site-skin-preview-classic" aria-hidden="true">
+                <i></i><b></b><em></em>
+              </span>
+              <span class="site-skin-choice-copy"><b>კლასიკური</b><small>თანამედროვე მუქი დიზაინი</small></span>
+            </button>
+            <button type="button" class="site-skin-choice" data-site-skin-option="library" aria-pressed="false">
+              <span class="site-skin-preview site-skin-preview-library" aria-hidden="true">
+                <i></i><b></b><em></em>
+              </span>
+              <span class="site-skin-choice-copy"><b>ბიბლიოთეკა</b><small>ძველი ბიბლიოთეკის ატმოსფერო</small></span>
+            </button>
+          </div>
+          <div class="site-skin-settings-footer">
+            <p id="siteSkinHelp" class="muted">სკინის არჩევა იტვირთება...</p>
+            <button id="siteSkinSave" class="primary-btn" type="button" disabled>სკინის შენახვა</button>
+          </div>
+        </section>
         <div class="setting-row">
           <div><b>ონლაინ წაკითხვის ფუნქცია</b><p class="muted" id="onlineReadingHelp">გამორთვისას ვიზიტორები წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.</p></div>
           <label class="switch"><input id="onlineReadingToggle" type="checkbox" checked><span class="switch-slider"></span></label>
