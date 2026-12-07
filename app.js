@@ -4580,31 +4580,32 @@ function updateCatalogSidebarPinning(forceReposition = false) {
   if (!columns || !account || !rightPanel) return;
 
   const panels = [account, rightPanel];
+  const clearPin = () => panels.forEach(panel => {
+    panel.classList.remove("catalog-sidebar-pinned");
+    panel.style.removeProperty("left");
+    panel.style.removeProperty("width");
+  });
+
   if (forceReposition) {
-    panels.forEach(panel => {
-      panel.classList.remove("catalog-sidebar-pinned");
-      panel.style.removeProperty("left");
-      panel.style.removeProperty("width");
-    });
+    clearPin();
+    delete account.dataset.pinTrigger;
   }
   if (window.innerWidth <= 1100) {
-    panels.forEach(panel => {
-      panel.classList.remove("catalog-sidebar-pinned");
-      panel.style.removeProperty("left");
-      panel.style.removeProperty("width");
-    });
+    clearPin();
+    delete account.dataset.pinTrigger;
     return;
   }
 
-  // Pin only after the side panels naturally reach the sticky top offset.
-  const naturalTop = account.getBoundingClientRect().top + window.scrollY;
-  const shouldPin = window.scrollY + 98 >= naturalTop;
+  // Remember the original document position so pinned elements can unpin
+  // correctly when the visitor scrolls back above the catalog.
+  let trigger = Number(account.dataset.pinTrigger);
+  if (!Number.isFinite(trigger)) {
+    trigger = account.getBoundingClientRect().top + window.scrollY - 98;
+    account.dataset.pinTrigger = String(trigger);
+  }
+  const shouldPin = window.scrollY >= trigger;
   if (!shouldPin) {
-    panels.forEach(panel => {
-      panel.classList.remove("catalog-sidebar-pinned");
-      panel.style.removeProperty("left");
-      panel.style.removeProperty("width");
-    });
+    clearPin();
     return;
   }
 
@@ -4619,6 +4620,7 @@ function updateCatalogSidebarPinning(forceReposition = false) {
 
 window.addEventListener("scroll", updateCatalogSidebarPinning, {passive:true});
 window.addEventListener("resize", () => updateCatalogSidebarPinning(true), {passive:true});
+window.addEventListener("load", () => updateCatalogSidebarPinning(true), {once:true});
 
 if (configured) {
   // Supabase emits INITIAL_SESSION once on subscription. Use it as the single
