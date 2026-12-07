@@ -59,6 +59,7 @@ let pendingDeleteBookId = null;
 let loadingBooks = false;
 let collections = [];
 let authorProfiles = new Map();
+let authorBiographyMatches = [];
 let authorProfilesAvailable = !configured;
 let activeAuthorName = "";
 let collectionsAvailable = !configured;
@@ -1111,6 +1112,7 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
 
   const name = String(authorBooks[0].author || authorName).trim();
   activeAuthorName = name;
+  authorBiographyMatches = [];
   const profile = await loadAuthorProfile(name);
   const biography = String(profile?.biography || "").trim();
   const imageUrl = profile?.image_path
@@ -1137,6 +1139,12 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
           ? '<p class="author-profile-migration-hint">პროფილის შენახვისთვის ჯერ Supabase SQL Editor-ში გაუშვი 20261206_add_author_profiles.sql მიგრაცია.</p>'
           : '') +
         '<form class="author-profile-form" data-author-profile-form>' +
+          '<div class="author-biography-search">' +
+            '<label>ავტორის მოძებნა ინტერნეტში<input name="authorSearch" type="search" maxlength="160" autocomplete="off" value="' + escapeHtml(name) + '" placeholder="ავტორის სახელი"></label>' +
+            '<button class="secondary-btn author-biography-search-button" type="button" data-author-profile-search>მოძებნა ინტერნეტში</button>' +
+          '</div>' +
+          '<div class="author-biography-search-results" data-author-biography-results></div>' +
+          '<div class="author-biography-source" data-author-biography-source></div>' +
           '<div class="author-profile-biography-field">' +
             '<label>ავტობიოგრაფია<textarea name="biography" rows="7" maxlength="12000" placeholder="შეიყვანე ავტორის ბიოგრაფია...">' + escapeHtml(biography) + '</textarea></label>' +
             '<button class="secondary-btn author-profile-translate" type="button" data-author-profile-translate>ბიოგრაფიის ქართულად თარგმნა</button>' +
@@ -1176,6 +1184,15 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
   const profileForm = details.querySelector("[data-author-profile-form]");
   if (profileForm) {
     profileForm.addEventListener("submit", saveAuthorProfile);
+    const authorSearchButton = profileForm.querySelector("[data-author-profile-search]");
+    authorSearchButton?.addEventListener("click", () => void searchAuthorBiography(authorSearchButton));
+    const authorSearchInput = profileForm.elements.authorSearch;
+    authorSearchInput?.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void searchAuthorBiography(authorSearchButton);
+      }
+    });
     const photoInput = profileForm.querySelector('input[name="photo"]');
     photoInput?.addEventListener("change", () => {
       const preview = profileForm.querySelector("[data-author-profile-preview]");
@@ -1197,6 +1214,128 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
     editor?.classList.remove("hidden");
   }
   document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function renderAuthorBiographyResults(container, results) {
+  if (!container) return;
+  if (!results.length) {
+    container.innerHTML = '<p class="author-biography-search-empty">ავტორი ვერ მოიძებნა. სცადე სახელის ინგლისურად ან ქართულად ჩაწერა.</p>';
+    return;
+  }
+  container.innerHTML = results.map((item, index) => {
+    const excerpt = String(item.biography || "").slice(0, 520);
+    return '<article class="author-biography-result">' +
+      '<div class="author-biography-result-copy">' +
+        '<strong>' + escapeHtml(item.title) + '</strong>' +
+        '<small>' + escapeHtml(item.languageLabel) + ' · Wikipedia</small>' +
+        '<p>' + escapeHtml(excerpt) + (item.biography.length > 520 ? '…' : '') + '</p>' +
+        '<div class="author-biography-result-actions">' +
+          '<a href="' + escapeHtml(item.sourceUrl) + '" target="_blank" rel="noopener noreferrer">წყაროს ნახვა ↗</a>' +
+          '<button class="secondary-btn" type="button" data-author-biography-use="' + index + '">ბიოგრაფიის გამოყენება</button>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }).join("");
+}
+
+async function fetchWikipediaAuthorResults(query, language) {
+  const endpoint = new URL("https://" + language + ".wikipedia.org/w/api.php");
+  endpoint.searchParams.set("action", "query");
+  endpoint.searchParams.set("generator", "search");
+  endpoint.searchParams.set("gsrsearch", query);
+  endpoint.searchParams.set("gsrnamespace", "0");
+  endpoint.searchParams.set("gsrlimit", "6");
+  endpoint.searchParams.set("prop", "extracts");
+  endpoint.searchParams.set("exintro", "1");
+  endpoint.searchParams.set("explaintext", "1");
+  endpoint.searchParams.set("exchars", "6000");
+  endpoint.searchParams.set("redirects", "1");
+  endpoint.searchParams.set("format", "json");
+  endpoint.searchParams.set("formatversion", "2");
+  endpoint.searchParams.set("origin", "*");
+
+  const response = await fetch(endpoint.toString(), {
+    headers: {Accept:"application/json"},
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error(language + " Wikipedia: HTTP " + response.status);
+  const data = await response.json();
+  const pages = Array.isArray(data?.query?.pages) ? data.query.pages : [];
+  return pages.map(page => {
+    const title = String(page.title || "").trim();
+    const biography = String(page.extract || "").trim();
+    if (!title || biography.length < 80) return null;
+    return {
+      title,
+      biography,
+      language,
+      languageLabel: language === "ka" ? "ქართული" : "ინგლისური",
+      sourceUrl: "https://" + language + ".wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_"))
+    };
+  }).filter(Boolean);
+}
+
+async function searchAuthorBiography(button) {
+  const form = button?.closest("[data-author-profile-form]");
+  const query = String(form?.elements?.authorSearch?.value || "").trim();
+  const notice = form?.querySelector("#authorProfileNotice");
+  const resultsContainer = form?.querySelector("[data-author-biography-results]");
+  if (!form || !notice || !resultsContainer) return;
+  if (!isAdmin || !adminUser || !db) {
+    setNotice(notice, "ავტორის მოძიება მხოლოდ ადმინისტრატორს შეუძლია.", true);
+    return;
+  }
+  if (query.length < 2) {
+    setNotice(notice, "შეიყვანე ავტორის სახელი (მინიმუმ 2 სიმბოლო).", true);
+    return;
+  }
+
+  const originalLabel = button?.textContent || "მოძებნა ინტერნეტში";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "ვეძებ...";
+  }
+  authorBiographyMatches = [];
+  resultsContainer.innerHTML = "";
+  setNotice(notice, "ვეძებ ავტორს ქართულ და ინგლისურ Wikipedia-ში...");
+
+  try {
+    const outcomes = await Promise.allSettled([
+      fetchWikipediaAuthorResults(query, "ka"),
+      fetchWikipediaAuthorResults(query, "en")
+    ]);
+    const results = [];
+    const seen = new Set();
+    outcomes.forEach(outcome => {
+      if (outcome.status !== "fulfilled") {
+        console.warn("Wikipedia author search failed:", outcome.reason);
+        return;
+      }
+      outcome.value.forEach(item => {
+        const key = item.language + ":" + item.title.toLocaleLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          results.push(item);
+        }
+      });
+    });
+    if (!results.length && outcomes.every(outcome => outcome.status === "rejected")) {
+      throw new Error("Wikipedia-სთან დაკავშირება ვერ მოხერხდა. სცადე ხელახლა.");
+    }
+    authorBiographyMatches = results;
+    renderAuthorBiographyResults(resultsContainer, results);
+    setNotice(notice, results.length
+      ? "მოიძებნა " + results.length + " შედეგი. აირჩიე სწორი ავტორის გვერდი და ბიოგრაფია ველში ჩაიტვირთება."
+      : "ამ სახელით ბიოგრაფია ვერ მოიძებნა. სცადე სახელის სხვა ფორმით ჩაწერა.");
+  } catch (error) {
+    console.error("Author biography search failed:", error);
+    setNotice(notice, error.message || "ავტორის მოძიება ვერ მოხერხდა.", true);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
 }
 
 async function translateAuthorBiography(button) {
@@ -5146,6 +5285,26 @@ document.querySelector("#bookDetails").addEventListener("change", event => {
   if (selector) saveShelfStatus(selector.dataset.bookShelfSelect, selector.value);
 });
 document.querySelector("#bookDetails").addEventListener("click", event => {
+  const useBiography = event.target.closest("[data-author-biography-use]");
+  if (useBiography) {
+    const selected = authorBiographyMatches[Number(useBiography.dataset.authorBiographyUse)];
+    const form = useBiography.closest("[data-author-profile-form]");
+    const field = form?.elements?.biography;
+    const source = form?.querySelector("[data-author-biography-source]");
+    const notice = form?.querySelector("#authorProfileNotice");
+    if (selected && field) {
+      field.value = selected.biography;
+      if (source) {
+        source.innerHTML = 'ბიოგრაფიის წყარო: <a href="' + escapeHtml(selected.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' +
+          escapeHtml(selected.title + " · " + selected.languageLabel + " Wikipedia") + ' ↗</a>';
+      }
+      setNotice(notice, selected.language === "en"
+        ? "ბიოგრაფია ჩაიტვირთა ინგლისურად. საჭიროების შემთხვევაში გამოიყენე ქართულად თარგმნის ღილაკი."
+        : "ბიოგრაფია ჩაიტვირთა ქართულ Wikipedia-დან. შენახვამდე გადაამოწმე ტექსტი.");
+      field.focus();
+    }
+    return;
+  }
   const translateBiography = event.target.closest("[data-author-profile-translate]");
   if (translateBiography) {
     void translateAuthorBiography(translateBiography);
