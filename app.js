@@ -2092,6 +2092,13 @@ function updateSettingsHelpState() {
   }
   const messageSave = document.querySelector("#maintenanceMessageSave");
   if (messageSave) messageSave.disabled = !siteSettingsRowAvailable || !extendedSettingsAvailable;
+  const extendedHelp = document.querySelector("#extendedSettingsHelp");
+  if (extendedHelp) extendedHelp.classList.toggle("hidden", extendedSettingsAvailable);
+  const registrationButton = document.querySelector("#userRegisterButton");
+  if (registrationButton) {
+    registrationButton.disabled = !registrationEnabled;
+    registrationButton.textContent = registrationEnabled ? "რეგისტრაცია" : "რეგისტრაცია დროებით შეჩერებულია";
+  }
 
   if (onlineToggle) {
     onlineToggle.checked = onlineReadingEnabled;
@@ -2612,6 +2619,7 @@ async function refreshCurrentUser(user) {
 
     renderAccountStateSafely();
     document.documentElement.classList.remove("account-cached-session", "account-cached-admin");
+    applyMaintenanceMode();
 
     void syncUserActivity();
     void loadPersonalLibrary();
@@ -2636,6 +2644,7 @@ async function refreshCurrentUser(user) {
   renderFavoriteAuthorFeed();
   renderAccountStateSafely();
   document.documentElement.classList.remove("account-cached-session", "account-cached-admin");
+  applyMaintenanceMode();
 }
 
 async function ensureCurrentUserContext() {
@@ -3485,7 +3494,7 @@ async function openBook(id) {
       ${bookDetailVisibility.description ? `<p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>` : ""}${actions}${downloadStatus}
       <div class="detail-actions discovery-detail-actions">
         <button class="secondary-btn" type="button" data-share-book="${escapeHtml(book.id)}">წიგნის გაზიარება ↗</button>
-        ${book.seriesName ? `<button class="secondary-btn" type="button" data-open-series="${escapeHtml(book.seriesName)}">სერიის ყველა წიგნი</button>` : ""}
+        ${bookDetailVisibility.series && book.seriesName ? `<button class="secondary-btn" type="button" data-open-series="${escapeHtml(book.seriesName)}">სერიის ყველა წიგნი</button>` : ""}
         ${book.demo ? "" : `<button class="secondary-btn" type="button" data-report-book="${escapeHtml(book.id)}">შეცდომის შეტყობინება</button>`}
       </div>
       ${book.demo ? "" : renderBookPersonalControls(book)}
