@@ -1894,10 +1894,11 @@ function renderMyShelf(){
     </article>`;
   }).join("");
 }
-async function openMyShelfDialog(){
+async function openMyShelfDialog(status = "want_to_read"){
   if(!currentUser){openAccountDialog();return;}
+  if(!["want_to_read","reading","read"].includes(status))status="want_to_read";
   if(!personalLibraryReady)await loadPersonalLibrary();
-  currentShelfFilter="want_to_read";renderMyShelf();document.querySelector("#myShelfDialog").showModal();
+  currentShelfFilter=status;renderMyShelf();document.querySelector("#myShelfDialog").showModal();
 }
 
 async function refreshCurrentUser(user) {
@@ -2074,9 +2075,9 @@ function renderAccountPersonalSummary() {
     ["read",readCount,"წაკითხული"],
     ["reading",readingCount,"მიმდინარე"]
   ].map(([key,count,label]) => `
-    <div class="account-stat account-stat-${key}">
+    <button class="account-stat account-stat-${key}" type="button" data-account-shelf="${key}" aria-label="${label} წიგნების ნახვა">
       <strong>${count}</strong><span>${label}</span>
-    </div>`).join("");
+    </button>`).join("");
 }
 
 function saveAccountProfile(event) {
@@ -4759,6 +4760,10 @@ document.querySelector("#userLoginForm").addEventListener("submit", submitUserLo
 document.querySelector("#userRegisterButton").addEventListener("click", openUserRegistrationDialog);
 document.querySelector("#userLogoutSidebar").addEventListener("click", logoutUser);
 document.querySelector("#accountProfileForm").addEventListener("submit", saveAccountProfile);
+document.querySelector("#accountPersonalStats").addEventListener("click", event => {
+  const button = event.target.closest("[data-account-shelf]");
+  if (button) void openMyShelfDialog(button.dataset.accountShelf);
+});
 document.querySelector("#accountProfileForm").addEventListener("change",event=>{
   const photoInput=event.target.closest('input[name="avatar"]');
   if(!photoInput)return;
