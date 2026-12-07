@@ -130,6 +130,17 @@ function escapeHtml(value = "") {
   }[ch]));
 }
 
+function normalizeBookFormat(format, filePath) {
+  const pathOnly = String(filePath || "").split(/[?#]/, 1)[0];
+  const pathExtension = pathOnly.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase() || "";
+  if (pathExtension === "PDF" || pathExtension === "EPUB") return pathExtension;
+
+  const normalized = String(format || "").trim().toUpperCase();
+  if (normalized.includes("EPUB")) return "EPUB";
+  if (normalized.includes("PDF")) return "PDF";
+  return normalized || "PDF";
+}
+
 function mapBook(row) {
   const coverUrl = row.cover_path
     ? db.storage.from("book-covers").getPublicUrl(row.cover_path).data.publicUrl
@@ -141,7 +152,7 @@ function mapBook(row) {
     isbn: row.isbn || "", language: row.language || "", metadataSource: row.metadata_source || "",
     metadataSourceUrl: row.metadata_source_url || "", metadataCoverUrl: row.cover_url || "",
     seriesName: row.series_name || "", seriesNumber: row.series_number ?? "",
-    pageCount: row.page_count ?? "", format: row.file_format || "PDF",
+    pageCount: row.page_count ?? "", format: normalizeBookFormat(row.file_format, row.file_path),
     filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
@@ -2406,9 +2417,15 @@ async function openReader(book, url) {
   readerView.classList.remove("hidden");
   readerView.scrollIntoView({behavior:"smooth", block:"start"});
   const savedProgress=currentUser?userBookShelves.get(String(book.id)):null;
-  if(currentUser&&!book.demo&&personalLibraryAvailable)await ensureBookOnReadingShelf(book.id);
+  // Personal-shelf updates must never block the actual reader from opening.
+  if(currentUser&&!book.demo&&personalLibraryAvailable) {
+    void ensureBookOnReadingShelf(book.id).catch(error => {
+      console.warn("Could not update the personal reading shelf:", error);
+    });
+  }
   title.textContent = book.title || "წიგნი";
-  mode.textContent = previewEnabled ? "5-გვერდიანი გადახედვა" : "სრული ონლაინ წაკითხვა";
+  const readerFormat = normalizeBookFormat(book.format, book.filePath);
+  mode.textContent = (readerFormat === "EPUB" ? "EPUB" : "PDF") + (previewEnabled ? " · 5-გვერდიანი გადახედვა" : " · სრული ონლაინ წაკითხვა");
   status.textContent = "წიგნი იტვირთება...";
   status.classList.remove("hidden", "error");
   pdfReader.classList.add("hidden");
@@ -2421,7 +2438,7 @@ async function openReader(book, url) {
   document.querySelector("#readerBack").disabled = false;
 
   try {
-    if (book.format === "PDF") {
+    if (readerFormat === "PDF") {
       if (!window.pdfjsLib) throw new Error("PDF მკითხველის ჩატვირთვა ვერ მოხერხდა.");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -2441,7 +2458,7 @@ async function openReader(book, url) {
       return;
     }
 
-    if (book.format === "EPUB") {
+    if (readerFormat === "EPUB") {
       if (typeof window.ePub !== "function") throw new Error("EPUB მკითხველის ჩატვირთვა ვერ მოხერხდა.");
       const epubBook = window.ePub(url);
       const rendition = epubBook.renderTo("epubViewer", {
@@ -2505,7 +2522,7 @@ async function openReader(book, url) {
       return;
     }
 
-    throw new Error("ამ წიგნის ფორმატი არ არის მხარდაჭერილი.");
+    throw new Error("წიგნის ფორმატი ვერ განისაზღვრა. ადმინ პანელში გადაამოწმე ფაილი — მხარდაჭერილია PDF და EPUB.");
   } catch (error) {
     console.error("Reader error:", error);
     status.textContent = error.message || "წიგნის გახსნა ვერ მოხერხდა.";
