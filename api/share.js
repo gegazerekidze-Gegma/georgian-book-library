@@ -114,7 +114,6 @@ module.exports = async function handler(req, res) {
       const response = await fetch(query.toString(), {
         headers: {
           apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: "Bearer " + SUPABASE_PUBLISHABLE_KEY,
           Accept: "application/json"
         },
         signal: AbortSignal.timeout(7000)
