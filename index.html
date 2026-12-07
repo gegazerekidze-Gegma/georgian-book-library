@@ -53,8 +53,9 @@
     <a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
     
     <div class="topbar-actions">
-      <a class="community-nav-link" id="communityLink" data-home-panel="community-link" data-home-panel-label="მკითხველების სივრცის ბმული" data-home-panel-description="ზედა მენიუში საზოგადოების გვერდზე გადასვლის ბმული." href="/?community=1">♧ მკითხველების სივრცე</a>
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
+      <button class="community-nav-link favorite-authors-nav-link hidden" id="favoriteAuthorsOpen" type="button" aria-label="რჩეული ავტორები">♡ რჩეული ავტორები</button>
+      <a class="community-nav-link" id="communityLink" data-home-panel="community-link" data-home-panel-label="მკითხველების სივრცის ბმული" data-home-panel-description="ზედა მენიუში საზოგადოების გვერდზე გადასვლის ბმული." href="/?community=1">♧ მკითხველების სივრცე</a>
       <button class="outline-btn hidden" id="adminOpen">⚙ ადმინ პანელი</button>
       <button class="outline-btn hidden" id="adminBackToSite" type="button">← საიტზე დაბრუნება</button>
     </div>
@@ -256,9 +257,6 @@
                   <div class="account-stat"><strong>—</strong><span>წაკითხული</span></div>
                 </div>
               </details>
-              <div class="account-personal-quicklinks">
-                <button class="secondary-btn" type="button" data-account-open-favorites>რჩეული ავტორები ↗</button>
-              </div>
               <button class="secondary-btn account-sidebar-physical-books hidden" id="physicalBooksQuickOpen" type="button">ჩემი ფიზიკური წიგნები</button>
               <button class="secondary-btn account-sidebar-logout" id="userLogoutSidebar" type="button">გასვლა</button>
             </section>
