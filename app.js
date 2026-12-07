@@ -1078,7 +1078,7 @@ async function deleteCollection(id) {
 
 function getAuthorPhotoData(imagePath) {
   const raw = String(imagePath || "").trim();
-  if (!raw) return {storagePath:"",sourceUrl:"",title:"",artist:"",license:"",licenseUrl:""};
+  if (!raw) return {storagePath:"",sourceUrl:"",title:"",artist:"",license:"",licenseUrl:"",attributionRequired:null};
   if (raw.startsWith("{")) {
     try {
       const parsed = JSON.parse(raw);
@@ -1089,12 +1089,21 @@ function getAuthorPhotoData(imagePath) {
           title:String(parsed.title || ""),
           artist:String(parsed.artist || ""),
           license:String(parsed.license || ""),
-          licenseUrl:String(parsed.licenseUrl || "")
+          licenseUrl:String(parsed.licenseUrl || ""),
+          attributionRequired:typeof parsed.attributionRequired === "boolean" ? parsed.attributionRequired : null
         };
       }
     } catch (_) {}
   }
-  return {storagePath:raw,sourceUrl:"",title:"",artist:"",license:"",licenseUrl:""};
+  return {storagePath:raw,sourceUrl:"",title:"",artist:"",license:"",licenseUrl:"",attributionRequired:null};
+}
+
+function isAuthorPhotoAttributionRequired(photoData) {
+  if (typeof photoData?.attributionRequired === "boolean") return photoData.attributionRequired;
+  const license = String(photoData?.license || "").toLocaleLowerCase();
+  if (/public\s*domain|cc0|pdm|public domain mark/.test(license)) return false;
+  if (/cc[\s-]?by|creative commons attribution|gfdl|free art license|art libre/.test(license)) return true;
+  return Boolean(photoData?.sourceUrl && photoData?.license);
 }
 
 async function loadAuthorProfile(authorName) {
@@ -1147,13 +1156,11 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
   const photoMarkup = imageUrl
     ? '<img class="author-page-photo" src="' + escapeHtml(imageUrl) + '" alt="' + escapeHtml(name) + '">'
     : '<div class="author-page-monogram" aria-hidden="true">' + escapeHtml(name.charAt(0).toLocaleUpperCase("ka")) + '</div>';
-  const photoCreditMarkup = imageUrl && photoData.sourceUrl
-    ? '<div class="author-page-photo-credit">ფოტო: <a href="' + escapeHtml(photoData.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' +
-      escapeHtml(photoData.title || "Wikimedia Commons") + ' ↗</a>' +
-      (photoData.artist ? ' · ავტორი: ' + escapeHtml(photoData.artist) : '') +
-      (photoData.license ? ' · ლიცენზია: ' + (photoData.licenseUrl
-        ? '<a href="' + escapeHtml(photoData.licenseUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(photoData.license) + '</a>'
-        : escapeHtml(photoData.license)) : '') +
+  const photoCreditMarkup = imageUrl && photoData.sourceUrl && isAuthorPhotoAttributionRequired(photoData)
+    ? '<div class="author-page-photo-credit"><span>ფოტოს ავტორობა:</span> ' +
+      escapeHtml(String(photoData.artist || "ავტორი მითითებული არ არის").replace(/\\s*\\[\\d+\\]\\s*/g, " ").replace(/\\s+/g, " ").trim()) +
+      ' · <a href="' + escapeHtml(photoData.sourceUrl) + '" target="_blank" rel="noopener noreferrer">წყარო ↗</a>' +
+      (photoData.license ? ' · <a href="' + escapeHtml(photoData.licenseUrl || photoData.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(photoData.license) + '</a>' : '') +
       '</div>'
     : "";
   const genres = [...new Set(authorBooks.map(book => String(book.genre || "").trim()).filter(Boolean))]
@@ -1318,6 +1325,9 @@ async function fetchWikimediaAuthorPhotos(query) {
     const artist = cleanCommonsMetadata(metadata.Artist?.value || metadata.Credit?.value || "");
     const license = cleanCommonsMetadata(metadata.LicenseShortName?.value || "");
     const licenseUrl = String(metadata.LicenseUrl?.value || "").trim();
+    const attributionValue = cleanCommonsMetadata(metadata.AttributionRequired?.value || "").toLocaleLowerCase();
+    const attributionRequired = ["true","yes","required","1"].includes(attributionValue) ||
+      /cc[\\s-]?by|creative commons attribution|gfdl|free art license|art libre/i.test(license);
     const description = cleanCommonsMetadata(metadata.ImageDescription?.value || "");
     return {
       title:String(page.title || "").replace(/^File:/i, ""),
@@ -1326,6 +1336,7 @@ async function fetchWikimediaAuthorPhotos(query) {
       artist,
       license:license || "ლიცენზია მითითებული არ არის",
       licenseUrl,
+      attributionRequired,
       description,
       mime:String(info.thumbmime || info.mime || "image/jpeg")
     };
@@ -1656,7 +1667,8 @@ async function saveAuthorProfile(event) {
             title:authorSelectedPhotoSource.title,
             artist:authorSelectedPhotoSource.artist,
             license:authorSelectedPhotoSource.license,
-            licenseUrl:authorSelectedPhotoSource.licenseUrl
+            licenseUrl:authorSelectedPhotoSource.licenseUrl,
+            attributionRequired:authorSelectedPhotoSource.attributionRequired === true
           })
         : uploadedPath;
     }
