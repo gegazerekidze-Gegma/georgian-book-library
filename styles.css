@@ -6516,3 +6516,126 @@ html.community-route main{min-height:calc(100vh - 82px)}
     justify-content: center;
   }
 }
+
+
+/* Wikimedia Commons author photo search. */
+.author-photo-search {
+  display: grid;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid rgba(161,141,101,.22);
+  border-radius: 8px;
+  background: rgba(12,14,18,.48);
+}
+.author-photo-search-heading {
+  display: grid;
+  gap: 4px;
+}
+.author-photo-search-heading strong {
+  color: #e7dfd7;
+  font-size: 11px;
+}
+.author-photo-search-heading span {
+  color: #a9a1ac;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.author-photo-search-button {
+  justify-self: start;
+}
+.author-photo-search-results {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+.author-photo-search-empty {
+  grid-column: 1/-1;
+  margin: 0;
+  color: #aaa2ad;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.author-photo-result {
+  display: grid;
+  grid-template-columns: 82px minmax(0,1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(161,141,101,.18);
+  border-radius: 7px;
+  background: rgba(9,11,15,.62);
+}
+.author-photo-result-image {
+  display: block;
+  width: 82px;
+  height: 100px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #20232a;
+}
+.author-photo-result-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.author-photo-result-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.author-photo-result-copy strong {
+  color: #eee8df;
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.author-photo-result-copy small {
+  color: #aaa2ad;
+  font-size: 8px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.author-photo-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+.author-photo-result-actions a {
+  color: #c9d99a;
+  font-size: 8px;
+}
+.author-photo-result-actions button {
+  padding: 7px 8px;
+  font-size: 8px;
+}
+.author-page-photo-credit {
+  margin: -5px 0 16px;
+  color: #928b98;
+  font-size: 8px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.author-page-photo-credit a {
+  color: #c8d89a;
+}
+@media (max-width: 700px) {
+  .author-photo-search-results {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+@media (max-width: 430px) {
+  .author-photo-result {
+    grid-template-columns: 72px minmax(0,1fr);
+  }
+  .author-photo-result-image {
+    width: 72px;
+    height: 90px;
+  }
+  .author-photo-search-button {
+    width: 100%;
+    justify-content: center;
+  }
+}
