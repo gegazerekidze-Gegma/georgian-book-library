@@ -4673,6 +4673,8 @@ async function uploadBook(event) {
   const fd = new FormData(form);
   const file = fd.get("file");
   const coverFile = fd.get("cover");
+  const coverUrl = String(fd.get("coverUrl") || "").trim();
+  const hasCoverFile = coverFile instanceof File && coverFile.size > 0;
   const title = String(fd.get("title") || "").trim();
   const author = String(fd.get("author") || "").trim();
   const year = String(fd.get("year") || "").trim();
@@ -4695,6 +4697,17 @@ async function uploadBook(event) {
   }
   if (!perBookReadingSettingAvailable) {
     return alert("ახალი წიგნის დაშვების პარამეტრებისთვის ჯერ Supabase SQL მიგრაცია უნდა გაუშვა.");
+  }
+  if (coverUrl && !hasCoverFile) {
+    try {
+      const parsedCoverUrl = new URL(coverUrl);
+      if (!["http:", "https:"].includes(parsedCoverUrl.protocol)) throw new Error("invalid protocol");
+    } catch {
+      return alert("პოსტერის ლინკი უნდა იწყებოდეს http:// ან https://-ით და იყოს სწორი ბმული.");
+    }
+    if (!bookMetadataColumnsAvailable) {
+      return alert("პოსტერის ლინკის შესანახად ჯერ წიგნის მეტამონაცემების SQL მიგრაცია უნდა გაუშვა.");
+    }
   }
   const allowOnlineReading = fd.get("onlineReadingEnabled") === "on";
   const allowDownload = fd.get("downloadEnabled") === "on";
@@ -4739,7 +4752,7 @@ async function uploadBook(event) {
         language:String(fd.get("language") || "").trim() || null,
         metadata_source:String(fd.get("metadataSource") || "").trim() || null,
         metadata_source_url:String(fd.get("metadataSourceUrl") || "").trim() || null,
-        cover_url:coverPath ? null : (String(fd.get("coverUrl") || "").trim() || null)
+        cover_url:coverPath ? null : (coverUrl || null)
       } : {}),
       ...(bookSeriesColumnsAvailable ? {
         series_name:seriesName || null,
