@@ -50,12 +50,6 @@
   <header class="topbar">
     <a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
     
-    <div class="topbar-discovery-tools">
-      <button class="discovery-topbar-button" id="discoveryToggle" type="button" aria-controls="discoveryHub" aria-label="წიგნების აღმოჩენის გვერდის გახსნა">
-        <span class="discovery-topbar-star" aria-hidden="true">✦</span>
-        <span class="discovery-topbar-copy"><strong>წიგნების აღმოჩენა</strong><small>იპოვე ახალი წიგნი</small></span>
-      </button>
-    </div>
     <div class="topbar-actions">
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
       <button class="outline-btn hidden" id="adminOpen">⚙ ადმინ პანელი</button>
@@ -257,6 +251,17 @@
           </div>
 
           <div class="catalog-sidebars" id="catalogRightSidebar">
+            <aside class="latest-books-sidebar discovery-entry-panel" id="discoveryEntryPanel" aria-labelledby="discoveryEntryHeading">
+              <div class="latest-books-heading">
+                <div class="eyebrow">GegaEbooks · აღმოჩენა</div>
+                <h2 id="discoveryEntryHeading">იპოვე წიგნი განწყობით</h2>
+                <p class="discovery-entry-copy">აირჩიე განწყობა და აღმოაჩინე შენი შემდეგი წიგნი.</p>
+              </div>
+              <button class="discovery-entry-button" id="discoveryToggle" type="button" aria-controls="discoveryHub">
+                <span><span class="discovery-entry-star" aria-hidden="true">✦</span> განწყობის არჩევა</span>
+                <span class="discovery-entry-arrow" aria-hidden="true">↗</span>
+              </button>
+            </aside>
             <aside class="latest-books-sidebar collections-sidebar hidden" id="collectionsSection" aria-labelledby="collectionsHeading">
               <div class="latest-books-heading">
                 <div class="eyebrow">GegaEbooks-ის არჩევანი</div>
