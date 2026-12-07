@@ -355,7 +355,6 @@
       ["გამომცემლობა", book.publisher],
       ["გამოცემის ენა", book.language],
       ["სერია", book.series_name ? book.series_name + (book.series_number ? " · წიგნი №" + book.series_number : "") : ""],
-      ["სტატუსი", STATUS_LABELS[book.status] || book.status],
       ["ფიზიკური მდგომარეობა", CONDITION_LABELS[book.condition] || book.condition],
       ["თაროს / შენახვის ადგილი", book.shelf_location]
     ].filter(([,value]) => value !== null && value !== undefined && String(value).trim() !== "");
