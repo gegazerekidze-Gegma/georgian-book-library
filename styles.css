@@ -6909,3 +6909,96 @@ html.site-maintenance-active body > #maintenanceScreen {
   margin-top: 14px;
   line-height: 1.6;
 }
+
+
+/* Automatic reader ranks, calculated from completed books in the personal shelf. */
+.account-reader-rank {
+  margin: 11px 0 4px;
+}
+.account-reader-rank-card {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid rgba(189,202,134,.28);
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse at 0 0,rgba(198,243,106,.09),transparent 58%),
+    linear-gradient(145deg,rgba(29,31,29,.92),rgba(14,16,20,.94));
+}
+.account-reader-rank-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.account-reader-rank-emblem {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(198,243,106,.45);
+  border-radius: 11px;
+  background: rgba(198,243,106,.09);
+  color: #dceba8;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.account-reader-rank-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.account-reader-rank-eyebrow {
+  color: #a8b77a;
+  font-size: 8px;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+.account-reader-rank-copy strong {
+  color: #f0eadd;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.account-reader-rank-copy p {
+  margin: 0;
+  color: #aaa4aa;
+  font-size: 9px;
+  line-height: 1.55;
+}
+.account-reader-rank-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255,255,255,.09);
+}
+.account-reader-rank-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg,#879d59,#c6f36a);
+  transition: width .25s ease;
+}
+.account-reader-rank-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  color: #a9a3a9;
+  font-size: 8px;
+  line-height: 1.5;
+}
+.account-reader-rank-footer span:last-child {
+  color: #d3d6b2;
+  text-align: right;
+}
+.account-reader-rank-level-5 .account-reader-rank-emblem {
+  border-color: rgba(223,188,117,.6);
+  background: rgba(223,188,117,.12);
+  color: #e8c987;
+}
+.account-reader-rank-level-5 .account-reader-rank-progress span {
+  background: linear-gradient(90deg,#a27b43,#e8c987);
+}
