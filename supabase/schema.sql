@@ -91,6 +91,7 @@ create table if not exists public.site_settings (
   online_reading_enabled boolean not null default true,
   preview_enabled boolean not null default false,
   authors_panel_enabled boolean not null default true,
+  active_skin text not null default 'classic' check (active_skin in ('classic','library')),
   updated_at timestamptz not null default now()
 );
 
@@ -101,6 +102,19 @@ alter table public.site_settings
   add column if not exists preview_enabled boolean not null default false;
 alter table public.site_settings
   add column if not exists authors_panel_enabled boolean not null default true;
+alter table public.site_settings
+  add column if not exists active_skin text not null default 'classic';
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'site_settings_active_skin_check'
+      and conrelid = 'public.site_settings'::regclass
+  ) then
+    alter table public.site_settings
+      add constraint site_settings_active_skin_check check (active_skin in ('classic','library'));
+  end if;
+end $;
 
 insert into public.site_settings (id, downloads_enabled, online_reading_enabled)
 values (true, true, true)
