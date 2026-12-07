@@ -4573,6 +4573,61 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void syncUserActivity();
 });
 
+
+/* Pin catalog side panels to the viewport after they reach the top edge.
+   Keep both panels in their original DOM/grid position; never reparent them. */
+const catalogFixedSidebarStates = new Map();
+const catalogFixedSidebarTop = 98;
+
+function restoreCatalogFixedSidebar(panel) {
+  if (!panel || !catalogFixedSidebarStates.has(panel)) return;
+  panel.classList.remove("catalog-sidebar-fixed");
+  panel.style.removeProperty("--catalog-sidebar-left");
+  panel.style.removeProperty("--catalog-sidebar-width");
+  catalogFixedSidebarStates.delete(panel);
+}
+
+function updateCatalogFixedSidebars(forceReset = false) {
+  const browse = document.querySelector("#catalogBrowse");
+  const panels = [
+    document.querySelector("#accountSidebar"),
+    document.querySelector("#catalogRightSidebar")
+  ].filter(Boolean);
+
+  const disabled = window.innerWidth <= 1100 || !browse || browse.classList.contains("hidden");
+  if (forceReset || disabled) panels.forEach(restoreCatalogFixedSidebar);
+  if (disabled) return;
+
+  panels.forEach(panel => {
+    const state = catalogFixedSidebarStates.get(panel);
+    if (state) {
+      if (window.scrollY < state.threshold - 2) restoreCatalogFixedSidebar(panel);
+      return;
+    }
+
+    const rect = panel.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const threshold = Math.round(rect.top + window.scrollY - catalogFixedSidebarTop);
+    if (window.scrollY < threshold) return;
+
+    panel.style.setProperty("--catalog-sidebar-left", Math.round(rect.left) + "px");
+    panel.style.setProperty("--catalog-sidebar-width", Math.round(rect.width) + "px");
+    panel.classList.add("catalog-sidebar-fixed");
+    catalogFixedSidebarStates.set(panel, {threshold});
+  });
+}
+
+window.addEventListener("scroll", () => updateCatalogFixedSidebars(), {passive: true});
+window.addEventListener("resize", () => updateCatalogFixedSidebars(true), {passive: true});
+window.addEventListener("load", () => updateCatalogFixedSidebars(true), {once: true});
+
+const catalogBrowseForSidebarObserver = document.querySelector("#catalogBrowse");
+if (catalogBrowseForSidebarObserver && "MutationObserver" in window) {
+  new MutationObserver(() => updateCatalogFixedSidebars())
+    .observe(catalogBrowseForSidebarObserver, {attributes: true, attributeFilter: ["class"]});
+}
+
 if (configured) {
   // Supabase emits INITIAL_SESSION once on subscription. Use it as the single
   // source of truth on refresh instead of racing it against a parallel getSession().
