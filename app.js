@@ -4857,8 +4857,8 @@ document.querySelector("#editTranslateBookDescription").addEventListener("click"
 document.querySelector("#adminBookEditCancel").addEventListener("click", () => closeAdminBookEditor());
 document.querySelector("#adminBookEditCancelBottom").addEventListener("click", () => closeAdminBookEditor());
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
-document.querySelector("#myShelfOpen").addEventListener("click",openMyShelfDialog);
-document.querySelector("#favoriteAuthorsOpen").addEventListener("click",openFavoriteAuthorsPage);
+document.querySelector("#myShelfOpen")?.addEventListener("click",openMyShelfDialog);
+document.querySelector("#favoriteAuthorsOpen")?.addEventListener("click",openFavoriteAuthorsPage);
 document.querySelector("#favoriteAuthorsList").addEventListener("click",event=>{
   const button=event.target.closest("[data-toggle-favorite-author]");
   if(button)void toggleFavoriteAuthor(button.dataset.toggleFavoriteAuthor);
