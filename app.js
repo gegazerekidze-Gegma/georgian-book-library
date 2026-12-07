@@ -4573,6 +4573,46 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void syncUserActivity();
 });
 
+function updateCatalogSidebarPinning() {
+  const columns = document.querySelector("#catalogBrowse > .catalog-columns");
+  const account = document.querySelector("#accountSidebar");
+  const rightPanel = document.querySelector("#catalogBrowse > .catalog-columns > .catalog-sidebars");
+  if (!columns || !account || !rightPanel) return;
+
+  const panels = [account, rightPanel];
+  if (window.innerWidth <= 1100) {
+    panels.forEach(panel => {
+      panel.classList.remove("catalog-sidebar-pinned");
+      panel.style.removeProperty("left");
+      panel.style.removeProperty("width");
+    });
+    return;
+  }
+
+  // Pin only after the side panels naturally reach the sticky top offset.
+  const naturalTop = account.getBoundingClientRect().top + window.scrollY;
+  const shouldPin = window.scrollY + 98 >= naturalTop;
+  if (!shouldPin) {
+    panels.forEach(panel => {
+      panel.classList.remove("catalog-sidebar-pinned");
+      panel.style.removeProperty("left");
+      panel.style.removeProperty("width");
+    });
+    return;
+  }
+
+  panels.forEach(panel => {
+    if (panel.classList.contains("catalog-sidebar-pinned")) return;
+    const bounds = panel.getBoundingClientRect();
+    panel.style.left = Math.round(bounds.left) + "px";
+    panel.style.width = Math.round(bounds.width) + "px";
+    panel.classList.add("catalog-sidebar-pinned");
+  });
+}
+
+window.addEventListener("scroll", updateCatalogSidebarPinning, {passive:true});
+window.addEventListener("resize", updateCatalogSidebarPinning, {passive:true});
+
 if (configured) {
   // Supabase emits INITIAL_SESSION once on subscription. Use it as the single
   // source of truth on refresh instead of racing it against a parallel getSession().
@@ -4605,3 +4645,5 @@ if (!configured) {
   });
   loadSettings().catch(console.error);
 }
+// Apply pinning after the initial layout has been painted.
+window.setTimeout(updateCatalogSidebarPinning, 0);
