@@ -67,9 +67,16 @@ Deno.serve(async (req) => {
     // Book-reading entitlements apply to administrators too. Website administration
     // remains governed separately by admin_users and the manage-users function.
     const { data: requesterAccess, error: accessError } = await admin.from("user_access")
-      .select("online_reading_enabled, download_enabled")
+      .select("online_reading_enabled, download_enabled, is_blocked, blocked_until")
       .eq("user_id", requesterId).maybeSingle();
     if (accessError) throw accessError;
+    const activeBlock = requesterAccess?.is_blocked === true &&
+      (!requesterAccess.blocked_until || Date.parse(requesterAccess.blocked_until) > Date.now());
+    if (activeBlock) {
+      return new Response(JSON.stringify({ error: "Your account is temporarily blocked" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
 
     const { data: adminRecord, error: adminRecordError } = await admin.from("admin_users")
       .select("user_id")
