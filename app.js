@@ -4580,33 +4580,23 @@ document.addEventListener("visibilitychange", () => {
    The panels remain in their original DOM/grid cells; no scroll-threshold jump is used. */
 
 /* Keep both catalog sidebars fixed at their exact opening positions while the catalog is on screen. */
-/* Fix all three catalog columns at their opening positions.
-   The central toolbar/results keep invisible grid placeholders so page layout stays intact. */
+/* Keep only the two sidebars fixed at the positions where the catalog opens.
+   The central toolbar and book list remain in normal page flow. */
 const catalogFixedPanelStates = new Map();
 
 function getCatalogFixedPanels() {
   return [
     document.querySelector("#accountSidebar"),
-    document.querySelector(".catalog-toolbar"),
-    document.querySelector(".catalog-results"),
     document.querySelector("#catalogRightSidebar")
   ].filter(Boolean);
 }
 
 function restoreCatalogFixedPanel(panel) {
   if (!panel || !catalogFixedPanelStates.has(panel)) return;
-  const state = catalogFixedPanelStates.get(panel);
-
   panel.classList.remove("catalog-panel-fixed", "catalog-panel-outside");
   panel.style.removeProperty("--catalog-panel-left");
   panel.style.removeProperty("--catalog-panel-top");
   panel.style.removeProperty("--catalog-panel-width");
-
-  if (state.placeholder?.parentNode) {
-    state.placeholder.parentNode.insertBefore(panel, state.placeholder);
-    state.placeholder.remove();
-  }
-
   catalogFixedPanelStates.delete(panel);
 }
 
@@ -4639,44 +4629,14 @@ function pinCatalogPanelsAtOpeningPositions() {
     const rect = panel.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const state = {
-      left: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height,
-      placeholder: null
-    };
-
-    // Preserve the middle column's grid space while its visible panels become fixed.
-    if (panel.matches(".catalog-toolbar, .catalog-results")) {
-      const computed = window.getComputedStyle(panel);
-      const placeholder = document.createElement("div");
-      placeholder.className = "catalog-panel-placeholder";
-      placeholder.setAttribute("aria-hidden", "true");
-      Object.assign(placeholder.style, {
-        display: "block",
-        width: Math.round(rect.width) + "px",
-        height: Math.round(rect.height) + "px",
-        minHeight: Math.round(rect.height) + "px",
-        marginTop: computed.marginTop,
-        marginBottom: computed.marginBottom,
-        gridColumn: computed.gridColumn,
-        gridRow: computed.gridRow,
-        alignSelf: computed.alignSelf,
-        justifySelf: computed.justifySelf,
-        boxSizing: "border-box",
-        visibility: "hidden",
-        pointerEvents: "none"
-      });
-      panel.parentNode.insertBefore(placeholder, panel);
-      state.placeholder = placeholder;
-    }
-
     panel.style.setProperty("--catalog-panel-left", Math.round(rect.left) + "px");
     panel.style.setProperty("--catalog-panel-top", Math.round(rect.top) + "px");
     panel.style.setProperty("--catalog-panel-width", Math.round(rect.width) + "px");
     panel.classList.add("catalog-panel-fixed");
-    catalogFixedPanelStates.set(panel, state);
+    catalogFixedPanelStates.set(panel, {
+      top: rect.top,
+      height: rect.height
+    });
   });
 
   updateCatalogFixedPanelVisibility();
@@ -4698,23 +4658,10 @@ window.addEventListener("resize", refreshCatalogFixedPanels, {passive: true});
 const catalogRightPanelForObserver = document.querySelector("#catalogRightSidebar");
 if (catalogRightPanelForObserver && "MutationObserver" in window) {
   new MutationObserver(() => {
-    if (catalogFixedPanelStates.size < 4) {
+    if (catalogFixedPanelStates.size < 2) {
       requestAnimationFrame(pinCatalogPanelsAtOpeningPositions);
     }
   }).observe(catalogRightPanelForObserver, {childList: true, subtree: true});
-}
-
-const catalogResultsForObserver = document.querySelector(".catalog-results");
-if (catalogResultsForObserver && "MutationObserver" in window) {
-  let catalogResultsRefreshQueued = false;
-  new MutationObserver(() => {
-    if (!catalogFixedPanelStates.has(catalogResultsForObserver) || catalogResultsRefreshQueued) return;
-    catalogResultsRefreshQueued = true;
-    requestAnimationFrame(() => {
-      catalogResultsRefreshQueued = false;
-      refreshCatalogFixedPanels();
-    });
-  }).observe(catalogResultsForObserver, {childList: true, subtree: true});
 }
 
 const catalogBrowseForFixedPanelObserver = document.querySelector("#catalogBrowse");
