@@ -2923,7 +2923,6 @@ async function openBook(id) {
       : (book.year ? `<div class="book-detail-meta-item"><span>გამოცემის წელი</span><b>${escapeHtml(book.year)}</b></div>` : ""),
     book.publisher ? `<div class="book-detail-meta-item"><span>გამომცემლობა</span><b>${escapeHtml(book.publisher)}</b></div>` : "",
     book.pageCount ? `<div class="book-detail-meta-item"><span>გვერდების რაოდენობა</span><b>${escapeHtml(book.pageCount)}</b></div>` : "",
-    book.isbn ? `<div class="book-detail-meta-item"><span>ISBN</span><b>${escapeHtml(book.isbn)}</b></div>` : "",
     book.language ? `<div class="book-detail-meta-item"><span>გამოცემის ენა</span><b>${escapeHtml(book.language)}</b></div>` : "",
     book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
