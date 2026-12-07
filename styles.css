@@ -4644,7 +4644,7 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   box-sizing: border-box;
 }
 .catalog-toolbar > .filters {
-  margin-top: 0 !important;
+  margin-top: 20px !important;
 }
 #catalogBrowse > .catalog-columns {
   grid-template-rows: auto 1fr;
