@@ -5034,6 +5034,26 @@ document.querySelector("#discoveryToggle").addEventListener("click", () => {
 document.querySelector("#discoveryClose").addEventListener("click", () => {
   window.location.assign("/");
 });
+document.addEventListener("error", event => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || !image.classList.contains("book-poster")) return;
+  const hub = image.closest("#discoveryHub");
+  if (!hub) return;
+  const coverElement = image.closest(".cover");
+  if (!coverElement || coverElement.classList.contains("cover-image-failed")) return;
+  const title = String(image.alt || "").replace(/^ყდა:\\s*/, "").trim();
+  image.remove();
+  coverElement.classList.add("cover-image-failed");
+  const symbol = document.createElement("span");
+  symbol.className = "cover-symbol";
+  symbol.setAttribute("aria-hidden", "true");
+  symbol.textContent = "✦";
+  const titleElement = document.createElement("span");
+  titleElement.className = "cover-title";
+  titleElement.textContent = title || "GegaEbooks";
+  coverElement.append(symbol, titleElement);
+}, true);
+
 document.querySelector("#discoveryHub").addEventListener("click",event=>{
   const mood=event.target.closest("[data-discovery-mood]");
   if(mood){activeDiscoveryMood=mood.dataset.discoveryMood;renderDiscoveryHub();return;}
