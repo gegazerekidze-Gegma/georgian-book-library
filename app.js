@@ -1870,10 +1870,23 @@ function renderAccountState() {
     if (!userAccessReady) {
       summary.textContent = isAdmin ? "ადმინისტრატორის ანგარიში · უფლებები იტვირთება..." : "უფლებები იტვირთება...";
     } else {
-      summary.textContent =
-        (isAdmin ? "ადმინისტრატორი · " : "") +
-        "ონლაინ კითხვა: " + (currentUserAccess.onlineReadingEnabled ? "ჩართულია" : "გამორთულია") +
-        " ჩამოტვირთვა: " + (currentUserAccess.downloadEnabled ? "ჩართულია" : "გამორთულია");
+      const onlineReadingStatus = currentUserAccess.onlineReadingEnabled;
+      const downloadStatus = currentUserAccess.downloadEnabled;
+      const statusMarkup = (enabled) => `
+        <strong class="account-permission-status ${enabled ? "is-enabled" : "is-disabled"}">
+          ${enabled ? "ჩართულია" : "გამორთულია"}
+        </strong>`;
+
+      summary.innerHTML = `
+        ${isAdmin ? '<div class="account-permission-role">ადმინისტრატორი</div>' : ""}
+        <div class="account-permission-row">
+          <span>ონლაინ კითხვა:</span>
+          ${statusMarkup(onlineReadingStatus)}
+        </div>
+        <div class="account-permission-row">
+          <span>ჩამოტვირთვა:</span>
+          ${statusMarkup(downloadStatus)}
+        </div>`;
     }
   }
 }
