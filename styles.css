@@ -5271,7 +5271,7 @@ html.site-initializing .site-boot-screen {
 
 /* Match the thematic collections panel to the account panel's desktop height. */
 @media (min-width: 1101px) {
-  .collections-sidebar {
+  #collectionsSection {
     box-sizing: border-box;
     min-height: 391px;
     margin-top: 25px;
