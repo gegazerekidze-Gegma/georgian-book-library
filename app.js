@@ -1954,6 +1954,7 @@ async function refreshCurrentUser(user) {
     } catch (_) {}
 
     renderAccountStateSafely();
+    document.documentElement.classList.remove("account-cached-session", "account-cached-admin");
 
     void syncUserActivity();
     void loadPersonalLibrary();
@@ -1977,6 +1978,7 @@ async function refreshCurrentUser(user) {
   favoriteAuthorsReady = true;
   renderFavoriteAuthorFeed();
   renderAccountStateSafely();
+  document.documentElement.classList.remove("account-cached-session", "account-cached-admin");
 }
 
 async function ensureCurrentUserContext() {
@@ -2517,6 +2519,8 @@ function showAdminWorkspace(user) {
 }
 
 function showAdminLogin(message = "", isError = false) {
+  // Remove the pre-paint cached-session override when the login form is shown.
+  document.documentElement.classList.remove("account-cached-session", "account-cached-admin");
   document.querySelector("#adminChecking").classList.add("hidden");
   document.querySelector("#adminWorkspace").classList.add("hidden");
   document.querySelector("#adminLogin").classList.remove("hidden");
