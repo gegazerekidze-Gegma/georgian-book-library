@@ -4814,10 +4814,10 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   }
 }
 
-/* Align the right-hand sidebar with the first row of book covers. */
+/* Keep the thematic collections panel closer to the first row of book covers. */
 @media (min-width: 761px) {
   .catalog-sidebars {
-    margin-top: 45px;
+    margin-top: 20px;
   }
 }
 @media (max-width: 760px) {
