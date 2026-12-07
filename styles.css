@@ -1696,6 +1696,7 @@ body.admin-page-mode .topbar nav,
 body.admin-page-mode .topbar-search,
 body.admin-page-mode #myShelfOpen,
 body.admin-page-mode #userAccountOpen,
+body.admin-page-mode #favoriteAuthorsOpen,
 body.admin-page-mode #adminOpen{display:none!important}
 body.admin-page-mode .topbar{justify-content:space-between}
 body.admin-page-mode .topbar-actions{display:flex;align-items:center;gap:10px}
@@ -2125,6 +2126,7 @@ html.admin-route-pending body .topbar nav,
 html.admin-route-pending body .topbar-search,
 html.admin-route-pending body #myShelfOpen,
 html.admin-route-pending body #userAccountOpen,
+html.admin-route-pending body #favoriteAuthorsOpen,
 html.admin-route-pending body #adminOpen {
   display: none !important;
 }
