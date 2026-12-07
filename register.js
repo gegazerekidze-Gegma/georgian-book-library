@@ -25,29 +25,43 @@
   }
 
   let registrationEnabled = true;
+  let maintenanceEnabled = false;
   const registrationReady = (async () => {
     try {
       const { data, error } = await supabaseClient
         .from("site_settings")
-        .select("registration_enabled")
+        .select("registration_enabled, maintenance_mode")
         .eq("id", true)
         .maybeSingle();
-      if (!error && data) registrationEnabled = data.registration_enabled !== false;
+      if (!error && data) {
+        registrationEnabled = data.registration_enabled !== false;
+        maintenanceEnabled = data.maintenance_mode === true;
+      }
     } catch (_) {
       // The database trigger remains the authoritative guard if this setting is unavailable.
     }
-    if (!registrationEnabled) {
+    if (!registrationEnabled || maintenanceEnabled) {
       form.classList.add("hidden");
       submit.disabled = true;
-      showNotice("ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო.", true);
+      showNotice(
+        maintenanceEnabled
+          ? "საიტი დროებით ტექნიკურ სამუშაოებს გადის. რეგისტრაცია მოგვიანებით იქნება შესაძლებელი."
+          : "ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო.",
+        true
+      );
     }
   })();
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
     await registrationReady;
-    if (!registrationEnabled) {
-      showNotice("ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო.", true);
+    if (!registrationEnabled || maintenanceEnabled) {
+      showNotice(
+        maintenanceEnabled
+          ? "საიტი დროებით ტექნიკურ სამუშაოებს გადის. რეგისტრაცია მოგვიანებით იქნება შესაძლებელი."
+          : "ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო.",
+        true
+      );
       return;
     }
     notice.classList.add("hidden");
@@ -102,7 +116,9 @@
       const detail = String(error?.message || "");
       showNotice(
         detail.includes("REGISTRATION_DISABLED")
-          ? "ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო."
+          ? (maintenanceEnabled
+              ? "საიტი დროებით ტექნიკურ სამუშაოებს გადის. რეგისტრაცია მოგვიანებით იქნება შესაძლებელი."
+              : "ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო.")
           : detail || "რეგისტრაცია ვერ მოხერხდა. სცადე ხელახლა.",
         true
       );
