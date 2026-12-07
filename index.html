@@ -92,7 +92,6 @@
                 <div class="account-profile-identity-copy">
                   <strong id="accountProfileStatus">მკითხველი</strong>
                   <span id="accountProfileDisplayName" class="account-profile-name"></span>
-                  <small id="userSignedInAs" class="account-signed-in-email"></small>
                 </div>
               </div>
               <button class="secondary-btn account-profile-edit-toggle" type="button" data-account-profile-edit>პროფილის რედაქტირება</button>
@@ -138,7 +137,6 @@
               const initial = document.getElementById("accountInitialLoading");
               const loggedOut = document.getElementById("accountLoggedOut");
               const loggedIn = document.getElementById("accountLoggedIn");
-              const email = document.getElementById("userSignedInAs");
               const summary = document.getElementById("userAccessSummary");
               initial?.classList.add("hidden");
 
@@ -150,7 +148,6 @@
 
               loggedOut?.classList.add("hidden");
               loggedIn?.classList.remove("hidden");
-              if (email) email.textContent = boot.email || "მომხმარებელი";
 
               const cached = boot.cached?.userId === boot.userId ? boot.cached : null;
               const profileStatus = document.getElementById("accountProfileStatus");
