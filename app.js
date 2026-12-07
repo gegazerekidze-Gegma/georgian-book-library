@@ -1865,6 +1865,11 @@ function renderAccountState() {
         " · ჩამოტვირთვა: " + (currentUserAccess.downloadEnabled ? "ჩართულია" : "გამორთულია");
     }
   }
+  // Re-assert the left panel lock after account content changes.
+  const accountPanel = document.querySelector("#accountSidebar");
+  if (accountPanel && !catalogFixedSidebarStates.has(accountPanel)) {
+    requestAnimationFrame(pinCatalogSidebarsAtCurrentPosition);
+  }
 }
 
 function openAccountDialog() {
@@ -4586,6 +4591,10 @@ function restoreCatalogFixedSidebar(panel) {
   panel.style.removeProperty("--catalog-sidebar-left");
   panel.style.removeProperty("--catalog-sidebar-top");
   panel.style.removeProperty("--catalog-sidebar-width");
+  if (panel.id === "accountSidebar") {
+    ["position", "top", "left", "width", "margin-top", "max-height", "overflow-y", "z-index"]
+      .forEach(property => panel.style.removeProperty(property));
+  }
   catalogFixedSidebarStates.delete(panel);
 }
 
@@ -4610,6 +4619,19 @@ function pinCatalogSidebarsAtCurrentPosition() {
     panel.style.setProperty("--catalog-sidebar-top", Math.round(rect.top) + "px");
     panel.style.setProperty("--catalog-sidebar-width", Math.round(rect.width) + "px");
     panel.classList.add("catalog-sidebar-fixed");
+
+    // The account panel has extra legacy layout rules. Lock its viewport geometry
+    // with inline !important styles so none of those rules can override the pin.
+    if (panel.id === "accountSidebar") {
+      panel.style.setProperty("position", "fixed", "important");
+      panel.style.setProperty("top", Math.round(rect.top) + "px", "important");
+      panel.style.setProperty("left", Math.round(rect.left) + "px", "important");
+      panel.style.setProperty("width", Math.round(rect.width) + "px", "important");
+      panel.style.setProperty("margin-top", "0", "important");
+      panel.style.setProperty("max-height", "calc(100vh - " + Math.round(rect.top + 18) + "px)", "important");
+      panel.style.setProperty("overflow-y", "auto", "important");
+      panel.style.setProperty("z-index", "40", "important");
+    }
     catalogFixedSidebarStates.set(panel, {left: rect.left, top: rect.top, width: rect.width});
   });
 }
