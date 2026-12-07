@@ -5105,39 +5105,38 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 
 
 
-/* Keep the two catalog side panels fixed at their original dimensions and positions.
-   No inner scrolling or dynamic height changes: hide a panel before it overlaps
-   the next page section. */
+/* Stable catalog sidebars: stay at the top while scrolling through the catalog.
+   Sticky positioning preserves their natural size and creates no inner scroll area. */
 @media (min-width: 1101px) {
-  .catalog-panel-fixed {
-    position: fixed !important;
-    top: var(--catalog-panel-top) !important;
-    left: var(--catalog-panel-left) !important;
-    width: var(--catalog-panel-width) !important;
-    height: auto !important;
-    max-height: none !important;
-    margin-top: 0 !important;
-    overflow: visible !important;
+  #catalogBrowse > .catalog-columns > #accountSidebar,
+  #catalogBrowse > .catalog-columns > #catalogRightSidebar {
+    position: sticky !important;
+    top: 14px !important;
     align-self: start !important;
-    z-index: 2 !important;
-    box-sizing: border-box;
+    height: max-content !important;
+    max-height: none !important;
+    overflow: visible !important;
+    z-index: 3 !important;
   }
 
+  #catalogBrowse > .catalog-columns > #accountSidebar {
+    margin-top: 45px;
+  }
+
+  #catalogBrowse > .catalog-columns > #catalogRightSidebar {
+    margin-top: 0;
+  }
+
+  .catalog-panel-fixed,
   .catalog-panel-outside {
-    visibility: hidden !important;
-    pointer-events: none !important;
-  }
-}
-
-@media (max-width: 1100px) {
-  .catalog-panel-fixed {
-    position: static !important;
-    top: auto !important;
+    position: sticky !important;
+    top: 14px !important;
     left: auto !important;
     width: auto !important;
-    height: auto !important;
+    height: max-content !important;
     max-height: none !important;
     overflow: visible !important;
-    z-index: auto !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
   }
 }
