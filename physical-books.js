@@ -168,7 +168,7 @@
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function getExportDate() {
@@ -195,7 +195,7 @@
       ["სტატუსი","status"],["სტატუსის დასახელება",book => STATUS_LABELS[book.status] || book.status],
       ["ფიზიკური მდგომარეობა","condition"],
       ["მდგომარეობის დასახელება",book => CONDITION_LABELS[book.condition] || book.condition],
-      ["თაროს / შენახვის ადგილი","shelf_location"],["ISBN","isbn"],
+      ["თაროს / შენახვის ადგილი","shelf_location"],
       ["ყდის ბმული","cover_url"],["აღწერა","description"],
       ["პირადი შენიშვნები","notes"],["დამატების თარიღი","created_at"],
       ["განახლების თარიღი","updated_at"],["ID","id"]
