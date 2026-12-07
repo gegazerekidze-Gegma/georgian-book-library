@@ -41,9 +41,6 @@ let perBookReadingSettingAvailable = true;
 let previewEnabled = false;
 let previewSettingAvailable = true;
 let siteSettingsLoaded = false;
-let activeSiteSkin = "classic";
-let selectedSiteSkin = "classic";
-let siteSkinSettingAvailable = false;
 let activeReader = null;
 let readerReturnTarget = "details";
 let readerResizeTimer = null;
@@ -1371,28 +1368,6 @@ function isMissingAuthorsPanelColumn(error) {
 
 let siteSettingsRowAvailable = false;
 
-function applySiteSkin() {
-  const skin = activeSiteSkin === "library" ? "library" : "classic";
-  document.body.dataset.siteSkin = skin;
-  const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.content = skin === "library" ? "#100b08" : "#101114";
-}
-
-function updateSiteSkinChoiceState() {
-  const options = document.querySelectorAll("[data-site-skin-option]");
-  options.forEach(option => {
-    const selected = option.dataset.siteSkinOption === selectedSiteSkin;
-    option.classList.toggle("is-selected", selected);
-    option.setAttribute("aria-pressed", String(selected));
-    option.disabled = !siteSettingsRowAvailable || !siteSkinSettingAvailable;
-  });
-  const saveButton = document.querySelector("#siteSkinSave");
-  if (saveButton) {
-    saveButton.disabled = !siteSettingsRowAvailable || !siteSkinSettingAvailable ||
-      selectedSiteSkin === activeSiteSkin;
-  }
-}
-
 function updateSettingsHelpState() {
   const onlineHelp = document.querySelector("#onlineReadingHelp");
   const previewHelp = document.querySelector("#previewHelp");
@@ -1401,7 +1376,6 @@ function updateSettingsHelpState() {
   const downloadsToggle = document.querySelector("#downloadsToggle");
   const authorsPanelToggle = document.querySelector("#authorsPanelToggle");
   const authorsPanelHelp = document.querySelector("#authorsPanelHelp");
-  const siteSkinHelp = document.querySelector("#siteSkinHelp");
 
   if (onlineToggle) {
     onlineToggle.checked = onlineReadingEnabled;
@@ -1424,8 +1398,6 @@ function updateSettingsHelpState() {
     if (onlineHelp) onlineHelp.textContent = "პარამეტრების ჩანაწერი Supabase-ში ვერ მოიძებნა. გაუშვი საიტის წვდომის SQL მიგრაცია.";
     if (previewHelp) previewHelp.textContent = "პარამეტრების ჩანაწერი Supabase-ში ვერ მოიძებნა. გაუშვი საიტის წვდომის SQL მიგრაცია.";
     if (authorsPanelHelp) authorsPanelHelp.textContent = "პარამეტრების ჩანაწერი Supabase-ში ვერ მოიძებნა. გაუშვი საიტის წვდომის SQL მიგრაცია.";
-    if (siteSkinHelp) siteSkinHelp.textContent = "სკინის საერთო არჩევისთვის ჯერ Supabase-ში საიტის სკინის მიგრაცია უნდა გაუშვა.";
-    updateSiteSkinChoiceState();
     return;
   }
 
@@ -1453,23 +1425,12 @@ function updateSettingsHelpState() {
         : "ავტორების პანელი დამალულია ვიზიტორებისთვის.";
   }
 
-  if (siteSkinHelp) {
-    siteSkinHelp.textContent = !siteSkinSettingAvailable
-      ? "სკინის არჩევისთვის გაუშვი supabase/migrations/20261207_add_site_skin_setting.sql მიგრაცია Supabase → SQL Editor-ში."
-      : activeSiteSkin === "library"
-        ? "ამჟამად ჩართულია „ბიბლიოთეკის“ სკინი. ეს დიზაინი ყველა ვიზიტორს უჩანს."
-        : "ამჟამად ჩართულია კლასიკური სკინი. შენახული არჩევანი ყველა ვიზიტორს უჩანს.";
-  }
-  updateSiteSkinChoiceState();
 }
 
 async function loadSettings() {
   if (!db) {
     authorsPanelSettingsReady = true;
     siteSettingsLoaded = true;
-    activeSiteSkin = "classic";
-    selectedSiteSkin = "classic";
-    applySiteSkin();
     return;
   }
 
@@ -1486,10 +1447,6 @@ async function loadSettings() {
     onlineReadingSettingAvailable = false;
     previewSettingAvailable = false;
     authorsPanelSettingAvailable = false;
-    siteSkinSettingAvailable = false;
-    activeSiteSkin = "classic";
-    selectedSiteSkin = "classic";
-    applySiteSkin();
     authorsPanelSettingsReady = true;
     updateSettingsHelpState();
     siteSettingsLoaded = true;
@@ -1515,15 +1472,6 @@ async function loadSettings() {
   authorsPanelSettingAvailable = !authorsPanel.error;
   authorsPanelEnabled = authorsPanel.error ? true : (authorsPanel.data?.authors_panel_enabled ?? true);
 
-  const skin = await db.from("site_settings")
-    .select("active_skin").eq("id", true).maybeSingle();
-  siteSkinSettingAvailable = !skin.error;
-  activeSiteSkin = skin.error
-    ? "classic"
-    : (["classic","library"].includes(skin.data?.active_skin) ? skin.data.active_skin : "classic");
-  selectedSiteSkin = activeSiteSkin;
-  applySiteSkin();
-
   if (online.error && !isMissingOnlineReadingColumn(online.error)) {
     console.error("Could not load online reading setting:", online.error);
   }
@@ -1538,46 +1486,6 @@ async function loadSettings() {
   updateSettingsHelpState();
   siteSettingsLoaded = true;
   render();
-}
-
-async function saveSiteSkin() {
-  const button = document.querySelector("#siteSkinSave");
-  if (!button || !db) return;
-  if (!siteSettingsRowAvailable || !siteSkinSettingAvailable) {
-    alert("სკინის საერთო არჩევისთვის ჯერ გაუშვი Supabase → SQL Editor-ში supabase/migrations/20261207_add_site_skin_setting.sql.");
-    return;
-  }
-  const nextValue = selectedSiteSkin === "library" ? "library" : "classic";
-  if (nextValue === activeSiteSkin) return;
-
-  const originalLabel = button.textContent;
-  button.disabled = true;
-  button.textContent = "ინახება...";
-  try {
-    const {data,error} = await db.from("site_settings")
-      .update({active_skin:nextValue, updated_at:new Date().toISOString()})
-      .eq("id",true)
-      .select("id")
-      .maybeSingle();
-    if (error) throw error;
-    if (!data) throw new Error("საიტის პარამეტრი ვერ განახლდა. გადაამოწმე ადმინისტრატორის წვდომა.");
-    activeSiteSkin = nextValue;
-    selectedSiteSkin = nextValue;
-    applySiteSkin();
-    updateSettingsHelpState();
-    setNotice(
-      document.querySelector("#uploadNotice"),
-      "საიტის დიზაინი შენახულია. „" + (nextValue === "library" ? "ბიბლიოთეკა" : "კლასიკური") +
-      "“ სკინი ახლა ყველა ვიზიტორს უჩანს."
-    );
-  } catch (error) {
-    console.error("Could not save site skin:",error);
-    alert("სკინის შენახვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"));
-    updateSettingsHelpState();
-  } finally {
-    button.textContent = originalLabel;
-    updateSettingsHelpState();
-  }
 }
 
 async function saveGlobalSiteSetting({
@@ -4594,15 +4502,6 @@ document.querySelector("#downloadsToggle").addEventListener("change", async even
     onSaved:value => { downloadsEnabled = value; }
   });
 });
-
-document.querySelectorAll("[data-site-skin-option]").forEach(option => {
-  option.addEventListener("click", () => {
-    if (option.disabled) return;
-    selectedSiteSkin = option.dataset.siteSkinOption === "library" ? "library" : "classic";
-    updateSiteSkinChoiceState();
-  });
-});
-document.querySelector("#siteSkinSave").addEventListener("click", () => void saveSiteSkin());
 
 document.querySelector("#authorsPanelToggle").addEventListener("change", async event => {
   const toggle = event.currentTarget;
