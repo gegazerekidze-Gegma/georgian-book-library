@@ -221,10 +221,9 @@
       await loadComments(postId);
       const post = communityPosts.find(item => item.id === postId);
       if (post) {
-        post.community_comments = [{count:(post.community_comments?.[0]?.count || 0) + 1}];
         renderStats();
         const button = feed.querySelector(`[data-community-comments="${CSS.escape(postId)}"]`);
-        if (button) button.textContent = `☰ ${post.community_comments[0].count} კომენტარი`;
+        if (button) button.textContent = `☰ ${post.community_comments?.[0]?.count || 0} კომენტარი`;
       }
     } catch (error) {
       console.error("Community comment could not be saved:",error);
