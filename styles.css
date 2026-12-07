@@ -5269,11 +5269,11 @@ html.site-initializing .site-boot-screen {
 }
 
 
-/* Match the thematic collections panel to the account panel's desktop height. */
+/* Align the collections panel with the account panel without adding empty height. */
 @media (min-width: 1101px) {
   #collectionsSection {
     box-sizing: border-box;
-    min-height: 391px;
+    min-height: 0;
     margin-top: 25px;
   }
 }
