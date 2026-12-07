@@ -24,8 +24,32 @@
     return;
   }
 
+  let registrationEnabled = true;
+  const registrationReady = (async () => {
+    try {
+      const { data, error } = await supabaseClient
+        .from("site_settings")
+        .select("registration_enabled")
+        .eq("id", true)
+        .maybeSingle();
+      if (!error && data) registrationEnabled = data.registration_enabled !== false;
+    } catch (_) {
+      // The database trigger remains the authoritative guard if this setting is unavailable.
+    }
+    if (!registrationEnabled) {
+      form.classList.add("hidden");
+      submit.disabled = true;
+      showNotice("ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო.", true);
+    }
+  })();
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    await registrationReady;
+    if (!registrationEnabled) {
+      showNotice("ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო.", true);
+      return;
+    }
     notice.classList.add("hidden");
 
     const firstName = form.elements.firstName.value.trim();
@@ -75,7 +99,13 @@
         form.elements.email.value = email;
       }
     } catch (error) {
-      showNotice(error?.message || "რეგისტრაცია ვერ მოხერხდა. სცადე ხელახლა.", true);
+      const detail = String(error?.message || "");
+      showNotice(
+        detail.includes("REGISTRATION_DISABLED")
+          ? "ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო."
+          : detail || "რეგისტრაცია ვერ მოხერხდა. სცადე ხელახლა.",
+        true
+      );
     } finally {
       submit.disabled = false;
       if (!form.classList.contains("hidden")) submit.innerHTML = 'ანგარიშის შექმნა <span>↗</span>';
