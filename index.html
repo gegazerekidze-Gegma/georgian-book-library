@@ -53,7 +53,7 @@
     <a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
     
     <div class="topbar-actions">
-      <a class="community-nav-link" id="communityLink" href="/?community=1">♧ მკითხველების სივრცე</a>
+      <a class="community-nav-link" id="communityLink" data-home-panel="community-link" data-home-panel-label="მკითხველების სივრცის ბმული" data-home-panel-description="ზედა მენიუში საზოგადოების გვერდზე გადასვლის ბმული." href="/?community=1">♧ მკითხველების სივრცე</a>
       <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
       <button class="outline-btn hidden" id="adminOpen">⚙ ადმინ პანელი</button>
       <button class="outline-btn hidden" id="adminBackToSite" type="button">← საიტზე დაბრუნება</button>
@@ -333,7 +333,7 @@
           </div>
 
           <div class="catalog-sidebars" id="catalogRightSidebar">
-            <aside class="latest-books-sidebar discovery-entry-panel" id="discoveryEntryPanel" aria-labelledby="discoveryEntryHeading">
+            <aside class="latest-books-sidebar discovery-entry-panel" id="discoveryEntryPanel" data-home-panel="discovery" data-home-panel-label="იპოვე წიგნი განწყობით" data-home-panel-description="განწყობის მიხედვით წიგნის აღმოჩენის პანელი." aria-labelledby="discoveryEntryHeading">
               <div class="latest-books-heading">
                 <div class="eyebrow">GegaEbooks · აღმოჩენა</div>
                 <h2 id="discoveryEntryHeading">იპოვე წიგნი განწყობით</h2>
@@ -344,7 +344,7 @@
                 <span class="discovery-entry-arrow" aria-hidden="true">↗</span>
               </button>
             </aside>
-            <aside class="latest-books-sidebar collections-sidebar hidden" id="collectionsSection" aria-labelledby="collectionsHeading">
+            <aside class="latest-books-sidebar collections-sidebar hidden" id="collectionsSection" data-home-panel="collections" data-home-panel-label="თემატური კოლექციები" data-home-panel-description="კატალოგის გვერდით კოლექციების ბლოკის ჩვენება." aria-labelledby="collectionsHeading">
               <div class="latest-books-heading">
                 <div class="eyebrow">GegaEbooks-ის არჩევანი</div>
                 <h2 id="collectionsHeading">თემატური კოლექციები</h2>
@@ -352,7 +352,7 @@
               <div id="collectionsGrid" class="collection-grid"></div>
             </aside>
 
-          <aside class="authors-sidebar hidden" id="authorsSidebar" aria-labelledby="authorsHeading">
+          <aside class="authors-sidebar hidden" id="authorsSidebar" data-home-panel="authors" data-home-panel-label="ავტორების პანელი" data-home-panel-description="ავტორების ჩამოსაშლელი პანელი კატალოგის გვერდით." aria-labelledby="authorsHeading">
             <div class="authors-dropdown authors-dropdown-open" id="authorsDropdown">
               <div class="authors-sidebar-heading">
                 <span class="authors-sidebar-title"><h2 id="authorsHeading">ავტორები</h2></span>
@@ -998,24 +998,11 @@
         <section class="settings-category-panel hidden" data-settings-panel="home" role="tabpanel">
           <div class="settings-category-heading">
             <h3>მთავარი გვერდი</h3>
-            <p>მართე მთავარი გვერდისა და კატალოგის გვერდითი პანელები.</p>
+            <p>მართე მთავარი გვერდის ყველა მონიშნული პანელი.</p>
           </div>
-          <div class="setting-row">
-            <div><b>„იპოვე წიგნი განწყობით“</b><p class="muted">განწყობის მიხედვით წიგნის აღმოჩენის პანელი.</p></div>
-            <label class="switch"><input id="showDiscoveryPanelToggle" type="checkbox" data-site-setting="show_discovery_panel" checked><span class="switch-slider"></span></label>
-          </div>
-          <div class="setting-row">
-            <div><b>ავტორების პანელი</b><p class="muted" id="authorsPanelHelp">ავტორების ჩამოსაშლელი პანელი კატალოგის გვერდით.</p></div>
-            <label class="switch"><input id="authorsPanelToggle" type="checkbox" checked><span class="switch-slider"></span></label>
-          </div>
-          <div class="setting-row">
-            <div><b>თემატური კოლექციები</b><p class="muted">კატალოგის გვერდით კოლექციების ბლოკის ჩვენება.</p></div>
-            <label class="switch"><input id="showCollectionsPanelToggle" type="checkbox" data-site-setting="show_collections_panel" checked><span class="switch-slider"></span></label>
-          </div>
-          <div class="setting-row">
-            <div><b>მკითხველების სივრცის ბმული</b><p class="muted">ზედა მენიუში საზოგადოების გვერდზე გადასვლის ბმული.</p></div>
-            <label class="switch"><input id="showCommunityLinkToggle" type="checkbox" data-site-setting="show_community_link" checked><span class="switch-slider"></span></label>
-          </div>
+          <div id="homePanelsSettingsList" class="home-panels-settings-list"></div>
+          <p id="homePanelsSettingsHelp" class="muted" role="status">პანელების პარამეტრები იტვირთება...</p>
+          <p class="muted home-panels-settings-note">ახალი პანელის დამატებისას HTML ელემენტს მიანიჭე უნიკალური <code>data-home-panel</code> იდენტიფიკატორი. მისი ჩართვა-გამორთვის ღილაკი ამ სიაში ავტომატურად გამოჩნდება.</p>
         </section>
 
         <section class="settings-category-panel hidden" data-settings-panel="users" role="tabpanel">
