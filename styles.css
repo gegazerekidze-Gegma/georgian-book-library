@@ -5414,3 +5414,30 @@ html.site-initializing .site-boot-screen {
   }
 }
 
+/* Author biography translation control. */
+.author-profile-biography-field {
+  display: grid;
+  gap: 9px;
+}
+.author-profile-biography-field > label {
+  display: grid;
+  gap: 7px;
+  color: #ded7cf;
+  font-size: 11px;
+}
+.author-profile-translate {
+  justify-self: start;
+  padding: 9px 12px;
+  border-color: rgba(189,202,134,.38);
+  color: #dce5ad;
+  font-size: 10px;
+}
+.author-profile-translate:hover {
+  border-color: rgba(189,202,134,.7);
+  background: rgba(189,202,134,.1);
+}
+.author-profile-translate:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
