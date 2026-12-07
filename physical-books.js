@@ -73,7 +73,7 @@
   }
 
   function normalizeSearchText(value) {
-    return String(value ?? "").toLocaleLowerCase().normalize("NFKC").replace(/\\s+/g, " ").trim();
+    return String(value ?? "").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g, " ").trim();
   }
 
   function renderStatistics() {
@@ -177,7 +177,7 @@
 
   function csvCell(value) {
     let text = value === null || value === undefined ? "" : String(value);
-    if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+    if (/^[=+@-]/.test(text) || text.startsWith("\t") || text.startsWith("\r")) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
 
@@ -204,7 +204,7 @@
       columns.map(([label]) => csvCell(label)).join(","),
       ...rows.map(book => columns.map(([,key]) => csvCell(typeof key === "function" ? key(book) : book[key])).join(","))
     ];
-    downloadFile("GegaEbooks-physical-library-" + getExportDate() + ".csv", "\\uFEFF" + lines.join("\\r\\n"), "text/csv;charset=utf-8");
+    downloadFile("GegaEbooks-physical-library-" + getExportDate() + ".csv", String.fromCharCode(0xFEFF) + lines.join("\r\n"), "text/csv;charset=utf-8");
     setPageNotice(rows.length + " წიგნის მონაცემები Excel-ისთვის ჩამოიტვირთა.");
   }
 
