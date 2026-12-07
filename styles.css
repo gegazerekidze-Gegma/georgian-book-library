@@ -5267,3 +5267,13 @@ html.site-initializing .site-boot-screen {
     align-items: initial;
   }
 }
+
+
+/* Match the thematic collections panel to the account panel's desktop height. */
+@media (min-width: 1101px) {
+  .collections-sidebar {
+    box-sizing: border-box;
+    min-height: 391px;
+    margin-top: 25px;
+  }
+}
