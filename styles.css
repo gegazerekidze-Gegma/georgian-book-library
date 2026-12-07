@@ -4856,6 +4856,7 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   position: sticky;
   top: 98px;
   align-self: start;
+  margin-top: 45px;
   min-width: 0;
   max-height: calc(100vh - 118px);
   overflow-y: auto;
@@ -5026,6 +5027,7 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   .account-sidebar {
     position: relative;
     top: auto;
+    margin-top: 0;
     max-height: none;
     overflow: visible;
     padding: 15px 13px;
