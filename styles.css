@@ -6127,7 +6127,7 @@ body.registration-page {
 }
 .discovery-hub {
   width: min(1280px, calc(100% - 28px));
-  margin: 0 auto 26px;
+  margin: 24px auto 26px;
   box-sizing: border-box;
   scroll-margin-top: 90px;
 }
@@ -6155,6 +6155,9 @@ body.registration-page {
   .discovery-launcher-row,
   .discovery-hub {
     width: calc(100% - 24px);
+  }
+  .discovery-hub {
+    margin-top: 17px;
   }
   .discovery-launcher {
     width: 100%;
