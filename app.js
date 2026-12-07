@@ -4578,29 +4578,15 @@ document.addEventListener("visibilitychange", () => {
    Keep both panels in their original DOM/grid position; never reparent them. */
 /* Keep side panels locked at their exact original screen positions beside the first book row.
    The panels remain in their original DOM/grid cells; no scroll-threshold jump is used. */
+/* Pin both catalog side panels using one shared rule and one shared measurement. */
 const catalogFixedSidebarStates = new Map();
 
 function restoreCatalogFixedSidebar(panel) {
   if (!panel || !catalogFixedSidebarStates.has(panel)) return;
-  const state = catalogFixedSidebarStates.get(panel);
-
   panel.classList.remove("catalog-sidebar-fixed");
   panel.style.removeProperty("--catalog-sidebar-left");
   panel.style.removeProperty("--catalog-sidebar-top");
   panel.style.removeProperty("--catalog-sidebar-width");
-
-  // The account panel is portaled to body so transforms/grid ancestors cannot
-  // turn its fixed position into a scrolling position. Put it back in its
-  // original grid cell whenever pinning is disabled or the viewport changes.
-  if (panel.id === "accountSidebar") {
-    if (state.placeholder?.parentNode) {
-      state.placeholder.parentNode.insertBefore(panel, state.placeholder);
-      state.placeholder.remove();
-    }
-    ["position", "top", "left", "width", "margin-top", "max-height", "overflow", "overflow-y", "z-index", "box-sizing"]
-      .forEach(property => panel.style.removeProperty(property));
-  }
-
   catalogFixedSidebarStates.delete(panel);
 }
 
@@ -4621,78 +4607,40 @@ function pinCatalogSidebarsAtCurrentPosition() {
     const rect = panel.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
+    // Both panels receive precisely the same class and measured viewport geometry.
     panel.style.setProperty("--catalog-sidebar-left", Math.round(rect.left) + "px");
     panel.style.setProperty("--catalog-sidebar-top", Math.round(rect.top) + "px");
     panel.style.setProperty("--catalog-sidebar-width", Math.round(rect.width) + "px");
     panel.classList.add("catalog-sidebar-fixed");
-
-    if (panel.id === "accountSidebar") {
-      const originalParent = panel.parentNode;
-      if (!originalParent) {
-        panel.classList.remove("catalog-sidebar-fixed");
-        return;
-      }
-
-      const computed = window.getComputedStyle(panel);
-      const placeholder = document.createElement("div");
-      placeholder.className = "catalog-sidebar-pin-placeholder";
-      placeholder.setAttribute("aria-hidden", "true");
-      Object.assign(placeholder.style, {
-        display: "block",
-        width: Math.round(rect.width) + "px",
-        height: Math.round(rect.height) + "px",
-        minHeight: Math.round(rect.height) + "px",
-        marginTop: computed.marginTop,
-        gridColumn: computed.gridColumn,
-        gridRow: computed.gridRow,
-        alignSelf: computed.alignSelf,
-        justifySelf: computed.justifySelf,
-        boxSizing: "border-box",
-        visibility: "hidden",
-        pointerEvents: "none"
-      });
-
-      // Preserve the original grid slot, then move the visible panel out of
-      // any ancestor stacking/containing context and pin it to the viewport.
-      originalParent.insertBefore(placeholder, panel);
-      document.body.appendChild(panel);
-      panel.style.setProperty("position", "fixed", "important");
-      panel.style.setProperty("top", Math.round(rect.top) + "px", "important");
-      panel.style.setProperty("left", Math.round(rect.left) + "px", "important");
-      panel.style.setProperty("width", Math.round(rect.width) + "px", "important");
-      panel.style.setProperty("margin-top", "0", "important");
-      // Do not let wheel/trackpad scrolling move the account panel's contents.
-      // Scrolling over this fixed panel should scroll the page behind it instead.
-      panel.style.setProperty("max-height", "none", "important");
-      panel.style.setProperty("overflow", "visible", "important");
-      panel.style.setProperty("z-index", "40", "important");
-      panel.style.setProperty("box-sizing", "border-box", "important");
-
-      catalogFixedSidebarStates.set(panel, {
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        placeholder,
-        originalParent
-      });
-      return;
-    }
-
-    catalogFixedSidebarStates.set(panel, {left: rect.left, top: rect.top, width: rect.width});
+    catalogFixedSidebarStates.set(panel, {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width
+    });
   });
 }
 
 function refreshCatalogSidebarPositions() {
-  const panels = [
+  [
     document.querySelector("#accountSidebar"),
     document.querySelector("#catalogRightSidebar")
-  ].filter(Boolean);
-  panels.forEach(restoreCatalogFixedSidebar);
-  requestAnimationFrame(pinCatalogSidebarsAtCurrentPosition);
+  ].filter(Boolean).forEach(restoreCatalogFixedSidebar);
+  requestAnimationFrame(() => requestAnimationFrame(pinCatalogSidebarsAtCurrentPosition));
 }
 
-window.addEventListener("load", () => requestAnimationFrame(pinCatalogSidebarsAtCurrentPosition), {once: true});
+window.addEventListener("load", () => {
+  requestAnimationFrame(() => requestAnimationFrame(pinCatalogSidebarsAtCurrentPosition));
+}, {once: true});
 window.addEventListener("resize", refreshCatalogSidebarPositions, {passive: true});
+
+// The right panel can be populated asynchronously after window.load.
+// Retry pinning when its content arrives so it receives the same fixed class.
+const catalogRightSidebarForPinObserver = document.querySelector("#catalogRightSidebar");
+if (catalogRightSidebarForPinObserver && "MutationObserver" in window) {
+  new MutationObserver(() => {
+    requestAnimationFrame(pinCatalogSidebarsAtCurrentPosition);
+  }).observe(catalogRightSidebarForPinObserver, {childList: true, subtree: true});
+}
 
 const catalogBrowseForSidebarObserver = document.querySelector("#catalogBrowse");
 if (catalogBrowseForSidebarObserver && "MutationObserver" in window) {
@@ -4701,9 +4649,9 @@ if (catalogBrowseForSidebarObserver && "MutationObserver" in window) {
       [
         document.querySelector("#accountSidebar"),
         document.querySelector("#catalogRightSidebar")
-      ].forEach(restoreCatalogFixedSidebar);
+      ].filter(Boolean).forEach(restoreCatalogFixedSidebar);
     } else {
-      requestAnimationFrame(pinCatalogSidebarsAtCurrentPosition);
+      requestAnimationFrame(() => requestAnimationFrame(pinCatalogSidebarsAtCurrentPosition));
     }
   }).observe(catalogBrowseForSidebarObserver, {attributes: true, attributeFilter: ["class"]});
 }
