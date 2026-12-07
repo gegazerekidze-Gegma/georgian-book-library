@@ -480,11 +480,6 @@ function renderDiscoveryHub() {
   const discoveryToggle = document.querySelector("#discoveryToggle");
   if (discoveryToggle) {
     discoveryToggle.disabled = published.length === 0;
-    if (discoveryPanelOpen) {
-      discoveryToggle.setAttribute("aria-label", "ბიბლიოთეკაში დაბრუნება");
-      discoveryToggle.querySelector(".discovery-topbar-copy strong").textContent = "ბიბლიოთეკაში დაბრუნება";
-      discoveryToggle.querySelector(".discovery-topbar-copy small").textContent = "კატალოგზე დაბრუნდი";
-    }
   }
   hub.classList.toggle("hidden", published.length === 0 || !discoveryPanelOpen);
   if (!published.length) return;
@@ -611,9 +606,10 @@ function syncCatalogSidebarsVisibility() {
   const collectionsSidebar = document.querySelector("#collectionsSection");
   const authorsSidebar = document.querySelector("#authorsSidebar");
   if (!sidebars) return;
+  const hasDiscoveryEntry = Boolean(document.querySelector("#discoveryEntryPanel"));
   const hasCollections = Boolean(collectionsSidebar && !collectionsSidebar.classList.contains("hidden"));
   const hasAuthors = Boolean(authorsSidebar && !authorsSidebar.classList.contains("hidden"));
-  sidebars.classList.toggle("hidden", !hasCollections && !hasAuthors);
+  sidebars.classList.toggle("hidden", !hasDiscoveryEntry && !hasCollections && !hasAuthors);
 }
 
 function renderCollectionCards() {
