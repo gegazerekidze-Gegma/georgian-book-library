@@ -26,7 +26,8 @@ let currentCatalogPage = 1;
 const CATALOG_PAGE_SIZE = 8;
 let bookRatingSummaries = new Map();
 let authorsPanelEnabled = true;
-let authorsListExpanded = false;
+let authorDirectoryOpen = false;
+let authorProfileReturnToDirectory = false;
 let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
 let bookMetadataColumnsAvailable = !configured;
@@ -198,20 +199,9 @@ function renderFilters() {
   `).join("");
 }
 
-function renderAuthors(visibleBooks) {
-  const sidebar = document.querySelector("#authorsSidebar");
-  const shouldShowSidebar = authorsPanelSettingsReady && authorsPanelEnabled;
-  if (sidebar) sidebar.classList.toggle("hidden", !shouldShowSidebar);
-  if (!shouldShowSidebar) {
-    syncCatalogSidebarsVisibility();
-    return;
-  }
-
-  const authorList = document.querySelector("#authorList");
-  const authorCount = document.querySelector("#authorCount");
+function getAuthorCatalogEntries(sourceBooks) {
   const authorsByKey = new Map();
-
-  visibleBooks.forEach(book => {
+  sourceBooks.forEach(book => {
     const name = String(book.author || "").trim();
     if (!name) return;
     const key = name.toLocaleLowerCase();
@@ -224,16 +214,28 @@ function renderAuthors(visibleBooks) {
       authorsByKey.set(key, {name, count:1, latestAddedAt});
     }
   });
+  return [...authorsByKey.values()];
+}
 
-  // Authors are ranked by the date of their most recently added book.
-  const authors = [...authorsByKey.values()].sort((a, b) =>
+function renderAuthors(visibleBooks) {
+  const sidebar = document.querySelector("#authorsSidebar");
+  const shouldShowSidebar = authorsPanelSettingsReady && authorsPanelEnabled;
+  if (sidebar) sidebar.classList.toggle("hidden", !shouldShowSidebar);
+  if (!shouldShowSidebar) {
+    syncCatalogSidebarsVisibility();
+    return;
+  }
+
+  const authorList = document.querySelector("#authorList");
+  const authorCount = document.querySelector("#authorCount");
+  // The sidebar always shows the three most recently active authors.
+  const authors = getAuthorCatalogEntries(visibleBooks).sort((a, b) =>
     b.latestAddedAt - a.latestAddedAt || a.name.localeCompare(b.name, "ka")
   );
-  const shownAuthors = authorsListExpanded ? authors : authors.slice(0, 3);
 
   authorCount.textContent = String(authors.length);
   authorList.innerHTML = authors.length
-    ? shownAuthors.map(author => `
+    ? authors.slice(0, 3).map(author => `
         <button class="author-list-item ${activeAuthor === author.name ? "active" : ""}"
           type="button" data-sidebar-author="${escapeHtml(author.name)}"
           aria-pressed="${activeAuthor === author.name}">
@@ -242,12 +244,50 @@ function renderAuthors(visibleBooks) {
         </button>
       `).join("") +
       (authors.length > 3 ? `
-        <button class="authors-show-more" type="button" data-toggle-authors-list>
-          ${authorsListExpanded ? "ნაკლების ნახვა" : "მეტის ნახვა"}
+        <button class="authors-show-more" type="button" data-open-authors-directory>
+          მეტის ნახვა
         </button>
       ` : "")
     : '<p class="authors-empty">ავტორები ჯერ არ დამატებულა.</p>';
   syncCatalogSidebarsVisibility();
+}
+
+function openAllAuthorsPage() {
+  favoriteAuthorsPageOpen = false;
+  activeFavoriteAuthorKey = "";
+  authorDirectoryOpen = true;
+  authorProfileReturnToDirectory = false;
+
+  const publishedBooks = books.filter(book => book.demo || book.isPublished === true);
+  const authors = getAuthorCatalogEntries(publishedBooks)
+    .sort((a, b) => a.name.localeCompare(b.name, "ka"));
+  const details = document.querySelector("#bookDetails");
+
+  details.innerHTML = `
+    <div class="all-authors-page">
+      <button class="secondary-btn all-authors-back" type="button" data-all-authors-back>← კატალოგში დაბრუნება</button>
+      <div class="all-authors-heading">
+        <div class="eyebrow">GegaEbooks-ის ბიბლიოთეკა</div>
+        <h2>ყველა ავტორი</h2>
+        <p>ავტორები ანბანური თანმიმდევრობით · სულ ${authors.length}</p>
+      </div>
+      ${authors.length
+        ? `<div class="all-authors-grid">${authors.map(author => `
+            <button class="all-author-card" type="button" data-open-author="${escapeHtml(author.name)}">
+              <span class="all-author-monogram" aria-hidden="true">${escapeHtml(author.name.charAt(0).toLocaleUpperCase("ka"))}</span>
+              <span class="all-author-copy">
+                <b>${escapeHtml(author.name)}</b>
+                <small>${author.count} წიგნი</small>
+              </span>
+              <span class="all-author-arrow" aria-hidden="true">›</span>
+            </button>
+          `).join("")}</div>`
+        : '<p class="authors-empty">ავტორები ჯერ არ დამატებულა.</p>'}
+    </div>`;
+
+  document.querySelector("#catalogBrowse").classList.add("hidden");
+  document.querySelector("#bookInlineView").classList.remove("hidden");
+  document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function renderCatalogControls(visibleBooks) {
@@ -844,6 +884,11 @@ async function loadAuthorProfile(authorName) {
 async function openAuthorPage(authorName, keepEditorOpen = false) {
   favoriteAuthorsPageOpen = false;
   activeFavoriteAuthorKey = "";
+  const returnToDirectory = keepEditorOpen
+    ? authorProfileReturnToDirectory
+    : authorDirectoryOpen;
+  authorDirectoryOpen = false;
+  authorProfileReturnToDirectory = returnToDirectory;
   const key = normalizeAuthorKey(authorName);
   if (!key) return;
   const authorBooks = books.filter(book =>
@@ -2340,6 +2385,8 @@ function showAdminTab(tab) {
 
 function closeInlineBook(options = {}) {
   favoriteAuthorsPageOpen = false;
+  authorDirectoryOpen = false;
+  authorProfileReturnToDirectory = false;
   const browse = document.querySelector("#catalogBrowse");
   const view = document.querySelector("#bookInlineView");
   const details = document.querySelector("#bookDetails");
@@ -4349,10 +4396,9 @@ filters.addEventListener("click", event => {
 });
 
 document.querySelector("#authorList").addEventListener("click", event => {
-  const expandButton = event.target.closest("[data-toggle-authors-list]");
-  if (expandButton) {
-    authorsListExpanded = !authorsListExpanded;
-    render();
+  const allAuthorsButton = event.target.closest("[data-open-authors-directory]");
+  if (allAuthorsButton) {
+    openAllAuthorsPage();
     return;
   }
   const button = event.target.closest("[data-sidebar-author]");
@@ -4545,9 +4591,18 @@ document.querySelector("#bookDetails").addEventListener("click", event => {
     openAuthorPage(authorPageButton.dataset.openAuthor);
     return;
   }
+  const allAuthorsBack = event.target.closest("[data-all-authors-back]");
+  if (allAuthorsBack) {
+    closeInlineBook();
+    return;
+  }
   const authorPageBack = event.target.closest("[data-author-page-back]");
   if (authorPageBack) {
-    closeInlineBook();
+    if (authorProfileReturnToDirectory) {
+      openAllAuthorsPage();
+    } else {
+      closeInlineBook();
+    }
     return;
   }
   const reportButton = event.target.closest("[data-report-book]");
