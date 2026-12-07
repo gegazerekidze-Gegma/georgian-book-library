@@ -34,13 +34,14 @@ set search_path = public
 as $$
 declare
   allow_registration boolean;
+  maintenance_enabled boolean;
 begin
-  select registration_enabled
-    into allow_registration
+  select registration_enabled, maintenance_mode
+    into allow_registration, maintenance_enabled
     from public.site_settings
     where id = true;
 
-  if coalesce(allow_registration, true) = false then
+  if coalesce(allow_registration, true) = false or coalesce(maintenance_enabled, false) = true then
     raise exception using
       errcode = 'P0001',
       message = 'REGISTRATION_DISABLED';
