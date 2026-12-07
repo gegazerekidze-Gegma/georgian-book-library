@@ -1804,6 +1804,20 @@ async function refreshCurrentUser(user) {
     }
 
     userAccessReady = true;
+
+    // Persist only presentation state, keyed to the exact signed-in user.
+    // This lets the account panel paint with the page on the next refresh while
+    // the live Supabase permission check still remains authoritative.
+    try {
+      localStorage.setItem("gegaebooks.account-ui.v1", JSON.stringify({
+        userId: currentUser.id,
+        email: currentUser.email || "",
+        isAdmin,
+        onlineReadingEnabled: currentUserAccess.onlineReadingEnabled,
+        downloadEnabled: currentUserAccess.downloadEnabled
+      }));
+    } catch (_) {}
+
     renderAccountState();
 
     // These personal features are independent of the account panel. Load them
@@ -1819,6 +1833,7 @@ async function refreshCurrentUser(user) {
     return;
   }
 
+  try { localStorage.removeItem("gegaebooks.account-ui.v1"); } catch (_) {}
   userBookShelves=new Map();userBookRatings=new Map();personalLibraryReady=true;personalLibraryAvailable=true;
   favoriteAuthors = new Map(); favoriteAuthorsAvailable = true; favoriteAuthorsReady = true;
   renderFavoriteAuthorFeed();
