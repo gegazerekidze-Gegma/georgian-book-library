@@ -925,7 +925,10 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
           ? '<p class="author-profile-migration-hint">პროფილის შენახვისთვის ჯერ Supabase SQL Editor-ში გაუშვი 20261206_add_author_profiles.sql მიგრაცია.</p>'
           : '') +
         '<form class="author-profile-form" data-author-profile-form>' +
-          '<label>ავტობიოგრაფია<textarea name="biography" rows="7" maxlength="12000" placeholder="შეიყვანე ავტორის ბიოგრაფია...">' + escapeHtml(biography) + '</textarea></label>' +
+          '<div class="author-profile-biography-field">' +
+            '<label>ავტობიოგრაფია<textarea name="biography" rows="7" maxlength="12000" placeholder="შეიყვანე ავტორის ბიოგრაფია...">' + escapeHtml(biography) + '</textarea></label>' +
+            '<button class="secondary-btn author-profile-translate" type="button" data-author-profile-translate>ბიოგრაფიის ქართულად თარგმნა</button>' +
+          '</div>' +
           '<div class="author-profile-photo-field">' +
             '<label>ავტორის ფოტო<input name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>' +
             '<img class="author-profile-preview' + (imageUrl ? '' : ' hidden') + '" data-author-profile-preview' + (imageUrl ? ' src="' + escapeHtml(imageUrl) + '"' : '') + ' alt="ფოტოს გადახედვა">' +
@@ -982,6 +985,48 @@ async function openAuthorPage(authorName, keepEditorOpen = false) {
     editor?.classList.remove("hidden");
   }
   document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+async function translateAuthorBiography(button) {
+  const form = button?.closest("[data-author-profile-form]");
+  const field = form?.elements?.biography;
+  const notice = form?.querySelector("#authorProfileNotice");
+  if (!form || !field || !notice) return;
+
+  if (!isAdmin || !adminUser || !db) {
+    setNotice(notice, "ბიოგრაფიის თარგმნა მხოლოდ ადმინისტრატორს შეუძლია.", true);
+    return;
+  }
+
+  const sourceText = String(field.value || "").trim();
+  if (!sourceText) {
+    setNotice(notice, "თარგმნისთვის ჯერ შეავსე ავტობიოგრაფიის ველი.", true);
+    return;
+  }
+  if (sourceText.length > 6000) {
+    setNotice(notice, "ბიოგრაფია ძალიან გრძელია თარგმნისთვის. მაქსიმუმ 6000 სიმბოლოა შესაძლებელი.", true);
+    return;
+  }
+
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "ითარგმნება...";
+  setNotice(notice, "ავტობიოგრაფია ქართულად ითარგმნება...");
+
+  try {
+    const data = await getMetadataFunctionData({action:"translate", text:sourceText});
+    if (!data.translatedText || !String(data.translatedText).trim()) {
+      throw new Error("თარგმნილი ტექსტი ცარიელია.");
+    }
+    field.value = data.translatedText;
+    setNotice(notice, "ავტობიოგრაფია ქართულად ითარგმნა. შენახვამდე გადაამოწმე ტექსტი.");
+  } catch (error) {
+    console.error("Author biography translation failed:", error);
+    setNotice(notice, error.message || "ბიოგრაფიის ქართულად თარგმნა ვერ მოხერხდა.", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
 }
 
 async function saveAuthorProfile(event) {
@@ -4592,6 +4637,11 @@ document.querySelector("#bookDetails").addEventListener("change", event => {
   if (selector) saveShelfStatus(selector.dataset.bookShelfSelect, selector.value);
 });
 document.querySelector("#bookDetails").addEventListener("click", event => {
+  const translateBiography = event.target.closest("[data-author-profile-translate]");
+  if (translateBiography) {
+    void translateAuthorBiography(translateBiography);
+    return;
+  }
   const editAuthorProfile = event.target.closest("[data-author-profile-edit]");
   if (editAuthorProfile) {
     document.querySelector("#bookDetails [data-author-profile-editor]")?.classList.toggle("hidden");
