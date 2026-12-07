@@ -4589,7 +4589,7 @@ function restoreCatalogSidebar(panel) {
 function updateCatalogSidebarPinning(forceReset = false) {
   const browse = document.querySelector("#catalogBrowse");
   const account = document.querySelector("#accountSidebar");
-  const rightPanel = document.querySelector("#catalogBrowse > .catalog-columns > .catalog-sidebars");
+  const rightPanel = document.querySelector("#catalogRightSidebar");
   if (!account || !rightPanel) return;
   const panels = [account, rightPanel];
 
