@@ -5132,3 +5132,15 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 .account-permission-status.is-disabled {
   color: #ed8585;
 }
+
+
+/* Paint the account panel from the cached session during the initial HTML render. */
+html.account-cached-session #accountLoggedOut {
+  display: none !important;
+}
+html.account-cached-session #accountLoggedIn.hidden {
+  display: block !important;
+}
+html.account-cached-admin #adminOpen.hidden {
+  display: inline-flex !important;
+}
