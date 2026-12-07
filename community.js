@@ -11,11 +11,23 @@
   const postCount = document.querySelector("#communityPostCount");
   const memberCount = document.querySelector("#communityMemberCount");
   const commentCount = document.querySelector("#communityCommentCount");
+  const searchForm = document.querySelector("#communitySearchForm");
+  const searchInput = document.querySelector("#communitySearchInput");
+  const searchClear = document.querySelector("#communitySearchClear");
+  const sortSelect = document.querySelector("#communitySort");
+  const loadMoreButton = document.querySelector("#communityLoadMore");
+  const composerToggleId = "communityComposerToggle";
+  const PAGE_SIZE = 20;
   const topicLabels = {discussion:"დისკუსია",recommendation:"რეკომენდაცია",review:"შთაბეჭდილება",question:"კითხვა"};
   let communityUser = typeof currentUser !== "undefined" ? currentUser : null;
   let communityPosts = [];
   let likedPostIds = new Set();
   let activeTopic = "all";
+  let activeSearchTerm = "";
+  let activeSort = "newest";
+  let nextOffset = 0;
+  let hasMorePosts = false;
+  let isLoadingMore = false;
   let commentsByPost = new Map();
   let expandedPostIds = new Set();
   let feedRequestVersion = 0;
@@ -49,8 +61,13 @@
     }
     const profile = profileFor(communityUser);
     composer.innerHTML = `
-      <div class="community-composer-heading">${avatarMarkup(profile.name,profile.avatarUrl)}<div><strong>რას უზიარებ მკითხველებს?</strong><span>დაიწყე ახალი საუბარი საზოგადოებაში.</span></div></div>
-      <form id="communityPostForm" class="community-post-form">
+      <div class="community-composer-heading">
+        <div class="community-composer-identity">${avatarMarkup(profile.name,profile.avatarUrl)}
+          <div><strong>გაუზიარე შენი აზრი მკითხველებს</strong><span>დაიწყე ახალი საუბარი წიგნებზე.</span></div>
+        </div>
+        <button id="${composerToggleId}" class="primary-btn community-composer-toggle" type="button" aria-expanded="false">＋ ახალი პოსტი</button>
+      </div>
+      <form id="communityPostForm" class="community-post-form hidden">
         <input name="title" type="text" minlength="3" maxlength="140" required placeholder="პოსტის სათაური">
         <textarea name="body" minlength="10" maxlength="3000" required placeholder="გააზიარე შენი აზრი, წიგნის შთაბეჭდილება ან კითხვა..."></textarea>
         <div class="community-post-form-row">
@@ -107,40 +124,93 @@
   }
   function renderFeed() {
     renderStats();
-    const filtered = activeTopic === "all" ? communityPosts : communityPosts.filter(post => post.topic === activeTopic);
-    feed.innerHTML = filtered.length ? filtered.map(renderPost).join("") : `<div class="community-empty-state">${communityPosts.length ? "ამ თემაში პოსტი ჯერ არ გამოქვეყნებულა." : "საზოგადოებაში ჯერ პოსტი არ არის. იყავი პირველი, ვინც საუბარს დაიწყებს!"}</div>`;
+    const posts = [...communityPosts];
+    if (activeSort === "popular") {
+      posts.sort((a,b) =>
+        (b.community_likes?.[0]?.count || 0) - (a.community_likes?.[0]?.count || 0) ||
+        new Date(b.created_at) - new Date(a.created_at)
+      );
+    }
+    feed.innerHTML = posts.length
+      ? posts.map(renderPost).join("")
+      : `<div class="community-empty-state">${activeSearchTerm
+          ? "ამ საძიებო სიტყვით პოსტი ვერ მოიძებნა. სცადე სხვა სიტყვა."
+          : activeTopic !== "all"
+            ? "ამ თემაში პოსტი ჯერ არ გამოქვეყნებულა."
+            : "საზოგადოებაში ჯერ პოსტი არ არის. იყავი პირველი, ვინც საუბარს დაიწყებს!"}</div>`;
     topicFilters.querySelectorAll("[data-community-topic]").forEach(button => {
       const active = button.dataset.communityTopic === activeTopic;
       button.classList.toggle("active",active);
       button.setAttribute("aria-pressed",String(active));
     });
+    if (loadMoreButton) {
+      loadMoreButton.classList.toggle("hidden",!hasMorePosts);
+      loadMoreButton.disabled = isLoadingMore;
+      loadMoreButton.textContent = isLoadingMore ? "იტვირთება..." : "მეტის ნახვა";
+    }
   }
-  async function loadCommunityFeed() {
-    if (!communityRoute || !db) return;
+
+  async function loadCommunityFeed({reset = true} = {}) {
+    if (!communityRoute || !db || isLoadingMore) return;
     const version = ++feedRequestVersion;
-    setFeedStatus("მკითხველების პოსტები იტვირთება...");
+    if (reset) {
+      nextOffset = 0;
+      hasMorePosts = false;
+      communityPosts = [];
+      likedPostIds = new Set();
+      commentsByPost.clear();
+      expandedPostIds.clear();
+    }
+    isLoadingMore = true;
+    renderFeed();
+    setFeedStatus(reset ? "მკითხველების პოსტები იტვირთება..." : "კიდევ პოსტები იტვირთება...");
     try {
-      const result = await db.from("community_posts")
+      const safeTerm = activeSearchTerm
+        .replace(/[(),%"'\\%_]/g," ")
+        .replace(/\\s+/g," ")
+        .trim();
+      let query = db.from("community_posts")
         .select("id,user_id,author_name,author_avatar_url,topic,title,body,created_at,community_comments(count),community_likes(count)")
-        .order("created_at",{ascending:false}).limit(50);
+        .order("created_at",{ascending:activeSort === "oldest"});
+      if (activeTopic !== "all") query = query.eq("topic",activeTopic);
+      if (safeTerm) {
+        const pattern = `%${safeTerm}%`;
+        query = query.or(`title.ilike.${pattern},body.ilike.${pattern},author_name.ilike.${pattern}`);
+      }
+      const result = await query.range(nextOffset,nextOffset + PAGE_SIZE - 1);
       if (result.error) throw result.error;
       if (version !== feedRequestVersion) return;
-      communityPosts = result.data || [];
-      likedPostIds = new Set();
-      const ids = communityPosts.map(post => post.id);
-      if (communityUser && ids.length) {
-        const likes = await db.from("community_likes").select("post_id").eq("user_id",communityUser.id).in("post_id",ids);
+      const received = result.data || [];
+      const receivedIds = received.map(post => post.id);
+      communityPosts = reset ? received : [...communityPosts,...received];
+      nextOffset += received.length;
+      hasMorePosts = received.length === PAGE_SIZE;
+
+      if (communityUser && receivedIds.length) {
+        const likes = await db.from("community_likes").select("post_id")
+          .eq("user_id",communityUser.id).in("post_id",receivedIds);
         if (likes.error) throw likes.error;
-        likedPostIds = new Set((likes.data || []).map(row => row.post_id));
+        (likes.data || []).forEach(row => likedPostIds.add(row.post_id));
       }
       if (version !== feedRequestVersion) return;
-      commentsByPost.clear(); expandedPostIds.clear();
       renderFeed();
-      setFeedStatus(communityPosts.length ? `ნაჩვენებია ბოლო ${communityPosts.length} პოსტი.` : "საზოგადოება მზად არის პირველი საუბრისთვის.");
+      const shown = communityPosts.length;
+      const status = activeSearchTerm
+        ? `ძიება: „${activeSearchTerm}“ · ნაპოვნი პოსტები: ${shown}`
+        : `ნაჩვენებია ${shown} პოსტი`;
+      setFeedStatus(received.length
+        ? status + (hasMorePosts ? " · კიდევ არის პოსტები" : "")
+        : (shown ? status : "საზოგადოება მზად არის პირველი საუბრისთვის."));
     } catch (error) {
       console.error("Community feed could not be loaded:",error);
-      communityPosts = []; renderFeed();
-      setFeedStatus("საზოგადოების მონაცემთა ბაზა ჯერ არ არის გამართული. Supabase-ში გაუშვი პროექტში დამატებული community migration SQL ფაილი.",true);
+      if (reset) communityPosts = [];
+      renderFeed();
+      setFeedStatus("პოსტების ჩატვირთვა ვერ მოხერხდა. გადაამოწმე Supabase-ის community ცხრილები და კავშირი.",true);
+    } finally {
+      if (version === feedRequestVersion) {
+        isLoadingMore = false;
+        renderFeed();
+      }
     }
   }
   async function loadComments(postId) {
@@ -175,7 +245,17 @@
         user_id:communityUser.id,author_name:profile.name,author_avatar_url:profile.avatarUrl || null,topic,title,body
       });
       if (result.error) throw result.error;
-      form.reset(); await loadCommunityFeed();
+      form.reset();
+      form.classList.add("hidden");
+      const toggle = document.querySelector("#" + composerToggleId);
+      if (toggle) { toggle.textContent = "＋ ახალი პოსტი"; toggle.setAttribute("aria-expanded","false"); }
+      activeTopic = "all";
+      activeSearchTerm = "";
+      activeSort = "newest";
+      if (searchInput) searchInput.value = "";
+      if (sortSelect) sortSelect.value = "newest";
+      if (searchClear) searchClear.classList.add("hidden");
+      await loadCommunityFeed({reset:true});
     } catch (error) {
       console.error("Community post could not be created:",error);
       setFeedStatus("პოსტის გამოქვეყნება ვერ მოხერხდა. გადაამოწმე Supabase-ის community ცხრილები და წვდომის წესები.",true);
@@ -243,6 +323,16 @@
     }
   }
 
+  composer.addEventListener("click",event => {
+    const toggle = event.target.closest("#" + composerToggleId);
+    if (!toggle) return;
+    const form = composer.querySelector("#communityPostForm");
+    const opening = form?.classList.contains("hidden");
+    form?.classList.toggle("hidden",!opening);
+    toggle.textContent = opening ? "× დახურვა" : "＋ ახალი პოსტი";
+    toggle.setAttribute("aria-expanded",String(Boolean(opening)));
+    if (opening) form?.querySelector('input[name="title"]')?.focus();
+  });
   composer.addEventListener("submit",event => {
     if (event.target.id !== "communityPostForm") return;
     event.preventDefault(); void createPost(event.target);
@@ -272,9 +362,30 @@
   topicFilters.addEventListener("click",event => {
     const button = event.target.closest("[data-community-topic]");
     if (!button) return;
-    activeTopic = button.dataset.communityTopic || "all"; renderFeed();
+    activeTopic = button.dataset.communityTopic || "all";
+    void loadCommunityFeed({reset:true});
   });
-  document.querySelector("#communityRefresh")?.addEventListener("click",() => void loadCommunityFeed());
+  searchForm?.addEventListener("submit",event => {
+    event.preventDefault();
+    activeSearchTerm = String(searchInput?.value || "").trim().slice(0,80);
+    if (searchClear) searchClear.classList.toggle("hidden",!activeSearchTerm);
+    void loadCommunityFeed({reset:true});
+  });
+  searchInput?.addEventListener("input",() => {
+    if (searchClear) searchClear.classList.toggle("hidden",!searchInput.value.trim());
+  });
+  searchClear?.addEventListener("click",() => {
+    if (searchInput) searchInput.value = "";
+    activeSearchTerm = "";
+    searchClear.classList.add("hidden");
+    void loadCommunityFeed({reset:true});
+  });
+  sortSelect?.addEventListener("change",() => {
+    activeSort = sortSelect.value || "newest";
+    void loadCommunityFeed({reset:true});
+  });
+  loadMoreButton?.addEventListener("click",() => void loadCommunityFeed({reset:false}));
+  document.querySelector("#communityRefresh")?.addEventListener("click",() => void loadCommunityFeed({reset:true}));
 
   function updateCommunityUser(user) {
     communityUser = user || null;
