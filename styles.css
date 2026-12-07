@@ -5103,3 +5103,17 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     grid-column: 1 / -1;
   }
 }
+
+/* Keep both catalog side panels pinned to the viewport while the page scrolls. */
+@media (min-width: 1101px) {
+  #catalogBrowse > .catalog-columns > .account-sidebar,
+  #catalogBrowse > .catalog-columns > .catalog-sidebars {
+    position: -webkit-sticky !important;
+    position: sticky !important;
+    top: 98px !important;
+    align-self: start !important;
+    height: max-content !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
