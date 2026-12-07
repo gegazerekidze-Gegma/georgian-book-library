@@ -65,14 +65,30 @@
       <div id="favoriteAuthorFeed" class="book-grid"></div>
     </section>
 
-    <section id="discoveryHub" class="discovery-hub curated-section" aria-labelledby="discoveryHeading">
+    <section class="catalog section" id="catalog">
+      <div id="catalogBrowse">
+      <div class="discovery-launcher-row">
+        <button class="discovery-launcher" id="discoveryToggle" type="button"
+          aria-controls="discoveryHub" aria-expanded="false">
+          <span class="discovery-launcher-icon" aria-hidden="true">✦</span>
+          <span class="discovery-launcher-copy">
+            <strong>წიგნების აღმოჩენა</strong>
+            <small>იპოვე შემდეგი წიგნი შენი განწყობის მიხედვით</small>
+          </span>
+          <span class="discovery-launcher-arrow" aria-hidden="true">↗</span>
+        </button>
+      </div>
+    <section id="discoveryHub" class="discovery-hub curated-section hidden" aria-labelledby="discoveryHeading">
       <div class="discovery-hub-header">
         <div>
           <div class="eyebrow">GegaEbooks · წიგნების აღმოჩენა</div>
           <h2 id="discoveryHeading">დღეს რას წავიკითხავთ?</h2>
           <p>აირჩიე განწყობა ან აღმოაჩინე ახალი წიგნი ჩვენი ბიბლიოთეკიდან.</p>
         </div>
-        <span class="discovery-hub-mark" aria-hidden="true">✦</span>
+        <div class="discovery-hub-header-actions">
+          <span class="discovery-hub-mark" aria-hidden="true">✦</span>
+          <button class="discovery-panel-close" id="discoveryClose" type="button">დახურვა ×</button>
+        </div>
       </div>
 
       <section class="discovery-mood-section" aria-labelledby="discoveryMoodHeading">
@@ -107,9 +123,6 @@
         <div id="discoveryPersonalBooks" class="book-grid discovery-book-grid"></div>
       </section>
     </section>
-
-    <section class="catalog section" id="catalog">
-      <div id="catalogBrowse">
         <div class="catalog-columns">
           <aside class="account-sidebar" id="accountSidebar" aria-labelledby="accountSidebarHeading">
             <div class="account-sidebar-heading">
