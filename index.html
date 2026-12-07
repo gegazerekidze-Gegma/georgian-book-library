@@ -90,7 +90,8 @@
               <div class="account-profile-identity">
                 <div class="account-profile-avatar" id="accountProfileAvatar" aria-hidden="true">მ</div>
                 <div class="account-profile-identity-copy">
-                  <strong id="accountProfileDisplayName">მკითხველი</strong>
+                  <strong id="accountProfileStatus">მკითხველი</strong>
+                  <span id="accountProfileDisplayName" class="account-profile-name"></span>
                   <small id="userSignedInAs" class="account-signed-in-email"></small>
                 </div>
               </div>
@@ -152,8 +153,8 @@
               if (email) email.textContent = boot.email || "მომხმარებელი";
 
               const cached = boot.cached?.userId === boot.userId ? boot.cached : null;
-              const displayName = document.getElementById("accountProfileDisplayName");
-              if (cached?.isAdmin && displayName) displayName.textContent = "ადმინისტრატორი";
+              const profileStatus = document.getElementById("accountProfileStatus");
+              if (cached?.isAdmin && profileStatus) profileStatus.textContent = "ადმინისტრატორი";
               if (summary && cached) {
                 const status = enabled => `
                   <strong class="account-permission-status ${enabled ? "is-enabled" : "is-disabled"}">
