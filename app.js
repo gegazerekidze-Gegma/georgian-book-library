@@ -2318,6 +2318,13 @@ async function loadAdminStats() {
   }
 }
 
+function prepareAdminLoginPage(message = "", isError = false) {
+  document.body.classList.add("admin-page-mode");
+  adminDialog.classList.remove("hidden");
+  document.querySelector("#adminBackToSite").classList.remove("hidden");
+  showAdminLogin(message, isError);
+}
+
 async function openAdminPanel() {
   if (!isAdminPage) {
     if (isAdmin) window.location.assign("/?admin=1");
@@ -2329,18 +2336,22 @@ async function openAdminPanel() {
     return;
   }
 
+  // Keep the dedicated admin route visible even when there is no active session.
+  prepareAdminLoginPage();
+
   try {
     const {data, error} = await db.auth.getSession();
     if (error) throw error;
     const sessionUser = data?.session?.user || null;
     if (!sessionUser) {
-      window.location.replace("/");
+      showAdminLogin();
       return;
     }
 
     const allowed = await getAdminRecord(sessionUser);
     if (!allowed) {
-      window.location.replace("/");
+      await refreshCurrentUser(null);
+      showAdminLogin("ამ ანგარიშს ადმინისტრატორის უფლება არ აქვს.", true);
       return;
     }
 
@@ -2355,7 +2366,8 @@ async function openAdminPanel() {
     await Promise.all([loadBooks(), loadSettings()]);
   } catch (error) {
     console.error("Admin session validation failed:", error);
-    window.location.replace("/");
+    await refreshCurrentUser(null);
+    prepareAdminLoginPage("ავტორიზაციის შემოწმება ვერ მოხერხდა. ხელახლა შედი ადმინისტრატორის ანგარიშით.", true);
   }
 }
 
@@ -4359,7 +4371,6 @@ async function submitAdminLogin(event) {
 
 async function logoutAdmin() {
   const button = document.querySelector("#adminLogout");
-  const notice = document.querySelector("#adminAuthNotice");
   if (!db) return;
 
   if (button) {
@@ -4368,16 +4379,21 @@ async function logoutAdmin() {
   }
 
   try {
-    // Use the same local-session logout as regular accounts. The default
-    // global sign-out can fail when revoking all administrator sessions.
+    // End only this browser's administrator session, then switch the current
+    // admin page directly to its login form without a full page reload.
     const {error} = await db.auth.signOut({scope:"local"});
     if (error) throw error;
 
     await refreshCurrentUser(null);
-    window.location.replace("/");
+    prepareAdminLoginPage();
+    document.querySelector("#adminPassword").value = "";
+    document.querySelector("#adminLoginForm")?.reset();
   } catch (error) {
     console.error("Admin sign-out failed:", error);
-    showAdminLogin(error?.message || "ადმინისტრატორიდან გასვლა ვერ მოხერხდა. სცადე თავიდან.", true);
+    prepareAdminLoginPage(
+      error?.message || "ადმინისტრატორიდან გასვლა ვერ მოხერხდა. სცადე თავიდან.",
+      true
+    );
   } finally {
     if (button?.isConnected) {
       button.disabled = false;
