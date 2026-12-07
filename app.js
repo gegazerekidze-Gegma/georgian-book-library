@@ -1763,7 +1763,7 @@ async function getAdminRecord(user) {
 
 async function loadPersonalLibrary() {
   userBookShelves=new Map(); userBookRatings=new Map(); personalLibraryReady=false;
-  if(!currentUser||!db){personalLibraryReady=true;personalLibraryAvailable=true;return;}
+  if(!currentUser||!db){personalLibraryReady=true;personalLibraryAvailable=true;renderAccountPersonalSummary();return;}
   try{
     const [shelves,ratings]=await Promise.all([
       db.from("user_book_shelves").select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").eq("user_id",currentUser.id),
@@ -1776,6 +1776,7 @@ async function loadPersonalLibrary() {
   }catch(error){personalLibraryAvailable=false;userBookShelves.clear();userBookRatings.clear();console.warn("Personal library migration is not ready:",error);}
   personalLibraryReady=true;
   if(document.querySelector("#myShelfDialog")?.open)renderMyShelf();
+  renderAccountPersonalSummary();
 }
 async function loadBookRatingSummaries(){
   if(!db)return;
@@ -1828,7 +1829,7 @@ async function saveBookRating(bookId,rating){
   const value=Number(rating);if(!personalLibraryAvailable||!Number.isInteger(value)||value<1||value>5)return;
   const {data,error}=await db.from("book_ratings").upsert({user_id:currentUser.id,book_id:String(bookId),rating:value,updated_at:new Date().toISOString()},{onConflict:"user_id,book_id"}).select("book_id,rating").single();
   if(error){alert("შეფასება ვერ შეინახა: "+error.message);return;}
-  userBookRatings.set(String(bookId),Number(data.rating));await loadBookRatingSummary(bookId);
+  userBookRatings.set(String(bookId),Number(data.rating));renderAccountPersonalSummary();await loadBookRatingSummary(bookId);
   const section=document.querySelector(".book-personal-tools"),book=books.find(item=>String(item.id)===String(bookId));
   if(section&&book)section.outerHTML=renderBookPersonalControls(book);render();
 }
@@ -1844,6 +1845,7 @@ async function saveShelfStatus(bookId,status){
     if(error){alert("წიგნი თაროზე ვერ დაემატა: "+error.message);return;}userBookShelves.set(key,data);
   }
   renderMyShelf();
+  renderAccountPersonalSummary();
   document.querySelectorAll("[data-book-shelf-select]").forEach(selector=>{if(selector.dataset.bookShelfSelect===key)selector.value=status||"";});
 }
 async function ensureBookOnReadingShelf(bookId){
@@ -1859,7 +1861,7 @@ function saveReadingProgress(reader){
   reader.progressSaveQueue=(reader.progressSaveQueue||Promise.resolve()).catch(()=>{}).then(async()=>{
     const {data,error}=await db.from("user_book_shelves").upsert(payload,{onConflict:"user_id,book_id"}).select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").single();
     if(error){console.warn("Could not save reading progress:",error);return;}
-    userBookShelves.set(key,data);if(document.querySelector("#myShelfDialog")?.open)renderMyShelf();
+    userBookShelves.set(key,data);renderAccountPersonalSummary();if(document.querySelector("#myShelfDialog")?.open)renderMyShelf();
   });
   return reader.progressSaveQueue;
 }
@@ -1995,6 +1997,181 @@ async function ensureCurrentUserContext() {
   }
 }
 
+function renderAccountProfile() {
+  const avatar = document.querySelector("#accountProfileAvatar");
+  const displayName = document.querySelector("#accountProfileDisplayName");
+  const email = document.querySelector("#userSignedInAs");
+  const form = document.querySelector("#accountProfileForm");
+  if (!currentUser) {
+    if (avatar) avatar.textContent = "მ";
+    if (displayName) displayName.textContent = "მკითხველი";
+    if (email) email.textContent = "";
+    if (form) form.dataset.profileUserId = "";
+    return;
+  }
+
+  const metadata = currentUser.user_metadata || {};
+  const firstName = String(metadata.first_name || "").trim();
+  const lastName = String(metadata.last_name || "").trim();
+  const fullName = [firstName,lastName].filter(Boolean).join(" ");
+  const avatarPath = String(metadata.avatar_path || "").trim();
+  const avatarUrl = avatarPath && db
+    ? db.storage.from("user-avatars").getPublicUrl(avatarPath).data.publicUrl
+    : "";
+
+  if (displayName) displayName.textContent = fullName || "მკითხველი";
+  if (email) email.textContent = currentUser.email || "";
+  if (avatar) {
+    avatar.innerHTML = avatarUrl
+      ? '<img src="' + escapeHtml(avatarUrl) + '" alt="">'
+      : '<span>' + escapeHtml((firstName || lastName || currentUser.email || "მ").charAt(0).toLocaleUpperCase("ka")) + '</span>';
+  }
+
+  if (form && form.dataset.profileUserId !== currentUser.id) {
+    form.elements.firstName.value = firstName;
+    form.elements.lastName.value = lastName;
+    form.elements.newPassword.value = "";
+    form.elements.avatar.value = "";
+    const preview = document.querySelector("#accountProfilePhotoPreview");
+    if (preview) {
+      preview.src = avatarUrl;
+      preview.classList.toggle("hidden", !avatarUrl);
+      delete preview.dataset.objectUrl;
+    }
+    form.querySelector(".account-profile-remove-avatar")?.classList.toggle("hidden", !avatarPath);
+    form.elements.removeAvatar.checked = false;
+    form.dataset.profileUserId = currentUser.id;
+  }
+}
+
+function renderAccountPersonalSummary() {
+  const stats = document.querySelector("#accountPersonalStats");
+  if (!stats) return;
+  if (!currentUser) {
+    stats.innerHTML = "";
+    return;
+  }
+  if (!personalLibraryReady) {
+    stats.innerHTML = '<p class="account-stats-loading">სტატისტიკა იტვირთება...</p>';
+    return;
+  }
+  if (!personalLibraryAvailable) {
+    stats.innerHTML = '<p class="account-stats-loading">კითხვის სტატისტიკა ამჟამად მიუწვდომელია.</p>';
+    return;
+  }
+
+  const shelves = [...userBookShelves.values()];
+  const readCount = shelves.filter(item => item.shelf_status === "read").length;
+  const readingCount = shelves.filter(item => item.shelf_status === "reading").length;
+  const ratedCount = userBookRatings.size;
+  stats.innerHTML = [
+    ["read",readCount,"წაკითხული"],
+    ["reading",readingCount,"მიმდინარე"],
+    ["rated",ratedCount,"შეფასებული"]
+  ].map(([key,count,label]) => `
+    <div class="account-stat account-stat-${key}">
+      <strong>${count}</strong><span>${label}</span>
+    </div>`).join("");
+}
+
+function saveAccountProfile(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const notice = document.querySelector("#accountNotice");
+  if (!currentUser || !db) {
+    setNotice(notice,"პროფილის შესაცვლელად ანგარიშში უნდა იყო შესული.",true);
+    return;
+  }
+
+  const firstName = String(form.elements.firstName.value || "").trim();
+  const lastName = String(form.elements.lastName.value || "").trim();
+  const newPassword = String(form.elements.newPassword.value || "");
+  const photo = form.elements.avatar.files?.[0] || null;
+  const removeAvatar = form.elements.removeAvatar.checked;
+  const allowedTypes = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"};
+
+  if (firstName.length > 80 || lastName.length > 80) {
+    setNotice(notice,"სახელი და გვარი მაქსიმუმ 80 სიმბოლოს უნდა შეიცავდეს.",true);
+    return;
+  }
+  if (newPassword && newPassword.length < 8) {
+    setNotice(notice,"ახალი პაროლი მინიმუმ 8 სიმბოლოს უნდა შეიცავდეს.",true);
+    return;
+  }
+  if (photo && !allowedTypes[photo.type]) {
+    setNotice(notice,"აირჩიე JPG, PNG, WEBP ან AVIF ფორმატის ფოტო.",true);
+    return;
+  }
+  if (photo && photo.size > 4 * 1024 * 1024) {
+    setNotice(notice,"პროფილის ფოტო 4 MB-ზე დიდი არ უნდა იყოს.",true);
+    return;
+  }
+
+  const metadata = {...(currentUser.user_metadata || {})};
+  const oldAvatarPath = String(metadata.avatar_path || "").trim();
+  let avatarPath = removeAvatar ? "" : oldAvatarPath;
+  let uploadedPath = "";
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "ინახება...";
+  setNotice(notice,"პროფილის მონაცემები ინახება...");
+
+  void (async () => {
+    try {
+      if (photo) {
+        const extension = allowedTypes[photo.type];
+        const randomId = window.crypto?.randomUUID ? window.crypto.randomUUID() : Date.now() + "-" + Math.random().toString(16).slice(2);
+        uploadedPath = currentUser.id + "/" + randomId + "." + extension;
+        const upload = await db.storage.from("user-avatars").upload(uploadedPath,photo,{
+          contentType:photo.type,cacheControl:"3600",upsert:false
+        });
+        if (upload.error) {
+          const message = String(upload.error.message || "");
+          if (/bucket|not found|object/i.test(message)) {
+            throw new Error("პროფილის ფოტოს ასატვირთად Supabase SQL Editor-ში გაუშვი 20261207_add_user_profile_avatars.sql მიგრაცია.");
+          }
+          throw upload.error;
+        }
+        avatarPath = uploadedPath;
+      }
+
+      const nextMetadata = {
+        ...metadata,
+        first_name:firstName,
+        last_name:lastName,
+        full_name:[firstName,lastName].filter(Boolean).join(" "),
+        avatar_path:avatarPath || null
+      };
+      const payload = {data:nextMetadata};
+      if (newPassword) payload.password = newPassword;
+      const {data,error} = await db.auth.updateUser(payload);
+      if (error) throw error;
+      if (!data?.user) throw new Error("პროფილის შენახვის შედეგი ვერ მივიღე.");
+
+      await refreshCurrentUser(data.user);
+      if (oldAvatarPath && oldAvatarPath !== avatarPath) {
+        const removed = await db.storage.from("user-avatars").remove([oldAvatarPath]);
+        if (removed.error) console.warn("Old user avatar could not be removed:",removed.error);
+      }
+      form.classList.add("hidden");
+      form.elements.newPassword.value = "";
+      form.elements.avatar.value = "";
+      setNotice(notice,"პროფილის მონაცემები წარმატებით შეინახა.");
+    } catch (error) {
+      if (uploadedPath) {
+        const rollback = await db.storage.from("user-avatars").remove([uploadedPath]);
+        if (rollback.error) console.warn("Uploaded profile photo rollback failed:",rollback.error);
+      }
+      console.error("Account profile update failed:",error);
+      setNotice(notice,error.message || "პროფილის შენახვა ვერ მოხერხდა.",true);
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  })();
+}
+
 function renderAccountState() {
   const loggedOut = document.querySelector("#accountLoggedOut");
   const loggedIn = document.querySelector("#accountLoggedIn");
@@ -2041,6 +2218,8 @@ function renderAccountState() {
         </div>`;
     }
   }
+  renderAccountProfile();
+  renderAccountPersonalSummary();
 }
 
 function openAccountDialog() {
@@ -4587,6 +4766,47 @@ document.querySelector("#adminBackToSite").addEventListener("click", () => {
 document.querySelector("#userLoginForm").addEventListener("submit", submitUserLogin);
 document.querySelector("#userRegisterButton").addEventListener("click", registerUser);
 document.querySelector("#userLogoutSidebar").addEventListener("click", logoutUser);
+document.querySelector("#accountProfileForm").addEventListener("submit", saveAccountProfile);
+document.querySelector("#accountProfileForm").addEventListener("change",event=>{
+  const photoInput=event.target.closest('input[name="avatar"]');
+  if(!photoInput)return;
+  const file=photoInput.files?.[0];
+  const preview=document.querySelector("#accountProfilePhotoPreview");
+  if(!preview)return;
+  if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);
+  if(file){
+    const url=URL.createObjectURL(file);
+    preview.dataset.objectUrl=url;
+    preview.src=url;
+    preview.classList.remove("hidden");
+  }else{
+    const path=currentUser?.user_metadata?.avatar_path;
+    const url=path&&db?db.storage.from("user-avatars").getPublicUrl(path).data.publicUrl:"";
+    preview.src=url;
+    preview.classList.toggle("hidden",!url);
+  }
+});
+document.querySelector("#accountLoggedIn").addEventListener("click",event=>{
+  const edit=event.target.closest("[data-account-profile-edit]");
+  if(edit){
+    const form=document.querySelector("#accountProfileForm");
+    const opening=form.classList.contains("hidden");
+    if(opening)renderAccountProfile();
+    form.classList.toggle("hidden");
+    return;
+  }
+  const cancel=event.target.closest("[data-account-profile-cancel]");
+  if(cancel){
+    const form=document.querySelector("#accountProfileForm");
+    form.elements.newPassword.value="";
+    form.elements.avatar.value="";
+    renderAccountProfile();
+    form.classList.add("hidden");
+    return;
+  }
+  if(event.target.closest("[data-account-open-shelf]")){void openMyShelfDialog();return;}
+  if(event.target.closest("[data-account-open-favorites]")){void openFavoriteAuthorsPage();return;}
+});
 document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdminUsers);
 document.querySelector("#adminStatsRefresh").addEventListener("click", loadAdminStats);
 document.querySelector("#adminStatsRange").addEventListener("change", loadAdminStats);
