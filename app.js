@@ -26,6 +26,7 @@ let currentCatalogPage = 1;
 const CATALOG_PAGE_SIZE = 8;
 let bookRatingSummaries = new Map();
 let authorsPanelEnabled = true;
+let authorsListExpanded = false;
 let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
 let bookMetadataColumnsAvailable = !configured;
@@ -214,27 +215,37 @@ function renderAuthors(visibleBooks) {
     const name = String(book.author || "").trim();
     if (!name) return;
     const key = name.toLocaleLowerCase();
+    const latestAddedAt = Date.parse(book.createdAt || "") || 0;
     const existing = authorsByKey.get(key);
     if (existing) {
       existing.count += 1;
+      existing.latestAddedAt = Math.max(existing.latestAddedAt, latestAddedAt);
     } else {
-      authorsByKey.set(key, {name, count:1});
+      authorsByKey.set(key, {name, count:1, latestAddedAt});
     }
   });
 
-  const authors = [...authorsByKey.values()]
-    .sort((a, b) => a.name.localeCompare(b.name, "ka"));
+  // Authors are ranked by the date of their most recently added book.
+  const authors = [...authorsByKey.values()].sort((a, b) =>
+    b.latestAddedAt - a.latestAddedAt || a.name.localeCompare(b.name, "ka")
+  );
+  const shownAuthors = authorsListExpanded ? authors : authors.slice(0, 3);
 
   authorCount.textContent = String(authors.length);
   authorList.innerHTML = authors.length
-    ? authors.map(author => `
+    ? shownAuthors.map(author => `
         <button class="author-list-item ${activeAuthor === author.name ? "active" : ""}"
           type="button" data-sidebar-author="${escapeHtml(author.name)}"
           aria-pressed="${activeAuthor === author.name}">
           <span class="author-list-name">${escapeHtml(author.name)}</span>
           <span class="author-list-count">${author.count}</span>
         </button>
-      `).join("")
+      `).join("") +
+      (authors.length > 3 ? `
+        <button class="authors-show-more" type="button" data-toggle-authors-list>
+          ${authorsListExpanded ? "ნაკლების ნახვა" : "მეტის ნახვა"}
+        </button>
+      ` : "")
     : '<p class="authors-empty">ავტორები ჯერ არ დამატებულა.</p>';
   syncCatalogSidebarsVisibility();
 }
@@ -4339,6 +4350,12 @@ filters.addEventListener("click", event => {
 });
 
 document.querySelector("#authorList").addEventListener("click", event => {
+  const expandButton = event.target.closest("[data-toggle-authors-list]");
+  if (expandButton) {
+    authorsListExpanded = !authorsListExpanded;
+    render();
+    return;
+  }
   const button = event.target.closest("[data-sidebar-author]");
   if (!button) return;
   openAuthorPage(button.dataset.sidebarAuthor);
