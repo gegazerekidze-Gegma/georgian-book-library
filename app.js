@@ -67,6 +67,7 @@ let favoriteAuthorsAvailable = !configured;
 let favoriteAuthorsReady = !configured;
 let favoriteAuthorsPageOpen = false;
 let activeFavoriteAuthorKey = "";
+let activeDiscoveryMood = "";
 let handledSharedBookId = "";
 const grid = document.querySelector("#bookGrid");
 const filters = document.querySelector("#filters");
@@ -357,6 +358,7 @@ function renderCatalogPagination(totalItems) {
 function render() {
   renderCollectionCards();
   renderFavoriteAuthorFeed();
+  renderDiscoveryHub();
   renderFilters();
   const query = search.value.trim().toLocaleLowerCase();
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
@@ -437,6 +439,161 @@ function renderDiscoveryBookCards(items, seriesMode = false) {
         <div class="book-tags"><span class="book-genre-filter">${escapeHtml(book.genre || "სხვა")}</span></div>
       </div>
     </article>`).join("");
+}
+
+const discoveryMoodOptions = [
+  {key:"mystery",label:"იდუმალი",icon:"⌕",genres:["დეტექტივი","თრილერი","მისტიკა","საშინელება"],keywords:["საიდუმლო","გამომძი","მოწმე","დაკარგ","ჩრდილ","გამოცანა","დამალულ","უცნაურ"]},
+  {key:"emotional",label:"ემოციური",icon:"♡",genres:["დრამა","რომანტიკა","რომანი"],keywords:["ემოც","დანაკარგ","სიყვარულ","ოჯახ","მეგობრობ","მეორე შანს","გრძნობ","განშორ"]},
+  {key:"adventure",label:"თავგადასავალი",icon:"➶",genres:["სათავგადასავლო","ფენტეზი","ისტორიული","ფანტასტიკა"],keywords:["მოგზაურ","თავგადასავალ","აღმოჩენ","უცნობ მიწ","გზა","საგანძურ","გადარჩენ","ექსპედიცი"]},
+  {key:"fantasy",label:"ფანტასტიკური",icon:"✦",genres:["შემეცნებითი ფანტასტიკა","სამეცნიერო ფანტასტიკა","ფანტასტიკა","ფენტეზი"],keywords:["მომავალ","კოსმოს","პლანეტ","დროის","მეცნიერ","მაგია","დრაკონ","სამყარო","ტექნოლოგ"]},
+  {key:"dark",label:"ბნელი",icon:"☾",genres:["საშინელება","თრილერი","დეტექტივი","მისტიკა"],keywords:["ბნელი","საშინელ","სიკვდ","სიბნელ","მუქარ","შიში","მკვლელ","წყევლ","კოშმარ"]}
+];
+
+function getPublishedDiscoveryBooks() {
+  return books.filter(book => book.demo || book.isPublished === true);
+}
+
+function getDiscoveryRating(book) {
+  return bookRatingSummaries.get(String(book.id)) || {averageRating:0,ratingCount:0};
+}
+
+function getDiscoveryBookDate(book) {
+  return Date.parse(book.createdAt || "") || 0;
+}
+
+function scoreDiscoveryMood(book, mood) {
+  const genre = String(book.genre || "").toLocaleLowerCase("ka");
+  const text = [book.title,book.description,book.author,book.genre].join(" ").toLocaleLowerCase("ka");
+  let score = 0;
+  if (mood.genres.some(term => genre.includes(term.toLocaleLowerCase("ka")))) score += 4;
+  mood.keywords.forEach(term => {
+    if (text.includes(term.toLocaleLowerCase("ka"))) score += 1;
+  });
+  return score;
+}
+
+function renderDiscoveryHub() {
+  const hub = document.querySelector("#discoveryHub");
+  if (!hub) return;
+  const published = getPublishedDiscoveryBooks();
+  hub.classList.toggle("hidden", published.length === 0);
+  if (!published.length) return;
+
+  const moodButtons = hub.querySelector("#discoveryMoodButtons");
+  const moodResults = hub.querySelector("#discoveryMoodResults");
+  if (moodButtons) {
+    moodButtons.innerHTML = discoveryMoodOptions.map(mood => `
+      <button class="discovery-mood-button ${activeDiscoveryMood === mood.key ? "active" : ""}"
+        type="button" data-discovery-mood="${mood.key}" aria-pressed="${activeDiscoveryMood === mood.key}">
+        <span aria-hidden="true">${mood.icon}</span>${mood.label}
+      </button>`).join("");
+  }
+
+  if (moodResults) {
+    if (!activeDiscoveryMood) {
+      moodResults.innerHTML = '<p class="discovery-mood-hint">აირჩიე განწყობა და ბიბლიოთეკიდან შენთვის შესაფერის წიგნებს შეგირჩევთ.</p>';
+    } else {
+      const mood = discoveryMoodOptions.find(item => item.key === activeDiscoveryMood);
+      const matches = published.map(book => ({book,score:scoreDiscoveryMood(book,mood)}))
+        .filter(item => item.score > 0)
+        .sort((a,b) => b.score-a.score ||
+          getDiscoveryRating(b.book).averageRating-getDiscoveryRating(a.book).averageRating ||
+          getDiscoveryBookDate(b.book)-getDiscoveryBookDate(a.book))
+        .slice(0,6)
+        .map(item => item.book);
+      moodResults.innerHTML = `
+        <div class="discovery-result-heading">
+          <div><span class="eyebrow">შერჩეული განწყობა</span><h3>${escapeHtml(mood.label)} ამბები</h3></div>
+          <button class="discovery-clear-button" type="button" data-clear-discovery-mood>გასუფთავება ×</button>
+        </div>
+        ${matches.length
+          ? `<div class="book-grid discovery-book-grid">${renderDiscoveryBookCards(matches)}</div>`
+          : '<p class="discovery-mood-hint">ამ განწყობასთან შესაფერისი წიგნი ჯერ ვერ ვიპოვეთ. სცადე სხვა განწყობა.</p>'}`;
+    }
+  }
+
+  const dayPickContainer = hub.querySelector("#discoveryDayPick");
+  if (dayPickContainer) {
+    const date = new Date();
+    const dateKey = date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate();
+    const dayIndex = dateKey % published.length;
+    const dayBook = published[dayIndex];
+    const rating = getDiscoveryRating(dayBook);
+    dayPickContainer.innerHTML = `
+      <article class="discovery-featured-card" data-discovery-book="${escapeHtml(dayBook.id)}">
+        <div class="discovery-featured-cover">${cover(dayBook)}</div>
+        <div class="discovery-featured-copy">
+          <span class="discovery-kicker">დღის არჩევანი · ${date.toLocaleDateString("ka-GE",{day:"numeric",month:"long"})}</span>
+          <h3>${escapeHtml(dayBook.title)}</h3>
+          <p class="discovery-featured-author">${escapeHtml(dayBook.author)} · ${escapeHtml(dayBook.genre || "სხვა")}</p>
+          <p class="discovery-featured-description">${escapeHtml(String(dayBook.description || "აღმოაჩინე ეს წიგნი GegaEbooks-ის ბიბლიოთეკაში.").slice(0,230))}</p>
+          <div class="discovery-featured-meta">
+            ${rating.ratingCount ? `<span>★ ${rating.averageRating.toFixed(1)} · ${rating.ratingCount} შეფასება</span>` : "<span>აღმოაჩინე ახალი წიგნი</span>"}
+            <span>${escapeHtml(dayBook.format || "წიგნი")}</span>
+          </div>
+          <button class="primary-btn discovery-open-button" type="button" data-discovery-book="${escapeHtml(dayBook.id)}">წიგნის ნახვა <span>↗</span></button>
+        </div>
+      </article>`;
+  }
+
+  const hiddenGemsContainer = hub.querySelector("#discoveryHiddenGems");
+  if (hiddenGemsContainer) {
+    const lessReviewed = [...published].filter(book => String(book.id)!==String(published[dayIndexSafe(published)].id))
+      .sort((a,b) => {
+        const ratingA=getDiscoveryRating(a),ratingB=getDiscoveryRating(b);
+        return ratingA.ratingCount-ratingB.ratingCount ||
+          ratingB.averageRating-ratingA.averageRating ||
+          getDiscoveryBookDate(a)-getDiscoveryBookDate(b);
+      }).slice(0,4);
+    hiddenGemsContainer.innerHTML = lessReviewed.length
+      ? renderDiscoveryBookCards(lessReviewed)
+      : '<p class="discovery-mood-hint">კატალოგში სხვა წიგნები ჯერ არ არის.</p>';
+  }
+
+  const personalContainer = hub.querySelector("#discoveryPersonalBooks");
+  const personalHeading = hub.querySelector("#discoveryPersonalHeading");
+  const personalCopy = hub.querySelector("#discoveryPersonalCopy");
+  if (personalContainer) {
+    const shelfEntries = [...userBookShelves.values()];
+    const shelfIds = new Set(shelfEntries.map(entry => String(entry.book_id)));
+    const genreScores = new Map();
+    shelfEntries.forEach(entry => {
+      const book=published.find(item=>String(item.id)===String(entry.book_id));
+      if(!book?.genre)return;
+      genreScores.set(book.genre,(genreScores.get(book.genre)||0)+(
+        entry.shelf_status==="reading"?3:entry.shelf_status==="read"?2:1
+      ));
+    });
+    const favoriteAuthorKeys = new Set([...favoriteAuthors.values()].map(item=>normalizeAuthorKey(item?.name||item?.author_name||"")));
+    const hasPreferences = genreScores.size>0 || favoriteAuthorKeys.size>0;
+    const candidates = published.filter(book=>!shelfIds.has(String(book.id)));
+    const ranked = candidates.map(book=>{
+      const genreScore=genreScores.get(book.genre)||0;
+      const authorScore=favoriteAuthorKeys.has(normalizeAuthorKey(book.author))?5:0;
+      const rating=getDiscoveryRating(book);
+      return {book,score:genreScore*3+authorScore,averageRating:rating.averageRating,ratingCount:rating.ratingCount};
+    }).sort((a,b)=>{
+      if(hasPreferences)return b.score-a.score || b.averageRating-a.averageRating || b.ratingCount-a.ratingCount;
+      return b.averageRating-a.averageRating || b.ratingCount-a.ratingCount || getDiscoveryBookDate(b.book)-getDiscoveryBookDate(a.book);
+    }).slice(0,4).map(item=>item.book);
+
+    if (personalHeading) personalHeading.textContent = currentUser
+      ? (hasPreferences ? "შენთვის შერჩეული" : "შენთვის შერჩეული წიგნები")
+      : "მკითხველების არჩევანი";
+    if (personalCopy) personalCopy.textContent = currentUser
+      ? (hasPreferences ? "შენი თაროსა და რჩეული ავტორების მიხედვით." : "დაამატე წიგნები პირად თაროზე და რეკომენდაციებს შენს გემოვნებას მოვარგებთ.")
+      : "კატალოგის შეფასებებზე დაყრდნობით შერჩეული წიგნები.";
+    personalContainer.innerHTML = ranked.length
+      ? renderDiscoveryBookCards(ranked)
+      : '<p class="discovery-mood-hint">ამ ეტაპზე ახალი რეკომენდაციები არ გვაქვს — დაამატე წიგნები კატალოგიდან.</p>';
+  }
+}
+
+function dayIndexSafe(items) {
+  if (!items.length) return 0;
+  const date = new Date();
+  const key = date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate();
+  return key % items.length;
 }
 
 function syncCatalogSidebarsVisibility() {
@@ -529,6 +686,7 @@ async function loadFavoriteAuthors() {
   favoriteAuthorsAvailable = true;
   favoriteAuthorsReady = true;
   renderFavoriteAuthorFeed();
+  renderDiscoveryHub();
   if (document.querySelector("#favoriteAuthorsDialog")?.open) renderFavoriteAuthorsDialog();
   if (favoriteAuthorsPageOpen) renderFavoriteAuthorsPage();
 }
@@ -2072,6 +2230,7 @@ function renderAccountPersonalSummary() {
   const wantToReadCount = shelves.filter(item => item.shelf_status === "want_to_read").length;
   const readingCount = shelves.filter(item => item.shelf_status === "reading").length;
   const readCount = shelves.filter(item => item.shelf_status === "read").length;
+  renderDiscoveryHub();
   stats.innerHTML = [
     ["reading",readingCount,"ვკითხულობ"],
     ["want_to_read",wantToReadCount,"წასაკითხი"],
@@ -4852,6 +5011,13 @@ document.querySelector("#collectionsGrid").addEventListener("click",event=>{
   if(card)openCollectionPage(card.dataset.openCollection);
 });
 document.querySelector("#favoriteAuthorFeed").addEventListener("click",event=>{
+  const card=event.target.closest("[data-discovery-book]");
+  if(card)void openBook(card.dataset.discoveryBook);
+});
+document.querySelector("#discoveryHub").addEventListener("click",event=>{
+  const mood=event.target.closest("[data-discovery-mood]");
+  if(mood){activeDiscoveryMood=mood.dataset.discoveryMood;renderDiscoveryHub();return;}
+  if(event.target.closest("[data-clear-discovery-mood]")){activeDiscoveryMood="";renderDiscoveryHub();return;}
   const card=event.target.closest("[data-discovery-book]");
   if(card)void openBook(card.dataset.discoveryBook);
 });
