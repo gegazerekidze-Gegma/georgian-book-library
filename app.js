@@ -4661,8 +4661,10 @@ function pinCatalogSidebarsAtCurrentPosition() {
       panel.style.setProperty("left", Math.round(rect.left) + "px", "important");
       panel.style.setProperty("width", Math.round(rect.width) + "px", "important");
       panel.style.setProperty("margin-top", "0", "important");
-      panel.style.setProperty("max-height", "calc(100vh - " + Math.round(rect.top + 18) + "px)", "important");
-      panel.style.setProperty("overflow-y", "auto", "important");
+      // Do not let wheel/trackpad scrolling move the account panel's contents.
+      // Scrolling over this fixed panel should scroll the page behind it instead.
+      panel.style.setProperty("max-height", "none", "important");
+      panel.style.setProperty("overflow", "visible", "important");
       panel.style.setProperty("z-index", "40", "important");
       panel.style.setProperty("box-sizing", "border-box", "important");
 
