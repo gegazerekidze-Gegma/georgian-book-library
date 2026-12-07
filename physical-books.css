@@ -738,3 +738,46 @@
     font-size: 8px;
   }
 }
+
+/* Click an author name to filter the physical collection to that author. */
+.physical-book-author-filter {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: rgba(158, 154, 160, .35);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.physical-book-author-filter:hover {
+  color: #d4e3a0;
+  text-decoration-color: currentColor;
+}
+.physical-library-filter-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 13px;
+}
+.physical-author-filter-clear {
+  padding: 4px 9px;
+  border: 1px solid rgba(189, 202, 134, .3);
+  border-radius: 20px;
+  background: rgba(189, 202, 134, .06);
+  color: #d4e3a0;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+.physical-author-filter-clear:hover {
+  border-color: rgba(189, 202, 134, .75);
+  background: rgba(189, 202, 134, .12);
+}
