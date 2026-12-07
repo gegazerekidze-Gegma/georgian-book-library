@@ -6895,3 +6895,17 @@ html.site-maintenance-active body > #maintenanceScreen {
   .admin-user-management { justify-content:flex-start; }
   .admin-user-block-duration { flex:1 1 110px; }
 }
+
+
+/* Admin: dynamic homepage panel visibility controls. */
+.home-panel-disabled {
+  display: none !important;
+}
+.home-panels-settings-list {
+  display: grid;
+  gap: 0;
+}
+.home-panels-settings-note {
+  margin-top: 14px;
+  line-height: 1.6;
+}
