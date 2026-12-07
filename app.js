@@ -4573,13 +4573,20 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void syncUserActivity();
 });
 
-function updateCatalogSidebarPinning() {
+function updateCatalogSidebarPinning(forceReposition = false) {
   const columns = document.querySelector("#catalogBrowse > .catalog-columns");
   const account = document.querySelector("#accountSidebar");
   const rightPanel = document.querySelector("#catalogBrowse > .catalog-columns > .catalog-sidebars");
   if (!columns || !account || !rightPanel) return;
 
   const panels = [account, rightPanel];
+  if (forceReposition) {
+    panels.forEach(panel => {
+      panel.classList.remove("catalog-sidebar-pinned");
+      panel.style.removeProperty("left");
+      panel.style.removeProperty("width");
+    });
+  }
   if (window.innerWidth <= 1100) {
     panels.forEach(panel => {
       panel.classList.remove("catalog-sidebar-pinned");
@@ -4611,7 +4618,7 @@ function updateCatalogSidebarPinning() {
 }
 
 window.addEventListener("scroll", updateCatalogSidebarPinning, {passive:true});
-window.addEventListener("resize", updateCatalogSidebarPinning, {passive:true});
+window.addEventListener("resize", () => updateCatalogSidebarPinning(true), {passive:true});
 
 if (configured) {
   // Supabase emits INITIAL_SESSION once on subscription. Use it as the single
