@@ -5144,3 +5144,62 @@ html.account-cached-session #accountLoggedIn.hidden {
 html.account-cached-admin #adminOpen.hidden {
   display: inline-flex !important;
 }
+
+
+/* Show the complete library only after its first data, settings, and auth loads finish. */
+html.site-initializing,
+html.site-initializing body {
+  min-height: 100%;
+  overflow: hidden;
+}
+html.site-initializing body > header,
+html.site-initializing body > main,
+html.site-initializing body > footer {
+  visibility: hidden !important;
+}
+.site-boot-screen {
+  display: none;
+}
+html.site-initializing .site-boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(83, 51, 79, .23), transparent 48%),
+    #0d0b11;
+}
+.site-boot-content {
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  text-align: center;
+}
+.site-boot-brand {
+  color: #f0e9e4;
+  font-family: Georgia, "Noto Serif Georgian", serif;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: .4px;
+}
+.site-boot-caption {
+  color: #a99da6;
+  font-size: 11px;
+  letter-spacing: .4px;
+}
+.site-boot-spinner {
+  width: 25px;
+  height: 25px;
+  margin-top: 7px;
+  border: 2px solid rgba(161, 141, 101, .20);
+  border-top-color: #a18d65;
+  border-radius: 50%;
+  animation: site-boot-spin .8s linear infinite;
+}
+@keyframes site-boot-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-boot-spinner { animation: none; }
+}
