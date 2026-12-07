@@ -4573,54 +4573,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void syncUserActivity();
 });
 
-function updateCatalogSidebarPinning(forceReposition = false) {
-  const columns = document.querySelector("#catalogBrowse > .catalog-columns");
-  const account = document.querySelector("#accountSidebar");
-  const rightPanel = document.querySelector("#catalogBrowse > .catalog-columns > .catalog-sidebars");
-  if (!columns || !account || !rightPanel) return;
-
-  const panels = [account, rightPanel];
-  const clearPin = () => panels.forEach(panel => {
-    panel.classList.remove("catalog-sidebar-pinned");
-    panel.style.removeProperty("left");
-    panel.style.removeProperty("width");
-  });
-
-  if (forceReposition) {
-    clearPin();
-    delete account.dataset.pinTrigger;
-  }
-  if (window.innerWidth <= 1100) {
-    clearPin();
-    delete account.dataset.pinTrigger;
-    return;
-  }
-
-  // Remember the original document position so pinned elements can unpin
-  // correctly when the visitor scrolls back above the catalog.
-  let trigger = Number(account.dataset.pinTrigger);
-  if (!Number.isFinite(trigger)) {
-    trigger = account.getBoundingClientRect().top + window.scrollY - 98;
-    account.dataset.pinTrigger = String(trigger);
-  }
-  const shouldPin = window.scrollY >= trigger;
-  if (!shouldPin) {
-    clearPin();
-    return;
-  }
-
-  panels.forEach(panel => {
-    if (panel.classList.contains("catalog-sidebar-pinned")) return;
-    const bounds = panel.getBoundingClientRect();
-    panel.style.left = Math.round(bounds.left) + "px";
-    panel.style.width = Math.round(bounds.width) + "px";
-    panel.classList.add("catalog-sidebar-pinned");
-  });
-}
-
-window.addEventListener("scroll", updateCatalogSidebarPinning, {passive:true});
-window.addEventListener("resize", () => updateCatalogSidebarPinning(true), {passive:true});
-window.addEventListener("load", () => updateCatalogSidebarPinning(true), {once:true});
 
 if (configured) {
   // Supabase emits INITIAL_SESSION once on subscription. Use it as the single
