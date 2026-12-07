@@ -1248,14 +1248,13 @@ async function fetchWikipediaAuthorResults(query, language) {
   endpoint.searchParams.set("prop", "extracts");
   endpoint.searchParams.set("exintro", "1");
   endpoint.searchParams.set("explaintext", "1");
-  endpoint.searchParams.set("exchars", "6000");
+  endpoint.searchParams.set("exsentences", "10");
   endpoint.searchParams.set("redirects", "1");
   endpoint.searchParams.set("format", "json");
   endpoint.searchParams.set("formatversion", "2");
   endpoint.searchParams.set("origin", "*");
 
   const response = await fetch(endpoint.toString(), {
-    headers: {Accept:"application/json"},
     signal: AbortSignal.timeout(15000)
   });
   if (!response.ok) throw new Error(language + " Wikipedia: HTTP " + response.status);
