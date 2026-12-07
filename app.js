@@ -4579,35 +4579,100 @@ document.addEventListener("visibilitychange", () => {
 /* Keep side panels locked at their exact original screen positions beside the first book row.
    The panels remain in their original DOM/grid cells; no scroll-threshold jump is used. */
 
-/* Sync the account panel's height with the right sidebar so both sticky panels
-   reach the catalog's lower boundary at exactly the same scroll position. */
-function syncCatalogAccountSidebarHeight() {
-  const accountPanel = document.querySelector("#accountSidebar");
-  const rightPanel = document.querySelector("#catalogRightSidebar");
-  if (!accountPanel || !rightPanel) return;
+/* Keep both catalog sidebars fixed at their exact opening positions while the catalog is on screen. */
+const catalogFixedSidebarStates = new Map();
 
-  if (window.innerWidth <= 1100) {
-    accountPanel.style.removeProperty("height");
+function restoreCatalogFixedSidebar(panel) {
+  if (!panel || !catalogFixedSidebarStates.has(panel)) return;
+  panel.classList.remove("catalog-sidebar-fixed", "catalog-sidebar-outside");
+  panel.style.removeProperty("--catalog-sidebar-left");
+  panel.style.removeProperty("--catalog-sidebar-top");
+  panel.style.removeProperty("--catalog-sidebar-width");
+  catalogFixedSidebarStates.delete(panel);
+}
+
+function updateCatalogFixedSidebarVisibility() {
+  const browse = document.querySelector("#catalogBrowse");
+  if (!browse) return;
+  const browseRect = browse.getBoundingClientRect();
+
+  catalogFixedSidebarStates.forEach((state, panel) => {
+    const panelBottom = state.top + state.height;
+    const overlapsCatalog = browseRect.bottom > state.top && browseRect.top < panelBottom;
+    panel.classList.toggle("catalog-sidebar-outside", !overlapsCatalog || browse.classList.contains("hidden"));
+  });
+}
+
+function pinCatalogSidebarsAtOpeningPosition() {
+  const browse = document.querySelector("#catalogBrowse");
+  const panels = [
+    document.querySelector("#accountSidebar"),
+    document.querySelector("#catalogRightSidebar")
+  ].filter(Boolean);
+
+  if (window.innerWidth <= 1100 || !browse || browse.classList.contains("hidden")) {
+    panels.forEach(restoreCatalogFixedSidebar);
     return;
   }
 
-  const rightHeight = rightPanel.getBoundingClientRect().height;
-  if (rightHeight > 0) {
-    accountPanel.style.height = Math.round(rightHeight) + "px";
-  }
+  panels.forEach(panel => {
+    if (catalogFixedSidebarStates.has(panel)) return;
+    const rect = panel.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    // Capture each panel's own opening size and coordinates; do not stretch either panel.
+    panel.style.setProperty("--catalog-sidebar-left", Math.round(rect.left) + "px");
+    panel.style.setProperty("--catalog-sidebar-top", Math.round(rect.top) + "px");
+    panel.style.setProperty("--catalog-sidebar-width", Math.round(rect.width) + "px");
+    panel.classList.add("catalog-sidebar-fixed");
+    catalogFixedSidebarStates.set(panel, {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height
+    });
+  });
+
+  updateCatalogFixedSidebarVisibility();
 }
 
-const catalogRightPanelForHeightSync = document.querySelector("#catalogRightSidebar");
-const catalogAccountPanelForHeightSync = document.querySelector("#accountSidebar");
+function refreshCatalogFixedSidebars() {
+  [
+    document.querySelector("#accountSidebar"),
+    document.querySelector("#catalogRightSidebar")
+  ].filter(Boolean).forEach(restoreCatalogFixedSidebar);
+  requestAnimationFrame(() => requestAnimationFrame(pinCatalogSidebarsAtOpeningPosition));
+}
 
-if (catalogRightPanelForHeightSync && catalogAccountPanelForHeightSync) {
-  if ("ResizeObserver" in window) {
-    new ResizeObserver(() => requestAnimationFrame(syncCatalogAccountSidebarHeight))
-      .observe(catalogRightPanelForHeightSync);
-  }
-  window.addEventListener("load", syncCatalogAccountSidebarHeight, {once: true});
-  window.addEventListener("resize", syncCatalogAccountSidebarHeight, {passive: true});
-  requestAnimationFrame(() => requestAnimationFrame(syncCatalogAccountSidebarHeight));
+window.addEventListener("load", () => {
+  requestAnimationFrame(() => requestAnimationFrame(pinCatalogSidebarsAtOpeningPosition));
+  window.setTimeout(pinCatalogSidebarsAtOpeningPosition, 800);
+  window.setTimeout(pinCatalogSidebarsAtOpeningPosition, 1800);
+}, {once: true});
+window.addEventListener("scroll", updateCatalogFixedSidebarVisibility, {passive: true});
+window.addEventListener("resize", refreshCatalogFixedSidebars, {passive: true});
+
+const catalogRightSidebarForPinning = document.querySelector("#catalogRightSidebar");
+if (catalogRightSidebarForPinning && "MutationObserver" in window) {
+  new MutationObserver(() => {
+    if (catalogFixedSidebarStates.size < 2) {
+      requestAnimationFrame(pinCatalogSidebarsAtOpeningPosition);
+    }
+  }).observe(catalogRightSidebarForPinning, {childList: true, subtree: true});
+}
+
+const catalogBrowseForFixedSidebarObserver = document.querySelector("#catalogBrowse");
+if (catalogBrowseForFixedSidebarObserver && "MutationObserver" in window) {
+  new MutationObserver(() => {
+    if (catalogBrowseForFixedSidebarObserver.classList.contains("hidden")) {
+      [
+        document.querySelector("#accountSidebar"),
+        document.querySelector("#catalogRightSidebar")
+      ].filter(Boolean).forEach(restoreCatalogFixedSidebar);
+    } else {
+      requestAnimationFrame(pinCatalogSidebarsAtOpeningPosition);
+    }
+  }).observe(catalogBrowseForFixedSidebarObserver, {attributes: true, attributeFilter: ["class"]});
 }
 
 
