@@ -274,6 +274,24 @@
 
 
 
+  <dialog id="userRegistrationDialog" class="dialog user-registration-dialog">
+    <button class="close" data-close="userRegistrationDialog" type="button" aria-label="რეგისტრაციის ფანჯრის დახურვა">×</button>
+    <div class="eyebrow">GEGAEBOOKS · რეგისტრაცია</div>
+    <h2>შექმენი ანგარიში<span class="accent">.</span></h2>
+    <p class="muted">შეავსე ველები ახალი ანგარიშის შესაქმნელად.</p>
+    <form id="userRegistrationForm" class="user-registration-form">
+      <div class="user-registration-name-fields">
+        <label>სახელი<input name="firstName" type="text" maxlength="80" autocomplete="given-name" placeholder="სახელი"></label>
+        <label>გვარი<input name="lastName" type="text" maxlength="80" autocomplete="family-name" placeholder="გვარი"></label>
+      </div>
+      <label>ელფოსტა<input name="email" type="email" maxlength="254" autocomplete="email" required placeholder="ელფოსტა"></label>
+      <label>პაროლი<input name="password" type="password" minlength="6" autocomplete="new-password" required placeholder="მინიმუმ 6 სიმბოლო"></label>
+      <label>გაიმეორე პაროლი<input name="passwordConfirm" type="password" minlength="6" autocomplete="new-password" required placeholder="პაროლის გამეორება"></label>
+      <button class="primary-btn full" id="userRegistrationSubmit" type="submit">ანგარიშის შექმნა ↗</button>
+    </form>
+    <div id="userRegistrationNotice" class="notice hidden" role="status" aria-live="polite"></div>
+  </dialog>
+
   <dialog id="myShelfDialog" class="dialog my-shelf-dialog">
     <button class="close" data-close="myShelfDialog" type="button" aria-label="თაროს დახურვა">×</button>
     <div class="eyebrow">პირადი ბიბლიოთეკა</div>
