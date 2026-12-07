@@ -26,6 +26,17 @@ let currentCatalogPage = 1;
 const CATALOG_PAGE_SIZE = 8;
 let bookRatingSummaries = new Map();
 let authorsPanelEnabled = true;
+let registrationEnabled = true;
+let extendedSettingsAvailable = !configured;
+let maintenanceModeEnabled = false;
+let maintenanceMessage = "საიტი დროებით ტექნიკურ სამუშაოებს გადის. გთხოვ, მოგვიანებით დაბრუნდი.";
+let showDiscoveryPanelEnabled = true;
+let showCollectionsPanelEnabled = true;
+let showCommunityLinkEnabled = true;
+const bookDetailVisibility = {
+  author:true, genre:true, description:true, series:true, format:true,
+  publishedDate:true, publisher:true, pageCount:true, language:true, metadataSource:true
+};
 let authorDirectoryOpen = false;
 let authorProfileReturnToDirectory = false;
 let authorsPanelSettingAvailable = true;
@@ -367,6 +378,8 @@ function renderCatalogPagination(totalItems) {
 }
 
 function render() {
+  applyHomepageSettings();
+  applyMaintenanceMode();
   renderCollectionCards();
   renderFavoriteAuthorFeed();
   renderDiscoveryHub();
@@ -491,7 +504,7 @@ function renderDiscoveryHub() {
   if (discoveryToggle) {
     discoveryToggle.disabled = published.length === 0;
   }
-  hub.classList.toggle("hidden", published.length === 0 || !discoveryPanelOpen);
+  hub.classList.toggle("hidden", published.length === 0 || !discoveryPanelOpen || !showDiscoveryPanelEnabled);
   if (!published.length) return;
 
   const moodButtons = hub.querySelector("#discoveryMoodButtons");
@@ -627,7 +640,7 @@ function renderCollectionCards() {
   const grid = document.querySelector("#collectionsGrid");
   if (!section || !grid) return;
   const visible = collections.filter(item => item.is_published && item.books?.length);
-  section.classList.toggle("hidden", !visible.length);
+  section.classList.toggle("hidden", !visible.length || !showCollectionsPanelEnabled);
   grid.innerHTML = visible.map(item => {
     const images = item.books.slice(0, 3).filter(book => book.coverUrl);
     return `
@@ -2029,6 +2042,22 @@ function isMissingAuthorsPanelColumn(error) {
 
 let siteSettingsRowAvailable = false;
 
+function applyHomepageSettings() {
+  document.querySelector("#discoveryEntryPanel")?.classList.toggle("hidden", !showDiscoveryPanelEnabled);
+  document.querySelector("#communityLink")?.classList.toggle("hidden", !showCommunityLinkEnabled);
+  const collections = document.querySelector("#collectionsSection");
+  if (collections && !showCollectionsPanelEnabled) collections.classList.add("hidden");
+}
+
+function applyMaintenanceMode() {
+  const active = maintenanceModeEnabled && !isAdmin && !isAdminPage;
+  document.documentElement.classList.toggle("site-maintenance-active", active);
+  const screen = document.querySelector("#maintenanceScreen");
+  screen?.classList.toggle("hidden", !active);
+  const message = document.querySelector("#maintenanceMessage");
+  if (message) message.textContent = maintenanceMessage || "საიტი დროებით ტექნიკურ სამუშაოებს გადის. გთხოვ, მოგვიანებით დაბრუნდი.";
+}
+
 function updateSettingsHelpState() {
   const onlineHelp = document.querySelector("#onlineReadingHelp");
   const previewHelp = document.querySelector("#previewHelp");
@@ -2037,6 +2066,32 @@ function updateSettingsHelpState() {
   const downloadsToggle = document.querySelector("#downloadsToggle");
   const authorsPanelToggle = document.querySelector("#authorsPanelToggle");
   const authorsPanelHelp = document.querySelector("#authorsPanelHelp");
+  const extendedValues = {
+    registration_enabled:registrationEnabled,
+    maintenance_mode:maintenanceModeEnabled,
+    show_discovery_panel:showDiscoveryPanelEnabled,
+    show_collections_panel:showCollectionsPanelEnabled,
+    show_community_link:showCommunityLinkEnabled
+  };
+  document.querySelectorAll("[data-site-setting]").forEach(toggle => {
+    const column = toggle.dataset.siteSetting;
+    if (Object.prototype.hasOwnProperty.call(extendedValues, column)) {
+      toggle.checked = extendedValues[column] === true;
+      toggle.disabled = !siteSettingsRowAvailable || !extendedSettingsAvailable;
+    }
+  });
+  document.querySelectorAll("[data-book-detail-field]").forEach(toggle => {
+    const field = toggle.dataset.bookDetailField;
+    toggle.checked = bookDetailVisibility[field] !== false;
+    toggle.disabled = !siteSettingsRowAvailable || !extendedSettingsAvailable;
+  });
+  const messageInput = document.querySelector("#maintenanceMessageInput");
+  if (messageInput) {
+    messageInput.value = maintenanceMessage;
+    messageInput.disabled = !siteSettingsRowAvailable || !extendedSettingsAvailable;
+  }
+  const messageSave = document.querySelector("#maintenanceMessageSave");
+  if (messageSave) messageSave.disabled = !siteSettingsRowAvailable || !extendedSettingsAvailable;
 
   if (onlineToggle) {
     onlineToggle.checked = onlineReadingEnabled;
@@ -2109,8 +2164,11 @@ async function loadSettings() {
     previewSettingAvailable = false;
     authorsPanelSettingAvailable = false;
     authorsPanelSettingsReady = true;
+    extendedSettingsAvailable = false;
     updateSettingsHelpState();
     siteSettingsLoaded = true;
+    applyHomepageSettings();
+    applyMaintenanceMode();
     render();
     console.error("site_settings row unavailable:", base.error || "No row for id=true");
     return;
@@ -2133,6 +2191,32 @@ async function loadSettings() {
   authorsPanelSettingAvailable = !authorsPanel.error;
   authorsPanelEnabled = authorsPanel.error ? true : (authorsPanel.data?.authors_panel_enabled ?? true);
 
+  const extended = await db.from("site_settings").select(
+    "registration_enabled, maintenance_mode, maintenance_message, show_discovery_panel, show_collections_panel, show_community_link, " +
+    "show_book_author, show_book_genre, show_book_description, show_book_series, show_book_format, show_book_published_date, " +
+    "show_book_publisher, show_book_page_count, show_book_language, show_book_metadata_source"
+  ).eq("id", true).maybeSingle();
+  extendedSettingsAvailable = !extended.error && Boolean(extended.data);
+  if (extendedSettingsAvailable) {
+    const settings = extended.data;
+    registrationEnabled = settings.registration_enabled !== false;
+    maintenanceModeEnabled = settings.maintenance_mode === true;
+    maintenanceMessage = settings.maintenance_message || maintenanceMessage;
+    showDiscoveryPanelEnabled = settings.show_discovery_panel !== false;
+    showCollectionsPanelEnabled = settings.show_collections_panel !== false;
+    showCommunityLinkEnabled = settings.show_community_link !== false;
+    bookDetailVisibility.author = settings.show_book_author !== false;
+    bookDetailVisibility.genre = settings.show_book_genre !== false;
+    bookDetailVisibility.description = settings.show_book_description !== false;
+    bookDetailVisibility.series = settings.show_book_series !== false;
+    bookDetailVisibility.format = settings.show_book_format !== false;
+    bookDetailVisibility.publishedDate = settings.show_book_published_date !== false;
+    bookDetailVisibility.publisher = settings.show_book_publisher !== false;
+    bookDetailVisibility.pageCount = settings.show_book_page_count !== false;
+    bookDetailVisibility.language = settings.show_book_language !== false;
+    bookDetailVisibility.metadataSource = settings.show_book_metadata_source !== false;
+  }
+
   if (online.error && !isMissingOnlineReadingColumn(online.error)) {
     console.error("Could not load online reading setting:", online.error);
   }
@@ -2146,6 +2230,8 @@ async function loadSettings() {
   authorsPanelSettingsReady = true;
   updateSettingsHelpState();
   siteSettingsLoaded = true;
+  applyHomepageSettings();
+  applyMaintenanceMode();
   render();
 }
 
@@ -2186,6 +2272,33 @@ async function saveGlobalSiteSetting({
   setNotice(document.querySelector("#uploadNotice"), `${label} ${nextValue ? "ჩართულია" : "გამორთულია"}.`);
   return true;
 }
+async function saveMaintenanceMessage() {
+  const input = document.querySelector("#maintenanceMessageInput");
+  const button = document.querySelector("#maintenanceMessageSave");
+  if (!isAdmin || !db || !input || !siteSettingsRowAvailable || !extendedSettingsAvailable) return;
+  const nextMessage = String(input.value || "").trim().slice(0, 400);
+  if (!nextMessage) {
+    alert("ტექნიკური შეტყობინება ცარიელი არ უნდა იყოს.");
+    input.value = maintenanceMessage;
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = "ინახება..."; }
+  try {
+    const {data,error} = await db.from("site_settings")
+      .update({maintenance_message:nextMessage,updated_at:new Date().toISOString()})
+      .eq("id",true).select("id").maybeSingle();
+    if (error || !data) throw error || new Error("პარამეტრი არ განახლდა.");
+    maintenanceMessage = nextMessage;
+    applyMaintenanceMode();
+    setNotice(document.querySelector("#uploadNotice"), "ტექნიკური შეტყობინება შენახულია.");
+  } catch (error) {
+    alert("შეტყობინების შენახვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"));
+    input.value = maintenanceMessage;
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "შეტყობინების შენახვა"; }
+  }
+}
+
 async function loadBooks() {
   if (!db) return;
   if (loadingBooks) return;
@@ -2452,6 +2565,22 @@ async function refreshCurrentUser(user) {
         .select("online_reading_enabled, download_enabled")
         .eq("user_id", nextUser.id).maybeSingle();
       if (error) throw error;
+
+      const blockState = await db.from("user_access")
+        .select("is_blocked, blocked_until")
+        .eq("user_id", nextUser.id).maybeSingle();
+      const blockedNow = !blockState.error &&
+        blockState.data?.is_blocked === true &&
+        (!blockState.data?.blocked_until || Date.parse(blockState.data.blocked_until) > Date.now());
+      if (blockedNow && !allowed) {
+        await db.auth.signOut({scope:"local"}).catch(signOutError =>
+          console.warn("Could not clear a blocked user's local session:", signOutError)
+        );
+        if (revision !== authStateRevision) return;
+        await refreshCurrentUser(null);
+        setNotice(document.querySelector("#accountNotice"), "ეს ანგარიში დროებით დაბლოკილია. წვდომის აღსადგენად დაუკავშირდი ადმინისტრატორს.", true);
+        return;
+      }
 
       nextIsAdmin = allowed;
       nextAccess = {
@@ -2798,6 +2927,10 @@ async function submitUserLogin(event) {
 }
 
 function openUserRegistrationDialog() {
+  if (!registrationEnabled) {
+    setNotice(document.querySelector("#accountNotice"), "ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია.", true);
+    return;
+  }
   const email = document.querySelector("#userEmail")?.value.trim() || "";
   const registrationUrl = new URL("/register.html", window.location.origin);
   if (email) registrationUrl.searchParams.set("email", email);
@@ -3268,27 +3401,27 @@ async function openBook(id) {
           ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
           : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
   const detailMetadata = [
-    book.seriesName
+    bookDetailVisibility.series && book.seriesName
       ? `<div class="book-detail-meta-item book-detail-series"><span>წიგნების სერია</span><b><button class="series-open-link" type="button" data-open-series="${escapeHtml(book.seriesName)}">${escapeHtml(book.seriesName)}${book.seriesNumber ? " · წიგნი №" + escapeHtml(book.seriesNumber) : ""} ↗</button></b></div>`
       : "",
-    book.format
+    bookDetailVisibility.format && book.format
       ? `<div class="book-detail-meta-item"><span>წიგნის ფორმატი</span><b>${escapeHtml(book.format)}</b></div>`
       : "",
-    book.publishedDate
+    bookDetailVisibility.publishedDate && book.publishedDate
       ? `<div class="book-detail-meta-item"><span>გამოცემის თარიღი</span><b>${escapeHtml(book.publishedDate)}</b></div>`
-      : (book.year ? `<div class="book-detail-meta-item"><span>გამოცემის წელი</span><b>${escapeHtml(book.year)}</b></div>` : ""),
-    book.publisher ? `<div class="book-detail-meta-item"><span>გამომცემლობა</span><b>${escapeHtml(book.publisher)}</b></div>` : "",
-    book.pageCount ? `<div class="book-detail-meta-item"><span>გვერდების რაოდენობა</span><b>${escapeHtml(book.pageCount)}</b></div>` : "",
-    book.language ? `<div class="book-detail-meta-item"><span>გამოცემის ენა</span><b>${escapeHtml(book.language)}</b></div>` : "",
-    book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
+      : (bookDetailVisibility.publishedDate && book.year ? `<div class="book-detail-meta-item"><span>გამოცემის წელი</span><b>${escapeHtml(book.year)}</b></div>` : ""),
+    bookDetailVisibility.publisher && book.publisher ? `<div class="book-detail-meta-item"><span>გამომცემლობა</span><b>${escapeHtml(book.publisher)}</b></div>` : "",
+    bookDetailVisibility.pageCount && book.pageCount ? `<div class="book-detail-meta-item"><span>გვერდების რაოდენობა</span><b>${escapeHtml(book.pageCount)}</b></div>` : "",
+    bookDetailVisibility.language && book.language ? `<div class="book-detail-meta-item"><span>გამოცემის ენა</span><b>${escapeHtml(book.language)}</b></div>` : "",
+    bookDetailVisibility.metadataSource && book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
     <div class="detail-layout">${cover(book)}<div>
-      <div class="eyebrow">${escapeHtml(book.genre)}</div>
+      ${bookDetailVisibility.genre ? `<div class="eyebrow">${escapeHtml(book.genre)}</div>` : ""}
       <h2>${escapeHtml(book.title)}</h2>
-      <div class="book-author-line"><button class="book-author-page-link" type="button" data-open-author="${escapeHtml(book.author)}">${escapeHtml(book.author)}</button>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>
+      ${bookDetailVisibility.author ? `<div class="book-author-line"><button class="book-author-page-link" type="button" data-open-author="${escapeHtml(book.author)}">${escapeHtml(book.author)}</button>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>` : ""}
       ${detailMetadata ? `<div class="book-detail-meta">${detailMetadata}</div>` : ""}
-      <p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>${actions}${downloadStatus}
+      ${bookDetailVisibility.description ? `<p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>` : ""}${actions}${downloadStatus}
       <div class="detail-actions discovery-detail-actions">
         <button class="secondary-btn" type="button" data-share-book="${escapeHtml(book.id)}">წიგნის გაზიარება ↗</button>
         ${book.seriesName ? `<button class="secondary-btn" type="button" data-open-series="${escapeHtml(book.seriesName)}">სერიის ყველა წიგნი</button>` : ""}
@@ -5651,6 +5784,82 @@ document.querySelector("#authorsPanelToggle").addEventListener("change", async e
     }
   });
 });
+
+const extraSiteSettingHandlers = [
+  {
+    selector:"#showDiscoveryPanelToggle", column:"show_discovery_panel",
+    get previous(){ return showDiscoveryPanelEnabled; }, label:"განწყობის პანელი",
+    save:value => { showDiscoveryPanelEnabled=value; render(); }
+  },
+  {
+    selector:"#showCollectionsPanelToggle", column:"show_collections_panel",
+    get previous(){ return showCollectionsPanelEnabled; }, label:"თემატური კოლექციები",
+    save:value => { showCollectionsPanelEnabled=value; render(); }
+  },
+  {
+    selector:"#showCommunityLinkToggle", column:"show_community_link",
+    get previous(){ return showCommunityLinkEnabled; }, label:"მკითხველების სივრცის ბმული",
+    save:value => { showCommunityLinkEnabled=value; applyHomepageSettings(); }
+  },
+  {
+    selector:"#registrationToggle", column:"registration_enabled",
+    get previous(){ return registrationEnabled; }, label:"რეგისტრაცია",
+    save:value => { registrationEnabled=value; }
+  },
+  {
+    selector:"#maintenanceToggle", column:"maintenance_mode",
+    get previous(){ return maintenanceModeEnabled; }, label:"Maintenance Mode",
+    save:value => { maintenanceModeEnabled=value; applyMaintenanceMode(); }
+  }
+];
+extraSiteSettingHandlers.forEach(item => {
+  const toggle=document.querySelector(item.selector);
+  toggle?.addEventListener("change", async () => {
+    const nextValue=toggle.checked;
+    await saveGlobalSiteSetting({
+      column:item.column,nextValue,previousValue:item.previous,toggle,label:item.label,
+      onSaved:item.save
+    });
+  });
+});
+
+document.querySelector("#adminSettings").addEventListener("change", async event => {
+  const toggle = event.target.closest("[data-book-detail-field]");
+  if (!toggle) return;
+  const field = toggle.dataset.bookDetailField;
+  const columnByField = {
+    author:"show_book_author",genre:"show_book_genre",description:"show_book_description",
+    series:"show_book_series",format:"show_book_format",publishedDate:"show_book_published_date",
+    publisher:"show_book_publisher",pageCount:"show_book_page_count",language:"show_book_language",
+    metadataSource:"show_book_metadata_source"
+  };
+  const column = columnByField[field];
+  if (!column || !Object.prototype.hasOwnProperty.call(bookDetailVisibility,field)) return;
+  await saveGlobalSiteSetting({
+    column,nextValue:toggle.checked,previousValue:bookDetailVisibility[field],toggle,
+    label:"წიგნის ინფორმაციის ხილვადობა",
+    onSaved:value => { bookDetailVisibility[field]=value; }
+  });
+});
+
+document.querySelectorAll("[data-settings-category]").forEach(button => {
+  button.addEventListener("click", () => {
+    const category = button.dataset.settingsCategory;
+    document.querySelectorAll("[data-settings-category]").forEach(tab => {
+      const active = tab === button;
+      tab.classList.toggle("active",active);
+      tab.setAttribute("aria-selected",String(active));
+    });
+    document.querySelectorAll("[data-settings-panel]").forEach(panel => {
+      const active = panel.dataset.settingsPanel === category;
+      panel.classList.toggle("hidden",!active);
+      panel.classList.toggle("active",active);
+    });
+  });
+});
+document.querySelector("#openUsersFromSettings").addEventListener("click", () => showAdminTab("users"));
+document.querySelector("#maintenanceMessageSave").addEventListener("click", () => void saveMaintenanceMessage());
+
 document.querySelector("#readerPrev").addEventListener("click", () => changeReaderPage(-1));
 document.querySelector("#readerNext").addEventListener("click", () => changeReaderPage(1));
 document.querySelector("#readerZoomOut").addEventListener("click", () =>
@@ -5708,6 +5917,8 @@ if (configured) {
 
 function revealInitialSite() {
   renderAccountStateSafely();
+  applyHomepageSettings();
+  applyMaintenanceMode();
   document.documentElement.classList.remove("site-initializing");
   document.querySelector("#siteBootScreen")?.remove();
 }
