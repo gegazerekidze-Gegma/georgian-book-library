@@ -4596,7 +4596,6 @@ function restoreCatalogFixedSidebar(panel) {
 function pinCatalogSidebarsAtCurrentPosition() {
   const browse = document.querySelector("#catalogBrowse");
   const panels = [
-    document.querySelector("#accountSidebar"),
     document.querySelector("#catalogRightSidebar")
   ].filter(Boolean);
 
@@ -4621,7 +4620,6 @@ function pinCatalogSidebarsAtCurrentPosition() {
 
 function refreshCatalogSidebarPositions() {
   const panels = [
-    document.querySelector("#accountSidebar"),
     document.querySelector("#catalogRightSidebar")
   ].filter(Boolean);
   panels.forEach(restoreCatalogFixedSidebar);
@@ -4636,7 +4634,6 @@ if (catalogBrowseForSidebarObserver && "MutationObserver" in window) {
   new MutationObserver(() => {
     if (catalogBrowseForSidebarObserver.classList.contains("hidden")) {
       [
-        document.querySelector("#accountSidebar"),
         document.querySelector("#catalogRightSidebar")
       ].forEach(restoreCatalogFixedSidebar);
     } else {
