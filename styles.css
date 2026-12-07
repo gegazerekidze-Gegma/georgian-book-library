@@ -3533,18 +3533,16 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 }
 
 
-/* Keep the right sidebar anchored while scrolling, matching the account panel. */
+/* Sidebars stay in the grid until the scroll handler pins them to the viewport. */
 .catalog-sidebars {
-  position: sticky;
-  top: 98px;
+  position: static;
+  top: auto;
   right: auto;
   width: auto;
-  max-height: calc(100vh - 118px);
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
   align-self: start;
-  z-index: 2;
-  scrollbar-width: thin;
-  scrollbar-color: #51465a transparent;
+  z-index: auto;
 }
 
 /* Administrator-only personal inventory of physical books. */
@@ -4881,15 +4879,14 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   align-items: start;
 }
 .account-sidebar {
-  position: -webkit-sticky;
-  position: sticky;
-  top: 98px;
+  position: static;
+  top: auto;
   align-self: start;
-  height: fit-content;
+  height: auto;
   margin-top: 45px;
   min-width: 0;
-  max-height: calc(100vh - 118px);
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
   padding: 18px 15px 16px;
   border: 1px solid rgba(161,141,101,.38);
   border-radius: 10px;
@@ -5104,16 +5101,17 @@ html.admin-route-pending body #favoriteAuthorsOpen {
   }
 }
 
-/* Keep both catalog side panels pinned to the viewport while the page scrolls. */
+/* Applied by the scroll handler once the panels reach the top of the viewport. */
 @media (min-width: 1101px) {
-  #catalogBrowse > .catalog-columns > .account-sidebar,
-  #catalogBrowse > .catalog-columns > .catalog-sidebars {
-    position: -webkit-sticky !important;
-    position: sticky !important;
+  #catalogBrowse > .catalog-columns > .account-sidebar.catalog-sidebar-pinned,
+  #catalogBrowse > .catalog-columns > .catalog-sidebars.catalog-sidebar-pinned {
+    position: fixed !important;
     top: 98px !important;
+    margin-top: 0 !important;
     align-self: start !important;
     height: max-content !important;
-    max-height: none !important;
-    overflow: visible !important;
+    max-height: calc(100vh - 118px) !important;
+    overflow-y: auto !important;
+    z-index: 8 !important;
   }
 }
