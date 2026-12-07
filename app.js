@@ -2211,6 +2211,7 @@ function renderAccountProfile() {
 }
 
 function renderAccountPersonalSummary() {
+  renderDiscoveryHub();
   const stats = document.querySelector("#accountPersonalStats");
   if (!stats) return;
   if (!currentUser) {
@@ -2230,7 +2231,6 @@ function renderAccountPersonalSummary() {
   const wantToReadCount = shelves.filter(item => item.shelf_status === "want_to_read").length;
   const readingCount = shelves.filter(item => item.shelf_status === "reading").length;
   const readCount = shelves.filter(item => item.shelf_status === "read").length;
-  renderDiscoveryHub();
   stats.innerHTML = [
     ["reading",readingCount,"ვკითხულობ"],
     ["want_to_read",wantToReadCount,"წასაკითხი"],
