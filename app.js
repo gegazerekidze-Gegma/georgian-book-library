@@ -1114,22 +1114,45 @@ function renderSimilarBooks(book) {
 }
 
 async function shareBook(bookId) {
-  const book = books.find(item=>String(item.id)===String(bookId));
+  const book = books.find(item => String(item.id) === String(bookId));
   if (!book) return;
-  const url = new URL(window.location.href);
-  url.searchParams.delete("admin");
-  url.searchParams.set("book",String(book.id));
-  const shareUrl = url.toString();
-  const shareData = {title:book.title,text:`${book.title} — ${book.author} | GegaEbooks`,url:shareUrl};
+
+  // This server-rendered URL gives Facebook and other crawlers the real
+  // book cover, title and description before the browser app is loaded.
+  const shareUrl = `https://gegabooks.com.ge/api/share?id=${encodeURIComponent(book.id)}`;
+  const message = [
+    `📚 ${book.title}`,
+    `ავტორი: ${book.author}`,
+    book.description ? String(book.description).replace(/\\s+/g, " ").trim().slice(0, 260) : "",
+    "აღმოაჩინე GegaEbooks-ის ქართულ ელექტრონულ ბიბლიოთეკაში."
+  ].filter(Boolean).join("\\n");
+  const shareData = {
+    title: `${book.title} — ${book.author} | GegaEbooks`,
+    text: message,
+    url: shareUrl
+  };
+
   if (navigator.share) {
-    try { await navigator.share(shareData); return; }
-    catch (error) { if (error?.name === "AbortError") return; }
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+    }
   }
+
+  const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+  const popup = window.open(facebookUrl, "_blank", "popup=yes,width=760,height=720");
+  if (popup) {
+    popup.opener = null;
+    return;
+  }
+
   try {
     await navigator.clipboard.writeText(shareUrl);
-    alert("წიგნის ბმული დაკოპირდა.");
+    alert("Facebook-ის ფანჯარა ვერ გაიხსნა — წიგნის გაზიარების ბმული დაკოპირდა.");
   } catch (_) {
-    window.prompt("დააკოპირე წიგნის ბმული:",shareUrl);
+    window.prompt("დააკოპირე წიგნის გაზიარების ბმული:", shareUrl);
   }
 }
 
