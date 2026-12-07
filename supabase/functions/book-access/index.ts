@@ -16,6 +16,13 @@ function isMissingPreviewColumn(error: { code?: string; message?: string; detail
       (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
 }
 
+function isMissingMaintenanceColumn(error: { code?: string; message?: string; details?: string }) {
+  const message = String(error?.message || "").toLowerCase();
+  return error?.code === "42703" || error?.code === "PGRST204" ||
+    (message.includes("maintenance_mode") &&
+      (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -110,11 +117,15 @@ Deno.serve(async (req) => {
 
     let { data: settings, error: settingsError } = await admin
       .from("site_settings")
-      .select("downloads_enabled, online_reading_enabled, preview_enabled")
+      .select("downloads_enabled, online_reading_enabled, preview_enabled, maintenance_mode")
       .eq("id", true)
       .single();
 
-    if (settingsError && (isMissingOnlineReadingColumn(settingsError) || isMissingPreviewColumn(settingsError))) {
+    if (settingsError && (
+      isMissingOnlineReadingColumn(settingsError) ||
+      isMissingPreviewColumn(settingsError) ||
+      isMissingMaintenanceColumn(settingsError)
+    )) {
       // Compatibility with a database that has not yet received all settings migrations.
       const legacy = await admin.from("site_settings")
         .select("downloads_enabled, online_reading_enabled")
@@ -135,6 +146,13 @@ Deno.serve(async (req) => {
       settingsError = null;
     }
     if (settingsError) throw settingsError;
+
+    if (settings?.maintenance_mode === true && !requesterIsAdmin) {
+      return new Response(JSON.stringify({ error: "The library is temporarily unavailable for maintenance" }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
 
     if (action === "read" && requesterAccess?.online_reading_enabled !== true) {
       return new Response(JSON.stringify({ error: "Your account does not have online reading permission" }), {
