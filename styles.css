@@ -4583,3 +4583,207 @@ html.admin-route-pending body #favoriteAuthorsOpen {
     width: 100%;
   }
 }
+
+
+/* Consistent responsive layout across large desktop monitors and laptops. */
+@media (min-width: 761px) {
+  .topbar {
+    padding-inline: clamp(28px, 5vw, 76px);
+    gap: clamp(12px, 1.4vw, 20px);
+  }
+
+  .topbar-actions {
+    gap: clamp(7px, .8vw, 12px);
+  }
+
+  .hero {
+    padding-left: clamp(48px, 7vw, 112px);
+    padding-right: clamp(48px, 7vw, 112px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: clamp(28px, 4vw, 64px);
+  }
+
+  .hero-foot {
+    left: clamp(48px, 7vw, 112px);
+    right: clamp(48px, 7vw, 112px);
+  }
+
+  .hero::before {
+    left: clamp(36px, 5vw, 88px);
+    right: clamp(36px, 5vw, 88px);
+  }
+}
+
+/* Give the catalog one centered content width instead of letting it spread
+   differently on very wide screens. */
+.catalog.section {
+  width: 100%;
+  max-width: 1520px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(24px, 4vw, 56px) !important;
+  padding-right: clamp(24px, 4vw, 56px) !important;
+  box-sizing: border-box;
+}
+
+.catalog > #catalogBrowse > .filters,
+.catalog > #catalogBrowse > .catalog-control-bar,
+.catalog > #catalogBrowse > .active-filter,
+.catalog > #catalogBrowse > .catalog-columns,
+.catalog > .book-inline-view {
+  width: 100%;
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+
+.catalog-columns {
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 28px;
+}
+
+.catalog-results,
+.catalog-sidebars {
+  min-width: 0;
+}
+
+.catalog-results .book-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 210px));
+  justify-content: start;
+  align-items: start;
+  gap: 28px 22px;
+}
+
+.catalog-results .book-grid > .book-card {
+  width: 100%;
+  max-width: 210px;
+  min-width: 0;
+}
+
+.catalog-results .book-grid > .book-card .book-info {
+  width: 100%;
+  max-width: 210px;
+}
+
+.catalog-results .book-grid > .book-card .cover {
+  width: 100%;
+  max-width: 210px;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+
+.catalog-results .book-grid > .book-card .cover:has(.book-poster) {
+  height: auto;
+  aspect-ratio: auto;
+}
+
+.book-inline-view {
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (min-width: 1051px) and (max-width: 1279px) {
+  .catalog-columns {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 22px;
+  }
+
+  .catalog-results .book-grid {
+    grid-template-columns: repeat(3, minmax(0, 210px));
+    gap: 26px 18px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1050px) {
+  .catalog-columns {
+    grid-template-columns: minmax(0, 1fr) 200px;
+    gap: 18px;
+  }
+
+  .catalog-results .book-grid {
+    grid-template-columns: repeat(2, minmax(0, 210px));
+    gap: 24px 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  .catalog.section {
+    max-width: none;
+    padding-left: clamp(14px, 4vw, 28px) !important;
+    padding-right: clamp(14px, 4vw, 28px) !important;
+  }
+
+  .catalog > #catalogBrowse > .filters,
+  .catalog > #catalogBrowse > .catalog-control-bar,
+  .catalog > #catalogBrowse > .active-filter,
+  .catalog > #catalogBrowse > .catalog-columns,
+  .catalog > .book-inline-view {
+    max-width: none;
+  }
+
+  .catalog-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .catalog-results .book-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: start;
+    gap: 22px 14px;
+  }
+
+  .catalog-results .book-grid > .book-card,
+  .catalog-results .book-grid > .book-card .book-info,
+  .catalog-results .book-grid > .book-card .cover {
+    width: 100%;
+    max-width: 175px;
+  }
+
+  .hero {
+    padding-left: 7vw;
+    padding-right: 7vw;
+  }
+
+  .hero-foot {
+    left: 7vw;
+    right: 7vw;
+  }
+
+  .hero::before {
+    left: 4vw;
+    right: 4vw;
+  }
+}
+
+/* Keep series-page book cards at a predictable poster size on desktop. */
+@media (min-width: 761px) {
+  .series-page-heading + .series-page-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 210px));
+    justify-content: start;
+    align-items: start;
+    gap: 24px 22px;
+  }
+
+  .series-page-heading + .series-page-list > .book-card,
+  .series-page-heading + .series-page-list > .book-card .book-info {
+    width: 100%;
+    max-width: 210px;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .series-page-heading + .series-page-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .series-page-heading + .series-page-list > .book-card,
+  .series-page-heading + .series-page-list > .book-card .book-info {
+    width: 100%;
+    max-width: 175px;
+  }
+}
