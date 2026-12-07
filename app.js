@@ -1830,13 +1830,11 @@ async function ensureCurrentUserContext() {
 }
 
 function renderAccountState() {
-  const button = document.querySelector("#userAccountOpen");
   const loggedOut = document.querySelector("#accountLoggedOut");
   const loggedIn = document.querySelector("#accountLoggedIn");
-  if (!button || !loggedOut || !loggedIn) return;
+  if (!loggedOut || !loggedIn) return;
 
-  button.textContent = currentUser ? "ჩემი ანგარიში" : "შესვლა / რეგისტრაცია";
-  const logoutButton = document.querySelector("#userLogoutTopbar");
+  const logoutButton = document.querySelector("#userLogoutSidebar");
   if (logoutButton) logoutButton.classList.toggle("hidden", !currentUser);
   const adminButton = document.querySelector("#adminOpen");
   if (adminButton) adminButton.classList.toggle("hidden", !isAdmin);
@@ -1865,8 +1863,11 @@ function renderAccountState() {
 
 function openAccountDialog() {
   renderAccountState();
-  document.querySelector("#accountNotice").classList.add("hidden");
-  document.querySelector("#accountDialog").showModal();
+  const notice = document.querySelector("#accountNotice");
+  notice?.classList.add("hidden");
+  const panel = document.querySelector("#accountSidebar");
+  panel?.scrollIntoView({behavior:"smooth", block:"center"});
+  if (!currentUser) document.querySelector("#userEmail")?.focus({preventScroll:true});
 }
 
 async function submitUserLogin(event) {
@@ -4330,10 +4331,9 @@ document.querySelector("#physicalBooksQuickOpen").addEventListener("click", () =
 document.querySelector("#adminBackToSite").addEventListener("click", () => {
   window.location.assign("/");
 });
-document.querySelector("#userAccountOpen").addEventListener("click", openAccountDialog);
 document.querySelector("#userLoginForm").addEventListener("submit", submitUserLogin);
 document.querySelector("#userRegisterButton").addEventListener("click", registerUser);
-document.querySelector("#userLogoutTopbar").addEventListener("click", logoutUser);
+document.querySelector("#userLogoutSidebar").addEventListener("click", logoutUser);
 document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdminUsers);
 document.querySelector("#adminStatsRefresh").addEventListener("click", loadAdminStats);
 document.querySelector("#adminStatsRange").addEventListener("change", loadAdminStats);
