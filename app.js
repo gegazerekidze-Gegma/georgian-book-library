@@ -4608,31 +4608,14 @@ function updateCatalogFixedPanelVisibility() {
   const browseIsHidden = browse.classList.contains("hidden");
 
   catalogFixedPanelStates.forEach((state, panel) => {
-    // A fixed panel may only occupy the vertical area still covered by the catalog.
-    // Its top stays at the opening coordinate; its height shrinks at the catalog's end.
-    const panelTopIsInsideCatalog =
+    // Keep the panel at its original size. Hide the whole panel before it
+    // would extend past the catalog into the next page section.
+    const panelFullyInsideCatalog =
       !browseIsHidden &&
       browseRect.top <= state.top &&
-      browseRect.bottom > state.top;
+      browseRect.bottom >= state.top + state.height;
 
-    panel.classList.toggle("catalog-panel-outside", !panelTopIsInsideCatalog);
-
-    if (!panelTopIsInsideCatalog) {
-      panel.style.setProperty("max-height", "0px", "important");
-      return;
-    }
-
-    const viewportRoom = Math.max(0, window.innerHeight - state.top - 12);
-    const catalogRoom = Math.max(0, browseRect.bottom - state.top);
-    const availableHeight = Math.max(
-      1,
-      Math.min(state.height, viewportRoom, catalogRoom)
-    );
-    panel.style.setProperty(
-      "max-height",
-      Math.floor(availableHeight) + "px",
-      "important"
-    );
+    panel.classList.toggle("catalog-panel-outside", !panelFullyInsideCatalog);
   });
 }
 
