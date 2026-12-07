@@ -2001,12 +2001,14 @@ async function ensureCurrentUserContext() {
 
 function renderAccountProfile() {
   const avatar = document.querySelector("#accountProfileAvatar");
+  const profileStatus = document.querySelector("#accountProfileStatus");
   const displayName = document.querySelector("#accountProfileDisplayName");
   const email = document.querySelector("#userSignedInAs");
   const form = document.querySelector("#accountProfileForm");
   if (!currentUser) {
     if (avatar) avatar.textContent = "მ";
-    if (displayName) displayName.textContent = "მკითხველი";
+    if (profileStatus) profileStatus.textContent = "მკითხველი";
+    if (displayName) displayName.textContent = "";
     if (email) email.textContent = "";
     if (form) form.dataset.profileUserId = "";
     return;
@@ -2021,7 +2023,8 @@ function renderAccountProfile() {
     ? db.storage.from("user-avatars").getPublicUrl(avatarPath).data.publicUrl
     : "";
 
-  if (displayName) displayName.textContent = isAdmin ? "ადმინისტრატორი" : (fullName || "მკითხველი");
+  if (profileStatus) profileStatus.textContent = isAdmin ? "ადმინისტრატორი" : "მკითხველი";
+  if (displayName) displayName.textContent = fullName;
   if (email) email.textContent = currentUser.email || "";
   if (avatar) {
     avatar.innerHTML = avatarUrl
