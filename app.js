@@ -3078,7 +3078,7 @@ function renderPhysicalBookMetadataResults(results) {
         '<small>' + escapeHtml(details) + '</small>' +
         '<div class="metadata-result-actions">' + source +
           '<button type="button" class="secondary-btn" data-physical-metadata-use="' + index + '">' +
-            (index === 0 ? "სხვა გამოცემის არჩევა" : "ამ მონაცემების გამოყენება") +
+            (index === 0 ? "ამ მონაცემების თავიდან გამოყენება" : "ამ გამოცემის გამოყენება") +
           '</button>' +
         '</div>' +
       '</div></article>';
@@ -3115,8 +3115,6 @@ function physicalBookLanguageFromCode(value) {
 function physicalBookGenreFromMetadata(categories) {
   const values = Array.isArray(categories) ? categories : [categories || ""];
   const text = values.join(" ").toLowerCase();
-  const mapped = metadataGenre(values);
-  if (mapped !== "სხვა") return mapped;
   if (/horror|ghost|supernatural|საშინელ/.test(text)) return "საშინელებათა";
   if (/adventure|travel|სათავგადასავლ/.test(text)) return "სათავგადასავლო";
   if (/romance|love story|რომანტიკ/.test(text)) return "რომანტიკა";
@@ -3124,7 +3122,8 @@ function physicalBookGenreFromMetadata(categories) {
   if (/biograph|memoir|ბიოგრაფ/.test(text)) return "ბიოგრაფია";
   if (/poetry|poem|პოეზ/.test(text)) return "პოეზია";
   if (/classic|classics|კლასიკ/.test(text)) return "კლასიკა";
-  return "";
+  const mapped = metadataGenre(values);
+  return mapped !== "სხვა" ? mapped : "";
 }
 
 function applyPhysicalBookMetadata(item, force = false) {
