@@ -877,57 +877,6 @@ body {
   margin-top: 12px;
 }
 
-.user-registration-dialog {
-  width: min(500px, calc(100% - 28px));
-  max-width: 500px;
-  padding: clamp(22px, 4vw, 34px);
-}
-.user-registration-dialog h2 {
-  margin: 9px 0;
-  font-size: clamp(23px, 4vw, 30px);
-}
-.user-registration-form {
-  display: grid;
-  gap: 13px;
-  margin-top: 20px;
-}
-.user-registration-form label {
-  display: grid;
-  gap: 7px;
-  color: #d6cfd0;
-  font-size: 11px;
-}
-.user-registration-form input {
-  width: 100%;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  outline: none;
-  background: #111318;
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
-}
-.user-registration-form input:focus {
-  border-color: var(--lime);
-  box-shadow: 0 0 0 2px rgba(189, 202, 134, .12);
-}
-.user-registration-name-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px;
-}
-.user-registration-form button:disabled {
-  opacity: .6;
-  cursor: wait;
-}
-@media (max-width: 480px) {
-  .user-registration-name-fields {
-    grid-template-columns: 1fr;
-    gap: 13px;
-  }
-}
 .account-permissions {
   margin: 18px 0;
   padding: 15px;
@@ -5687,5 +5636,148 @@ html.site-initializing .site-boot-screen {
 @media (max-width: 760px) {
   .account-profile-form-grid {
     grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+
+/* Dedicated, neatly arranged registration page */
+body.registration-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(85, 69, 94, .2), transparent 44%),
+    #101114;
+}
+.registration-topbar {
+  min-height: 76px;
+  padding: 0 clamp(20px, 7vw, 100px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(16, 17, 20, .88);
+}
+.registration-back-link {
+  color: #c7c2ca;
+  font-size: 12px;
+  transition: color .18s ease;
+}
+.registration-back-link:hover,
+.registration-login-hint a:hover {
+  color: var(--lime);
+}
+.registration-main {
+  width: 100%;
+  min-height: calc(100vh - 76px);
+  padding: 48px 18px 64px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.registration-card {
+  width: min(100%, 510px);
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid #34313c;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(30, 27, 35, .98), rgba(20, 21, 26, .99) 55%);
+  box-shadow: 0 24px 75px rgba(0, 0, 0, .38);
+}
+.registration-card h1 {
+  margin: 13px 0 8px;
+  font-size: clamp(32px, 6vw, 43px);
+  line-height: 1.2;
+  letter-spacing: -1.5px;
+}
+.registration-intro {
+  margin: 0;
+  color: #a5a3ad;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.registration-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 28px;
+}
+.registration-field {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.registration-field label {
+  color: #e0dce3;
+  font-size: 12px;
+  font-weight: 600;
+}
+.registration-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 14px;
+  border: 1px solid #3b3b45;
+  border-radius: 7px;
+  outline: none;
+  background: #111318;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.registration-field input::placeholder {
+  color: #70717a;
+}
+.registration-field input:focus {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 3px rgba(198, 243, 106, .1);
+}
+.registration-field small {
+  color: #898994;
+  font-size: 10px;
+}
+.registration-submit {
+  width: 100%;
+  min-height: 47px;
+  margin-top: 6px;
+  justify-content: space-between;
+}
+.registration-form button:disabled {
+  opacity: .62;
+  cursor: wait;
+}
+.registration-login-hint {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid #33313a;
+  color: #a5a3ad;
+  text-align: center;
+  font-size: 11px;
+}
+.registration-login-hint a {
+  color: #e2e0e5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.registration-success-link {
+  width: 100%;
+  margin-top: 17px;
+  justify-content: center;
+}
+.registration-card .notice {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .registration-topbar {
+    min-height: 68px;
+    padding: 0 17px;
+  }
+  .registration-back-link {
+    font-size: 10px;
+  }
+  .registration-main {
+    min-height: calc(100vh - 68px);
+    padding: 24px 13px 40px;
+  }
+  .registration-card {
+    border-radius: 10px;
   }
 }
