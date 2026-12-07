@@ -5475,7 +5475,8 @@ html.site-initializing .site-boot-screen {
   min-width: 0;
   gap: 4px;
 }
-.account-profile-identity-copy strong {
+.account-profile-identity-copy strong,
+.account-profile-name {
   overflow-wrap: anywhere;
   color: #eee8df;
   font-size: 12px;
