@@ -139,6 +139,13 @@ function escapeHtml(value = "") {
   }[ch]));
 }
 
+function normalizePublicationLanguage(value) {
+  const language = String(value || "").trim().toLocaleLowerCase();
+  if (["ka", "ge", "geo", "kat", "georgian", "ქართული", "ქართული ენა"].includes(language)) return "ქართული";
+  if (["en", "eng", "english", "ინგლისური", "ინგლისური ენა"].includes(language)) return "ინგლისური";
+  return "";
+}
+
 function normalizeBookFormat(format, filePath) {
   const pathOnly = String(filePath || "").split(/[?#]/, 1)[0];
   const pathExtension = pathOnly.match(/\.([a-z0-9]+)$/i)?.[1]?.toUpperCase() || "";
@@ -4133,7 +4140,7 @@ async function useBookMetadata(index) {
   form.elements.pageCount.value = item.pageCount || "";
   form.elements.publisher.value = item.publisher || "";
   form.elements.isbn.value = item.isbn || "";
-  form.elements.language.value = item.language || "";
+  form.elements.language.value = normalizePublicationLanguage(item.language);
   form.elements.metadataSource.value = item.source || "";
   form.elements.metadataSourceUrl.value = item.sourceUrl || "";
   form.elements.coverUrl.value = item.coverUrl || "";
@@ -4441,7 +4448,7 @@ async function editBook(id) {
   form.elements.publisher.value = book.publisher || "";
   form.elements.publishedDate.value = book.publishedDate || "";
   form.elements.isbn.value = book.isbn || "";
-  form.elements.language.value = book.language || "";
+  form.elements.language.value = normalizePublicationLanguage(book.language);
   form.elements.seriesName.value = book.seriesName || "";
   form.elements.seriesNumber.value = book.seriesNumber || "";
   form.elements.metadataSource.value = book.metadataSource || "";
