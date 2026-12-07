@@ -3042,12 +3042,25 @@ function renderAdminUsers() {
     const readChecked = user.online_reading_enabled ? " checked" : "";
     const downloadChecked = user.download_enabled ? " checked" : "";
     const disabled = "";
-    const adminLabel = user.is_admin ? '<span class="admin-user-role">ადმინისტრატორი · უფლებების მართვა შესაძლებელია</span>' : "";
+    const isBlocked = !user.is_admin && user.is_blocked === true &&
+      (!user.blocked_until || Date.parse(user.blocked_until) > Date.now());
+    const blockedUntil = isBlocked && user.blocked_until
+      ? new Date(user.blocked_until).toLocaleString("ka-GE")
+      : "";
+    const blockLabel = isBlocked
+      ? '<span class="admin-user-block-status">დაბლოკილია' + (blockedUntil ? ' · ' + escapeHtml(blockedUntil) + '-მდე' : '') + '</span>'
+      : "";
+    const adminLabel = user.is_admin ? '<span class="admin-user-role">ადმინისტრატორი · დაცული ანგარიში</span>' : "";
     const deleteButton = user.is_admin ? "" :
       '<button type="button" class="admin-user-delete" data-delete-user="' + escapeHtml(user.id) + '">მომხმარებლის წაშლა</button>';
+    const blockControls = user.is_admin ? "" : isBlocked
+      ? '<button type="button" class="admin-user-block is-blocked" data-toggle-user-block="' + escapeHtml(user.id) + '">ბლოკის მოხსნა</button>'
+      : '<select class="admin-user-block-duration" data-block-duration aria-label="დაბლოკვის ხანგრძლივობა">' +
+          '<option value="24h">24 საათი</option><option value="7d">7 დღე</option><option value="30d">30 დღე</option>' +
+        '</select><button type="button" class="admin-user-block" data-toggle-user-block="' + escapeHtml(user.id) + '">დროებით დაბლოკვა</button>';
     return '<article class="admin-user-row" data-user-id="' + escapeHtml(user.id) + '">' +
       '<div class="admin-user-heading"><b>' + escapeHtml(user.email || "ელფოსტა უცნობია") + '</b>' +
-      '<small>' + created + ' · ' + confirmed + '</small>' + adminLabel + '</div>' +
+      '<small>' + created + ' · ' + confirmed + '</small>' + adminLabel + blockLabel + '</div>' +
       '<div class="admin-user-permissions">' +
         '<label class="admin-user-permission">ონლაინ კითხვა' +
           '<span class="switch"><input type="checkbox" data-user-permission="onlineReadingEnabled"' + readChecked + disabled + ' aria-label="ონლაინ კითხვის უფლება"><span class="switch-slider"></span></span>' +
@@ -3056,10 +3069,58 @@ function renderAdminUsers() {
           '<span class="switch"><input type="checkbox" data-user-permission="downloadEnabled"' + downloadChecked + disabled + ' aria-label="ჩამოტვირთვის უფლება"><span class="switch-slider"></span></span>' +
         '</label>' +
       '</div>' +
-      '<div class="admin-user-management">' + deleteButton + '</div>' +
+      '<div class="admin-user-management">' + blockControls + deleteButton + '</div>' +
       '<div class="admin-user-row-status muted" aria-live="polite"></div>' +
     '</article>';
   }).join("");
+}
+
+async function toggleRegisteredUserBlock(event) {
+  const button = event.target.closest("[data-toggle-user-block]");
+  if (!button || !isAdmin) return;
+  const userId = button.dataset.toggleUserBlock;
+  const user = adminUsers.find(item => item.id === userId);
+  if (!user || user.is_admin) return;
+
+  const currentlyBlocked = user.is_blocked === true &&
+    (!user.blocked_until || Date.parse(user.blocked_until) > Date.now());
+  const row = button.closest("[data-user-id]");
+  const duration = row?.querySelector("[data-block-duration]")?.value || "24h";
+  const durationLabel = ({ "24h":"24 საათით", "7d":"7 დღით", "30d":"30 დღით" })[duration] || "დროებით";
+  if (!currentlyBlocked && !confirm(
+    user.email + "-ის დროებით დაბლოკვა " + durationLabel + "?"
+  )) return;
+
+  button.disabled = true;
+  button.textContent = currentlyBlocked ? "იხსნება..." : "იბლოკება...";
+  const status = row?.querySelector(".admin-user-row-status");
+  if (status) status.textContent = "მიმდინარეობს...";
+  try {
+    const {data,error} = await db.functions.invoke("manage-users", {
+      body:{
+        action:currentlyBlocked ? "unblock" : "block",
+        userId,
+        duration
+      }
+    });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    user.is_blocked = data?.blocked === true;
+    user.blocked_until = data?.access?.blocked_until || null;
+    renderAdminUsers();
+    setNotice(
+      document.querySelector("#adminUsersNotice"),
+      user.is_blocked
+        ? user.email + " დროებით დაიბლოკა " + durationLabel + "."
+        : user.email + "-ს ბლოკი მოეხსნა."
+    );
+  } catch (error) {
+    console.error("Could not update user block:",error);
+    button.disabled = false;
+    button.textContent = currentlyBlocked ? "ბლოკის მოხსნა" : "დროებით დაბლოკვა";
+    if (status) status.textContent = "ცვლილება ვერ შესრულდა.";
+    setNotice(document.querySelector("#adminUsersNotice"),error?.message || "მომხმარებლის დაბლოკვა ვერ მოხერხდა.",true);
+  }
 }
 
 async function saveUserPermission(event) {
@@ -5517,7 +5578,10 @@ document.querySelector("#adminReportsList").addEventListener("click", event => {
 });
 document.querySelector("#reportBookForm").addEventListener("submit", submitBookReport);
 document.querySelector("#adminUserList").addEventListener("change", saveUserPermission);
-document.querySelector("#adminUserList").addEventListener("click", deleteRegisteredUser);
+document.querySelector("#adminUserList").addEventListener("click", event => {
+  void toggleRegisteredUserBlock(event);
+  deleteRegisteredUser(event);
+});
 document.querySelectorAll(".admin-tab").forEach(button =>
   button.addEventListener("click", () => showAdminTab(button.dataset.tab))
 );
