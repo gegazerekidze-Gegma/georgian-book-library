@@ -29,6 +29,27 @@
       <a class="primary-btn physical-page-add-link" href="/?admin=1&amp;tab=physical">ფიზიკური წიგნის დამატება ↗</a>
     </div>
 
+    <section class="physical-book-stats" aria-label="ფიზიკური ბიბლიოთეკის სტატისტიკა">
+      <article class="physical-book-stat physical-book-stat-total">
+        <span>სულ წიგნი</span><b id="physicalStatTotal">0</b>
+      </article>
+      <article class="physical-book-stat">
+        <span>წაკითხული</span><b id="physicalStatRead">0</b>
+      </article>
+      <article class="physical-book-stat">
+        <span>წასაკითხი</span><b id="physicalStatToRead">0</b>
+      </article>
+      <article class="physical-book-stat">
+        <span>ვკითხულობ</span><b id="physicalStatReading">0</b>
+      </article>
+      <article class="physical-book-stat">
+        <span>ჩემს თაროზეა</span><b id="physicalStatOwned">0</b>
+      </article>
+      <article class="physical-book-stat">
+        <span>ნათხოვარი / გაცემული</span><b id="physicalStatBorrowed">0</b>
+      </article>
+    </section>
+
     <div class="physical-page-list-heading">
       <div>
         <h2>ჩემი ფიზიკური ბიბლიოთეკა</h2>
@@ -36,6 +57,63 @@
       </div>
       <button id="physicalBooksRefresh" class="secondary-btn" type="button">განახლება ↻</button>
     </div>
+
+    <section class="physical-library-tools" aria-label="ძებნა, ფილტრები და ექსპორტი">
+      <div class="physical-library-search-row">
+        <label class="physical-library-search">
+          <span>წიგნის ძებნა</span>
+          <input id="physicalBooksSearch" type="search" placeholder="სათაური, ავტორი, გამომცემლობა ან სერია...">
+        </label>
+        <div class="physical-library-export">
+          <button id="physicalBooksExportCsv" class="secondary-btn" type="button">Excel-ში ჩამოტვირთვა (.csv)</button>
+          <button id="physicalBooksExportJson" class="secondary-btn" type="button">სრული სარეზერვო ასლი (.json)</button>
+        </div>
+      </div>
+      <div class="physical-library-filter-row">
+        <label>სტატუსი
+          <select id="physicalBooksFilterStatus">
+            <option value="">ყველა სტატუსი</option>
+            <option value="owned">ჩემს თაროზეა</option>
+            <option value="to_read">წასაკითხია</option>
+            <option value="reading">ვკითხულობ</option>
+            <option value="read">წაკითხულია</option>
+            <option value="lent">სხვას ვათხოვე</option>
+            <option value="borrowed">ნათხოვარი მაქვს</option>
+          </select>
+        </label>
+        <label>ჟანრი
+          <select id="physicalBooksFilterGenre">
+            <option value="">ყველა ჟანრი</option>
+          </select>
+        </label>
+        <label>გამოცემის წელი
+          <select id="physicalBooksFilterYear">
+            <option value="">ყველა წელი</option>
+          </select>
+        </label>
+        <label>მდგომარეობა
+          <select id="physicalBooksFilterCondition">
+            <option value="">ყველა მდგომარეობა</option>
+            <option value="new">ახალი</option>
+            <option value="like_new">თითქმის ახალი</option>
+            <option value="good">კარგი</option>
+            <option value="worn">ნახმარი</option>
+            <option value="damaged">დაზიანებული</option>
+          </select>
+        </label>
+        <label>დალაგება
+          <select id="physicalBooksSort">
+            <option value="newest">ახლად დამატებული</option>
+            <option value="title">სათაურით (ა-ჰ)</option>
+            <option value="author">ავტორით (ა-ჰ)</option>
+            <option value="year_desc">გამოცემის წლით (ახალი)</option>
+            <option value="year_asc">გამოცემის წლით (ძველი)</option>
+          </select>
+        </label>
+        <button id="physicalBooksClearFilters" class="physical-filter-reset" type="button">ფილტრების გასუფთავება</button>
+      </div>
+      <p id="physicalBooksFilterSummary" class="physical-library-filter-summary" aria-live="polite"></p>
+    </section>
 
     <div id="physicalBooksPageNotice" class="notice hidden" role="status"></div>
     <div id="physicalBooksList" class="physical-books-list" aria-live="polite"></div>
