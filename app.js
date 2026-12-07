@@ -2853,20 +2853,70 @@ function renderAccountProfile() {
   }
 }
 
+function renderAccountReaderRank(readCount) {
+  const panel = document.querySelector("#accountReaderRank");
+  if (!panel) return;
+
+  const ranks = [
+    {name:"დამწყები მკითხველი",books:0,description:"კითხვის დიდი თავგადასავალი ახლა იწყება."},
+    {name:"წიგნის მოყვარული",books:3,description:"წიგნები უკვე შენი ყოველდღიურობის ნაწილია."},
+    {name:"აქტიური მკითხველი",books:10,description:"შენ უკვე ბევრ საინტერესო სამყაროში იმოგზაურე."},
+    {name:"წიგნის მცოდნე",books:25,description:"შენი კითხვის გამოცდილება სულ უფრო იზრდება."},
+    {name:"წიგნების ოსტატი",books:50,description:"შენ GegaEbooks-ის ერთ-ერთი ყველაზე აქტიური მკითხველი ხარ."}
+  ];
+  const rankIndex = ranks.reduce((matched, rank, index) => readCount >= rank.books ? index : matched, 0);
+  const rank = ranks[rankIndex];
+  const nextRank = ranks[rankIndex + 1];
+  const progress = nextRank
+    ? Math.max(0, Math.min(100, ((readCount - rank.books) / (nextRank.books - rank.books)) * 100))
+    : 100;
+  const remaining = nextRank ? Math.max(0, nextRank.books - readCount) : 0;
+
+  panel.innerHTML = `
+    <div class="account-reader-rank-card account-reader-rank-level-${rankIndex + 1}">
+      <div class="account-reader-rank-header">
+        <div class="account-reader-rank-emblem" aria-hidden="true">${String(rankIndex + 1).padStart(2,"0")}</div>
+        <div class="account-reader-rank-copy">
+          <span class="account-reader-rank-eyebrow">მკითხველის სტატუსი</span>
+          <strong>${escapeHtml(rank.name)}</strong>
+          <p>${escapeHtml(rank.description)}</p>
+        </div>
+      </div>
+      <div class="account-reader-rank-progress" role="progressbar" aria-label="პროგრესი შემდეგ სტატუსამდე" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}">
+        <span style="width:${progress.toFixed(1)}%"></span>
+      </div>
+      <div class="account-reader-rank-footer">
+        <span>${readCount} წაკითხული წიგნი</span>
+        <span>${nextRank ? `შემდეგ სტატუსამდე: ${remaining} წიგნი` : "უმაღლესი სტატუსი მიღწეულია"}</span>
+      </div>
+    </div>`;
+  panel.classList.remove("hidden");
+}
+
 function renderAccountPersonalSummary() {
   renderDiscoveryHub();
   const stats = document.querySelector("#accountPersonalStats");
+  const rankPanel = document.querySelector("#accountReaderRank");
   if (!stats) return;
   if (!currentUser) {
     stats.innerHTML = "";
+    rankPanel?.classList.add("hidden");
     return;
   }
   if (!personalLibraryReady) {
     stats.innerHTML = '<p class="account-stats-loading">სტატისტიკა იტვირთება...</p>';
+    if (rankPanel) {
+      rankPanel.innerHTML = '<p class="account-stats-loading">მკითხველის სტატუსი იტვირთება...</p>';
+      rankPanel.classList.remove("hidden");
+    }
     return;
   }
   if (!personalLibraryAvailable) {
     stats.innerHTML = '<p class="account-stats-loading">კითხვის სტატისტიკა ამჟამად მიუწვდომელია.</p>';
+    if (rankPanel) {
+      rankPanel.innerHTML = '<p class="account-stats-loading">მკითხველის სტატუსის გამოსათვლელად კითხვის სტატისტიკაა საჭირო.</p>';
+      rankPanel.classList.remove("hidden");
+    }
     return;
   }
 
@@ -2882,6 +2932,7 @@ function renderAccountPersonalSummary() {
     <button class="account-stat account-stat-${key}" type="button" data-account-shelf="${key}" aria-label="${label} წიგნების ნახვა">
       <strong>${count}</strong><span>${label}</span>
     </button>`).join("");
+  renderAccountReaderRank(readCount);
 }
 
 function saveAccountProfile(event) {
