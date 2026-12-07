@@ -6302,3 +6302,11 @@ body.registration-page {
     margin-top: 45px;
   }
 }
+
+
+/* Keep the standard sidebar grid gap between discovery and thematic collections. */
+@media (min-width: 1101px) {
+  #catalogRightSidebar > #collectionsSection {
+    margin-top: 0;
+  }
+}
