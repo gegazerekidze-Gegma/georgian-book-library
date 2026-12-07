@@ -4324,13 +4324,32 @@ async function submitAdminLogin(event) {
 }
 
 async function logoutAdmin() {
-  const {error} = await db.auth.signOut();
-  if (error) {
-    console.error("Admin sign-out failed:", error);
-    return;
+  const button = document.querySelector("#adminLogout");
+  const notice = document.querySelector("#adminAuthNotice");
+  if (!db) return;
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "გამოსვლა...";
   }
-  await refreshCurrentUser(null);
-  window.location.replace("/");
+
+  try {
+    // Use the same local-session logout as regular accounts. The default
+    // global sign-out can fail when revoking all administrator sessions.
+    const {error} = await db.auth.signOut({scope:"local"});
+    if (error) throw error;
+
+    await refreshCurrentUser(null);
+    window.location.replace("/");
+  } catch (error) {
+    console.error("Admin sign-out failed:", error);
+    showAdminLogin(error?.message || "ადმინისტრატორიდან გასვლა ვერ მოხერხდა. სცადე თავიდან.", true);
+  } finally {
+    if (button?.isConnected) {
+      button.disabled = false;
+      button.textContent = "გასვლა";
+    }
+  }
 }
 
 filters.addEventListener("click", event => {
