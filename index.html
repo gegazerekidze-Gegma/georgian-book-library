@@ -60,6 +60,16 @@
     </div>
   </header>
 
+  <section id="maintenanceScreen" class="maintenance-screen hidden" role="status" aria-live="polite">
+    <div class="maintenance-card">
+      <span class="maintenance-mark">G</span>
+      <div class="eyebrow">GEGAEBOOKS</div>
+      <h1>ტექნიკური სამუშაოები</h1>
+      <p id="maintenanceMessage">საიტი დროებით ტექნიკურ სამუშაოებს გადის. გთხოვ, მოგვიანებით დაბრუნდი.</p>
+      <a class="secondary-btn" href="/?admin=1">ადმინისტრატორის შესვლა ↗</a>
+    </div>
+  </section>
+
   <main>
 
     <section id="favoriteAuthorFeedSection" class="curated-section hidden" aria-labelledby="favoriteAuthorFeedHeading">
@@ -956,23 +966,136 @@
         </form>
       </section>
       <section id="adminSettings" class="admin-pane hidden">
-        <div class="setting-row">
-          <div><b>ონლაინ წაკითხვის ფუნქცია</b><p class="muted" id="onlineReadingHelp">გამორთვისას ვიზიტორები წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.</p></div>
-          <label class="switch"><input id="onlineReadingToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+        <div class="settings-category-tabs" role="tablist" aria-label="პარამეტრების კატეგორიები">
+          <button class="settings-category-tab active" type="button" data-settings-category="site" role="tab" aria-selected="true">საიტის ფუნქციები</button>
+          <button class="settings-category-tab" type="button" data-settings-category="home" role="tab" aria-selected="false">მთავარი გვერდი</button>
+          <button class="settings-category-tab" type="button" data-settings-category="users" role="tab" aria-selected="false">მომხმარებლები</button>
+          <button class="settings-category-tab" type="button" data-settings-category="books" role="tab" aria-selected="false">წიგნები</button>
+          <button class="settings-category-tab" type="button" data-settings-category="security" role="tab" aria-selected="false">უსაფრთხოება</button>
         </div>
-        <div class="setting-row">
-          <div><b>5-გვერდიანი გადახედვის რეჟიმი</b><p class="muted" id="previewHelp">ჩართვისას PDF-ზე გამოჩნდება პირველი 5 გვერდი, EPUB-ზე კი პირველი 5 ეკრანი. გამორთვისას წიგნი სრულად გაიხსნება.</p></div>
-          <label class="switch"><input id="previewToggle" type="checkbox"><span class="switch-slider"></span></label>
-        </div>
-        <div class="setting-row">
-          <div><b>ჩამოტვირთვის ფუნქცია</b><p class="muted">გამორთვისას მომხმარებლები ვეღარ ჩამოტვირთავენ წიგნებს.</p></div>
-          <label class="switch"><input id="downloadsToggle" type="checkbox" checked><span class="switch-slider"></span></label>
-        </div>
-        <div class="setting-row">
-          <div><b>ავტორების პანელი</b><p class="muted" id="authorsPanelHelp">ავტორების ჩამოსაშლელი პანელი საიტზე გამოჩნდება.</p></div>
-          <label class="switch"><input id="authorsPanelToggle" type="checkbox" checked><span class="switch-slider"></span></label>
-        </div>
-        <p class="muted">ეს პარამეტრები სერვერზე ინახება და ყველა ვიზიტორზე მოქმედებს.</p>
+
+        <section class="settings-category-panel active" data-settings-panel="site" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>საიტის ფუნქციები</h3>
+            <p>ჩართე ან გამორთე ბიბლიოთეკის ძირითადი შესაძლებლობები.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>ონლაინ წაკითხვის ფუნქცია</b><p class="muted" id="onlineReadingHelp">გამორთვისას წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.</p></div>
+            <label class="switch"><input id="onlineReadingToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>5-გვერდიანი გადახედვის რეჟიმი</b><p class="muted" id="previewHelp">PDF-ზე გამოჩნდება პირველი 5 გვერდი, EPUB-ზე კი პირველი 5 ეკრანი.</p></div>
+            <label class="switch"><input id="previewToggle" type="checkbox"><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>ჩამოტვირთვის ფუნქცია</b><p class="muted">გამორთვისას მომხმარებლები ვეღარ ჩამოტვირთავენ წიგნებს.</p></div>
+            <label class="switch"><input id="downloadsToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+          </div>
+          <p class="muted">ცვლილებები სერვერზე ინახება და ყველა ვიზიტორზე ვრცელდება.</p>
+        </section>
+
+        <section class="settings-category-panel hidden" data-settings-panel="home" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>მთავარი გვერდი</h3>
+            <p>მართე მთავარი გვერდისა და კატალოგის გვერდითი პანელები.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>„იპოვე წიგნი განწყობით“</b><p class="muted">განწყობის მიხედვით წიგნის აღმოჩენის პანელი.</p></div>
+            <label class="switch"><input id="showDiscoveryPanelToggle" type="checkbox" data-site-setting="show_discovery_panel" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>ავტორების პანელი</b><p class="muted" id="authorsPanelHelp">ავტორების ჩამოსაშლელი პანელი კატალოგის გვერდით.</p></div>
+            <label class="switch"><input id="authorsPanelToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>თემატური კოლექციები</b><p class="muted">კატალოგის გვერდით კოლექციების ბლოკის ჩვენება.</p></div>
+            <label class="switch"><input id="showCollectionsPanelToggle" type="checkbox" data-site-setting="show_collections_panel" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>მკითხველების სივრცის ბმული</b><p class="muted">ზედა მენიუში საზოგადოების გვერდზე გადასვლის ბმული.</p></div>
+            <label class="switch"><input id="showCommunityLinkToggle" type="checkbox" data-site-setting="show_community_link" checked><span class="switch-slider"></span></label>
+          </div>
+        </section>
+
+        <section class="settings-category-panel hidden" data-settings-panel="users" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>მომხმარებლები</h3>
+            <p>მართე რეგისტრაციის ხელმისაწვდომობა და არსებული ანგარიშები.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>ახალი მომხმარებლების რეგისტრაცია</b><p class="muted">გამორთვისას ახალი ანგარიშების შექმნა საიტზეც და Supabase-შიც აიკრძალება.</p></div>
+            <label class="switch"><input id="registrationToggle" type="checkbox" data-site-setting="registration_enabled" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="settings-category-action">
+            <p class="muted">არსებული მომხმარებლის დროებით დაბლოკვა ან ბლოკის მოხსნა შესაძლებელია მომხმარებლების მართვის ჩანართიდან.</p>
+            <button id="openUsersFromSettings" class="secondary-btn" type="button">მომხმარებლების მართვა ↗</button>
+          </div>
+        </section>
+
+        <section class="settings-category-panel hidden" data-settings-panel="books" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>წიგნის გვერდზე გამოსაჩენი ინფორმაცია</h3>
+            <p>აირჩიე, რომელი მონაცემი გამოჩნდეს თითოეული წიგნის დეტალებში. სათაური და ყდა ყოველთვის დარჩება.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>ავტორი</b><p class="muted">ავტორის სახელი და პროფილზე გადასვლის ბმული.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="author" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>ჟანრი</b><p class="muted">წიგნის ჟანრის ჩვენება.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="genre" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>აღწერა</b><p class="muted">წიგნის მოკლე აღწერის ჩვენება.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="description" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>წიგნების სერია და ნომერი</b><p class="muted">სერიის დასახელება და წიგნის რიგითი ნომერი.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="series" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>ფორმატი</b><p class="muted">PDF ან EPUB.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="format" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>გამოცემის თარიღი / წელი</b><p class="muted">წიგნის გამოცემის თარიღი ან წელი.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="publishedDate" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>გამომცემლობა</b><p class="muted">გამომცემლის სახელწოდება.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="publisher" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>გვერდების რაოდენობა</b><p class="muted">წიგნის გვერდების რაოდენობა.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="pageCount" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>გამოცემის ენა</b><p class="muted">წიგნის გამოცემის ენა.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="language" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>მონაცემების წყარო</b><p class="muted">ინფორმაციის მომწოდებელი ვებსაიტის ბმული.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="metadataSource" checked><span class="switch-slider"></span></label>
+          </div>
+        </section>
+
+        <section class="settings-category-panel hidden" data-settings-panel="security" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>უსაფრთხოება და ტექნიკური რეჟიმი</h3>
+            <p>დროებით შეზღუდე საიტზე წვდომა ტექნიკური სამუშაოების დროს.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>Maintenance Mode — ტექნიკური რეჟიმი</b><p class="muted">ჩართვისას ჩვეულებრივი ვიზიტორები დაინახავენ ტექნიკური სამუშაოების გვერდს; ადმინისტრატორს მართვის პანელზე წვდომა შეუნარჩუნდება.</p></div>
+            <label class="switch"><input id="maintenanceToggle" type="checkbox" data-site-setting="maintenance_mode"><span class="switch-slider"></span></label>
+          </div>
+          <label class="maintenance-message-field">ტექნიკური შეტყობინება
+            <textarea id="maintenanceMessageInput" rows="3" maxlength="400">საიტი დროებით ტექნიკურ სამუშაოებს გადის. გთხოვ, მოგვიანებით დაბრუნდი.</textarea>
+          </label>
+          <div class="settings-category-action">
+            <p class="muted">შეტყობინება გამოჩნდება ყველა ვიზიტორს Maintenance Mode-ის ჩართვისას.</p>
+            <button id="maintenanceMessageSave" class="secondary-btn" type="button">შეტყობინების შენახვა</button>
+          </div>
+        </section>
       </section>
       <div id="uploadNotice" class="notice hidden" role="status"></div>
     </section>
