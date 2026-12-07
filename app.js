@@ -1953,7 +1953,7 @@ async function refreshCurrentUser(user) {
       }));
     } catch (_) {}
 
-    renderAccountState();
+    renderAccountStateSafely();
 
     void syncUserActivity();
     void loadPersonalLibrary();
@@ -1976,7 +1976,7 @@ async function refreshCurrentUser(user) {
   favoriteAuthorsAvailable = true;
   favoriteAuthorsReady = true;
   renderFavoriteAuthorFeed();
-  renderAccountState();
+  renderAccountStateSafely();
 }
 
 async function ensureCurrentUserContext() {
@@ -2028,10 +2028,15 @@ function renderAccountProfile() {
   }
 
   if (form && form.dataset.profileUserId !== currentUser.id) {
-    form.elements.firstName.value = firstName;
-    form.elements.lastName.value = lastName;
-    form.elements.newPassword.value = "";
-    form.elements.avatar.value = "";
+    const firstNameInput = form.querySelector('[name="firstName"]');
+    const lastNameInput = form.querySelector('[name="lastName"]');
+    const passwordInput = form.querySelector('[name="newPassword"]');
+    const avatarInput = form.querySelector('[name="avatar"]');
+    const removeAvatarInput = form.querySelector('[name="removeAvatar"]');
+    if (firstNameInput) firstNameInput.value = firstName;
+    if (lastNameInput) lastNameInput.value = lastName;
+    if (passwordInput) passwordInput.value = "";
+    if (avatarInput) avatarInput.value = "";
     const preview = document.querySelector("#accountProfilePhotoPreview");
     if (preview) {
       preview.src = avatarUrl;
@@ -2039,7 +2044,7 @@ function renderAccountProfile() {
       delete preview.dataset.objectUrl;
     }
     form.querySelector(".account-profile-remove-avatar")?.classList.toggle("hidden", !avatarPath);
-    form.elements.removeAvatar.checked = false;
+    if (removeAvatarInput) removeAvatarInput.checked = false;
     form.dataset.profileUserId = currentUser.id;
   }
 }
@@ -2084,11 +2089,11 @@ function saveAccountProfile(event) {
     return;
   }
 
-  const firstName = String(form.elements.firstName.value || "").trim();
-  const lastName = String(form.elements.lastName.value || "").trim();
-  const newPassword = String(form.elements.newPassword.value || "");
-  const photo = form.elements.avatar.files?.[0] || null;
-  const removeAvatar = form.elements.removeAvatar.checked;
+  const firstName = String(form.querySelector('[name="firstName"]')?.value || "").trim();
+  const lastName = String(form.querySelector('[name="lastName"]')?.value || "").trim();
+  const newPassword = String(form.querySelector('[name="newPassword"]')?.value || "");
+  const photo = form.querySelector('[name="avatar"]')?.files?.[0] || null;
+  const removeAvatar = form.querySelector('[name="removeAvatar"]')?.checked === true;
   const allowedTypes = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"};
 
   if (firstName.length > 80 || lastName.length > 80) {
@@ -2155,8 +2160,10 @@ function saveAccountProfile(event) {
         if (removed.error) console.warn("Old user avatar could not be removed:",removed.error);
       }
       form.classList.add("hidden");
-      form.elements.newPassword.value = "";
-      form.elements.avatar.value = "";
+      const passwordInput = form.querySelector('[name="newPassword"]');
+      const avatarInput = form.querySelector('[name="avatar"]');
+      if (passwordInput) passwordInput.value = "";
+      if (avatarInput) avatarInput.value = "";
       setNotice(notice,"პროფილის მონაცემები წარმატებით შეინახა.");
     } catch (error) {
       if (uploadedPath) {
@@ -2222,7 +2229,15 @@ function renderAccountState() {
   renderAccountPersonalSummary();
 }
 
-function openAccountDialog() {
+function renderAccountStateSafely() {
+  try {
+    renderAccountState();
+  } catch (error) {
+    console.error("Account panel rendering failed; keeping the library available:", error);
+  }
+}
+
+function openAccountDialog()
   renderAccountState();
   const notice = document.querySelector("#accountNotice");
   notice?.classList.add("hidden");
@@ -5067,7 +5082,7 @@ if (configured) {
       if (event === "INITIAL_SESSION" && isAdminPage) await openAdminPanel();
     }).catch(error => {
       console.error(error);
-      renderAccountState();
+      renderAccountStateSafely();
       if (event === "INITIAL_SESSION" && isAdminPage) {
         showAdminLogin("ავტორიზაციის შემოწმება ვერ მოხერხდა. სცადე თავიდან.", true);
       }
@@ -5078,14 +5093,14 @@ if (configured) {
 }
 
 function revealInitialSite() {
-  renderAccountState();
+  renderAccountStateSafely();
   document.documentElement.classList.remove("site-initializing");
   document.querySelector("#siteBootScreen")?.remove();
 }
 
 if (!configured) {
   books = starterBooks.map(book => ({...book, demo:true}));
-  renderAccountState();
+  renderAccountStateSafely();
   render();
   revealInitialSite();
 } else {
@@ -5104,9 +5119,16 @@ if (!configured) {
     console.error("Could not load initial site settings:", error);
   });
 
-  Promise.allSettled([
+  const initialSiteReady = Promise.allSettled([
     initialBooksReady,
     initialSettingsReady,
     initialAuthStateReady
-  ]).then(revealInitialSite);
+  ]);
+  const initialSiteFallback = new Promise(resolve => {
+    window.setTimeout(() => {
+      console.warn("Initial site data took too long; showing the library while pending requests continue.");
+      resolve();
+    }, 10000);
+  });
+  Promise.race([initialSiteReady, initialSiteFallback]).then(revealInitialSite);
 }
