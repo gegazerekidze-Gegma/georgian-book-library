@@ -151,7 +151,7 @@
   }
 
   async function loadCommunityFeed({reset = true} = {}) {
-    if (!communityRoute || !db || isLoadingMore) return;
+    if (!communityRoute || !db || (!reset && isLoadingMore)) return;
     const version = ++feedRequestVersion;
     if (reset) {
       nextOffset = 0;
