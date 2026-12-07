@@ -2069,11 +2069,13 @@ function renderAccountPersonalSummary() {
   }
 
   const shelves = [...userBookShelves.values()];
-  const readCount = shelves.filter(item => item.shelf_status === "read").length;
+  const wantToReadCount = shelves.filter(item => item.shelf_status === "want_to_read").length;
   const readingCount = shelves.filter(item => item.shelf_status === "reading").length;
+  const readCount = shelves.filter(item => item.shelf_status === "read").length;
   stats.innerHTML = [
-    ["read",readCount,"წაკითხული"],
-    ["reading",readingCount,"ვკითხულობ"]
+    ["want_to_read",wantToReadCount,"წასაკითხი"],
+    ["reading",readingCount,"ვკითხულობ"],
+    ["read",readCount,"წაკითხული"]
   ].map(([key,count,label]) => `
     <button class="account-stat account-stat-${key}" type="button" data-account-shelf="${key}" aria-label="${label} წიგნების ნახვა">
       <strong>${count}</strong><span>${label}</span>
