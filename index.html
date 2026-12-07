@@ -89,9 +89,46 @@
               <button class="secondary-btn account-register" id="userRegisterButton" type="button">რეგისტრაცია</button>
             </section>
             <section id="accountLoggedIn" class="hidden">
-              <p class="account-signed-in-label">შესული ხარ ანგარიშით</p>
-              <p class="account-signed-in-email" id="userSignedInAs"></p>
+              <div class="account-profile-identity">
+                <div class="account-profile-avatar" id="accountProfileAvatar" aria-hidden="true">მ</div>
+                <div class="account-profile-identity-copy">
+                  <strong id="accountProfileDisplayName">მკითხველი</strong>
+                  <small id="userSignedInAs" class="account-signed-in-email"></small>
+                </div>
+              </div>
+              <button class="secondary-btn account-profile-edit-toggle" type="button" data-account-profile-edit>პროფილის რედაქტირება</button>
+              <form id="accountProfileForm" class="account-profile-form hidden">
+                <div class="account-profile-form-grid">
+                  <label>სახელი<input name="firstName" type="text" maxlength="80" autocomplete="given-name" placeholder="სახელი"></label>
+                  <label>გვარი<input name="lastName" type="text" maxlength="80" autocomplete="family-name" placeholder="გვარი"></label>
+                </div>
+                <label class="account-profile-photo-label">პროფილის ფოტო
+                  <input name="avatar" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+                </label>
+                <img class="account-profile-photo-preview hidden" id="accountProfilePhotoPreview" alt="პროფილის ფოტოს გადახედვა">
+                <label class="account-profile-password-label">ახალი პაროლი
+                  <input name="newPassword" type="password" minlength="8" autocomplete="new-password" placeholder="ახალი პაროლი (არასავალდებულო)">
+                </label>
+                <small class="account-profile-password-hint">პაროლის შეცვლა აუცილებელი არ არის — დატოვე ველი ცარიელი.</small>
+                <label class="account-profile-remove-avatar hidden"><input name="removeAvatar" type="checkbox"> არსებული ფოტოს წაშლა</label>
+                <div class="account-profile-form-actions">
+                  <button class="primary-btn" type="submit">შენახვა</button>
+                  <button class="secondary-btn" type="button" data-account-profile-cancel>გაუქმება</button>
+                </div>
+              </form>
               <div class="account-permissions" id="userAccessSummary"></div>
+              <section class="account-personal-summary" aria-label="კითხვის სტატისტიკა">
+                <div class="account-personal-heading">ჩემი კითხვის სტატისტიკა</div>
+                <div class="account-stats-grid" id="accountPersonalStats">
+                  <div class="account-stat"><strong>—</strong><span>წაკითხული</span></div>
+                  <div class="account-stat"><strong>—</strong><span>მიმდინარე</span></div>
+                  <div class="account-stat"><strong>—</strong><span>შეფასებული</span></div>
+                </div>
+              </section>
+              <div class="account-personal-quicklinks">
+                <button class="secondary-btn" type="button" data-account-open-shelf>ჩემი ბიბლიოთეკა ↗</button>
+                <button class="secondary-btn" type="button" data-account-open-favorites>რჩეული ავტორები ↗</button>
+              </div>
               <button class="secondary-btn account-sidebar-physical-books hidden" id="physicalBooksQuickOpen" type="button">ჩემი ფიზიკური წიგნები</button>
               <button class="secondary-btn account-sidebar-logout" id="userLogoutSidebar" type="button">გასვლა</button>
             </section>
