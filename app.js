@@ -1123,9 +1123,9 @@ async function shareBook(bookId) {
   const message = [
     `📚 ${book.title}`,
     `ავტორი: ${book.author}`,
-    book.description ? String(book.description).replace(/\\s+/g, " ").trim().slice(0, 260) : "",
+    book.description ? String(book.description).replace(/\s+/g, " ").trim().slice(0, 260) : "",
     "აღმოაჩინე GegaEbooks-ის ქართულ ელექტრონულ ბიბლიოთეკაში."
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join("\n");
   const shareData = {
     title: `${book.title} — ${book.author} | GegaEbooks`,
     text: message,
