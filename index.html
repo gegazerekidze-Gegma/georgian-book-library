@@ -120,8 +120,7 @@
                 <div class="account-stats-grid" id="accountPersonalStats">
                   <div class="account-stat"><strong>—</strong><span>წაკითხული</span></div>
                   <div class="account-stat"><strong>—</strong><span>მიმდინარე</span></div>
-                  <div class="account-stat"><strong>—</strong><span>შეფასებული</span></div>
-                </div>
+                                  </div>
               </section>
               <div class="account-personal-quicklinks">
                 <button class="secondary-btn" type="button" data-account-open-shelf>ჩემი ბიბლიოთეკა ↗</button>
@@ -153,6 +152,8 @@
               if (email) email.textContent = boot.email || "მომხმარებელი";
 
               const cached = boot.cached?.userId === boot.userId ? boot.cached : null;
+              const displayName = document.getElementById("accountProfileDisplayName");
+              if (cached?.isAdmin && displayName) displayName.textContent = "ადმინისტრატორი";
               if (summary && cached) {
                 const status = enabled => `
                   <strong class="account-permission-status ${enabled ? "is-enabled" : "is-disabled"}">
