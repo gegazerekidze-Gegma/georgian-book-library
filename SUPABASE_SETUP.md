@@ -118,9 +118,3 @@ Open Library-ის ძებნა ხდება ადმინისტრ�
 `supabase/migrations/20261206_add_physical_books.sql`
 
 შემდეგ საიტზე განაახლე ადმინ პანელი და გახსენი ჩანართი **ჩემი ფიზიკური წიგნები**. ფორმაში შეგიძლია მიუთითო სათაური, ავტორი, ჟანრი (მათ შორის საკუთარი ჟანრი), გამოცემის წელი, გამომცემლობა, ენა, ISBN, გვერდების რაოდენობა, სერია, თაროს ადგილი, ყდის ბმული, წიგნის სტატუსი, ფიზიკური მდგომარეობა და პირადი შენიშვნები.
-
-
-
-## Global site skins
-
-The Admin → Settings panel lets administrators choose the public site design. The saved skin is read from the public-readable singleton row in `site_settings`, so the same choice is applied to all visitors. Run `supabase/migrations/20261207_add_site_skin_setting.sql` once in Supabase → SQL Editor to add the `active_skin` column. Supported values are `classic` and `library`.
