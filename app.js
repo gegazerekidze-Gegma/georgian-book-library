@@ -1782,6 +1782,9 @@ async function refreshCurrentUser(user) {
   isAdmin = false;
   adminUser = null;
 
+  // Render the account panel immediately; permission and library requests continue below.
+  renderAccountState();
+
   if (currentUser) {
     try {
       const allowed = await getAdminRecord(currentUser);
