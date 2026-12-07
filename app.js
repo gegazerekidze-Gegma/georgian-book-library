@@ -420,7 +420,6 @@ function renderCollectionCards() {
     return `
       <button class="collection-card" type="button" data-open-collection="${escapeHtml(item.id)}">
         <span class="collection-card-copy">
-          <small>თემატური კოლექცია · ${item.books.length} წიგნი</small>
           <b>${escapeHtml(item.title)}</b>
           <span>${escapeHtml(item.description || "აღმოაჩინე ამ თემის წიგნები.")}</span>
         </span>
