@@ -124,7 +124,7 @@
                     ${enabled ? "ჩართულია" : "გამორთულია"}
                   </strong>`;
                 summary.innerHTML = `
-                  ${cached.isAdmin ? '<div class="account-permission-role">ადმინისტრატორი</div>' : ""}
+                  ${cached.isAdmin ? '<div class="account-permission-role">ადმინისტრატორი</div>' : '<div class="account-permission-role">მკითხველი</div>'}
                   <div class="account-permission-row">
                     <span>ონლაინ კითხვა:</span>
                     ${status(cached.onlineReadingEnabled === true)}
