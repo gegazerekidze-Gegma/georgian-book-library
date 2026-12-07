@@ -70,6 +70,10 @@ const filters = document.querySelector("#filters");
 const search = document.querySelector("#search");
 const adminDialog = document.querySelector("#adminDialog");
 const isAdminPage = new URLSearchParams(window.location.search).get("admin") === "1";
+let resolveInitialAuthStateReady;
+const initialAuthStateReady = new Promise(resolve => {
+  resolveInitialAuthStateReady = resolve;
+});
 
 let analyticsVisitorKey = null;
 let lastUserActivitySyncAt = 0;
@@ -4629,22 +4633,42 @@ if (configured) {
       if (event === "INITIAL_SESSION" && isAdminPage) {
         showAdminLogin("ავტორიზაციის შემოწმება ვერ მოხერხდა. სცადე თავიდან.", true);
       }
+    }).finally(() => {
+      if (event === "INITIAL_SESSION") resolveInitialAuthStateReady();
     });
   });
+}
+
+function revealInitialSite() {
+  renderAccountState();
+  document.documentElement.classList.remove("site-initializing");
+  document.querySelector("#siteBootScreen")?.remove();
 }
 
 if (!configured) {
   books = starterBooks.map(book => ({...book, demo:true}));
   renderAccountState();
   render();
+  revealInitialSite();
 } else {
   render();
-  loadBooks().catch(error => {
+
+  // Keep the initial page covered until the catalog, site settings, and auth
+  // state have all reached their first stable render. They load in parallel.
+  const initialBooksReady = loadBooks().catch(error => {
     console.error(error);
     grid.innerHTML = "";
     document.querySelector("#count").textContent = "შეცდომა";
     document.querySelector("#empty").classList.remove("hidden");
     document.querySelector("#empty").textContent = "ბიბლიოთეკის ჩატვირთვა ვერ მოხერხდა. სცადე მოგვიანებით.";
   });
-  loadSettings().catch(console.error);
+  const initialSettingsReady = loadSettings().catch(error => {
+    console.error("Could not load initial site settings:", error);
+  });
+
+  Promise.allSettled([
+    initialBooksReady,
+    initialSettingsReady,
+    initialAuthStateReady
+  ]).then(revealInitialSite);
 }
