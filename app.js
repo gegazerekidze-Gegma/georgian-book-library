@@ -4573,68 +4573,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void syncUserActivity();
 });
 
-const catalogSidebarPinStates = new Map();
-
-function restoreCatalogSidebar(panel) {
-  const state = catalogSidebarPinStates.get(panel);
-  if (!state) return;
-  if (state.placeholder?.isConnected) state.placeholder.replaceWith(panel);
-  panel.classList.remove("catalog-sidebar-pinned");
-  panel.style.removeProperty("left");
-  panel.style.removeProperty("width");
-  panel.style.removeProperty("top");
-  catalogSidebarPinStates.delete(panel);
-}
-
-function updateCatalogSidebarPinning(forceReset = false) {
-  const browse = document.querySelector("#catalogBrowse");
-  const account = document.querySelector("#accountSidebar");
-  const rightPanel = document.querySelector("#catalogRightSidebar");
-  if (!account || !rightPanel) return;
-  const panels = [account, rightPanel];
-
-  if (forceReset || window.innerWidth <= 1100 || !browse || browse.classList.contains("hidden")) {
-    panels.forEach(restoreCatalogSidebar);
-    if (window.innerWidth <= 1100 || !browse || browse.classList.contains("hidden")) return;
-  }
-
-  panels.forEach(panel => {
-    const existing = catalogSidebarPinStates.get(panel);
-    if (existing) {
-      if (window.scrollY < existing.threshold - 2) restoreCatalogSidebar(panel);
-      return;
-    }
-
-    const bounds = panel.getBoundingClientRect();
-    const threshold = Math.round(bounds.top + window.scrollY - 98);
-    if (window.scrollY < threshold) return;
-
-    const computed = window.getComputedStyle(panel);
-    const placeholder = document.createElement("div");
-    placeholder.className = "catalog-sidebar-pin-placeholder";
-    placeholder.setAttribute("aria-hidden", "true");
-    placeholder.style.gridColumn = computed.gridColumn;
-    placeholder.style.gridRow = computed.gridRow;
-    placeholder.style.alignSelf = computed.alignSelf;
-    placeholder.style.width = Math.round(bounds.width) + "px";
-    placeholder.style.height = Math.round(bounds.height) + "px";
-    placeholder.style.marginTop = computed.marginTop;
-    placeholder.style.marginBottom = computed.marginBottom;
-    panel.parentNode.insertBefore(placeholder, panel);
-
-    catalogSidebarPinStates.set(panel, {placeholder, threshold});
-    panel.style.left = Math.round(bounds.left) + "px";
-    panel.style.width = Math.round(bounds.width) + "px";
-    panel.style.top = "98px";
-    panel.classList.add("catalog-sidebar-pinned");
-    document.body.appendChild(panel);
-  });
-}
-
-window.addEventListener("scroll", () => updateCatalogSidebarPinning(), {passive:true});
-window.addEventListener("resize", () => updateCatalogSidebarPinning(true), {passive:true});
-window.addEventListener("load", () => updateCatalogSidebarPinning(true), {once:true});
-
 if (configured) {
   // Supabase emits INITIAL_SESSION once on subscription. Use it as the single
   // source of truth on refresh instead of racing it against a parallel getSession().
