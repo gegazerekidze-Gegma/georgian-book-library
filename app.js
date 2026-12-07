@@ -4579,6 +4579,38 @@ document.addEventListener("visibilitychange", () => {
 /* Keep side panels locked at their exact original screen positions beside the first book row.
    The panels remain in their original DOM/grid cells; no scroll-threshold jump is used. */
 
+/* Sync the account panel's height with the right sidebar so both sticky panels
+   reach the catalog's lower boundary at exactly the same scroll position. */
+function syncCatalogAccountSidebarHeight() {
+  const accountPanel = document.querySelector("#accountSidebar");
+  const rightPanel = document.querySelector("#catalogRightSidebar");
+  if (!accountPanel || !rightPanel) return;
+
+  if (window.innerWidth <= 1100) {
+    accountPanel.style.removeProperty("height");
+    return;
+  }
+
+  const rightHeight = rightPanel.getBoundingClientRect().height;
+  if (rightHeight > 0) {
+    accountPanel.style.height = Math.round(rightHeight) + "px";
+  }
+}
+
+const catalogRightPanelForHeightSync = document.querySelector("#catalogRightSidebar");
+const catalogAccountPanelForHeightSync = document.querySelector("#accountSidebar");
+
+if (catalogRightPanelForHeightSync && catalogAccountPanelForHeightSync) {
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => requestAnimationFrame(syncCatalogAccountSidebarHeight))
+      .observe(catalogRightPanelForHeightSync);
+  }
+  window.addEventListener("load", syncCatalogAccountSidebarHeight, {once: true});
+  window.addEventListener("resize", syncCatalogAccountSidebarHeight, {passive: true});
+  requestAnimationFrame(() => requestAnimationFrame(syncCatalogAccountSidebarHeight));
+}
+
+
 if (configured) {
   // Supabase emits INITIAL_SESSION once on subscription. Use it as the single
   // source of truth on refresh instead of racing it against a parallel getSession().
