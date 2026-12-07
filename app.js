@@ -1873,7 +1873,7 @@ function renderAccountState() {
       summary.textContent =
         (isAdmin ? "ადმინისტრატორი · " : "") +
         "ონლაინ კითხვა: " + (currentUserAccess.onlineReadingEnabled ? "ჩართულია" : "გამორთულია") +
-        " · ჩამოტვირთვა: " + (currentUserAccess.downloadEnabled ? "ჩართულია" : "გამორთულია");
+        " ჩამოტვირთვა: " + (currentUserAccess.downloadEnabled ? "ჩართულია" : "გამორთულია");
     }
   }
 }
