@@ -4597,7 +4597,7 @@ function restoreCatalogFixedSidebar(panel) {
       state.placeholder.parentNode.insertBefore(panel, state.placeholder);
       state.placeholder.remove();
     }
-    ["position", "top", "left", "width", "margin-top", "max-height", "overflow-y", "z-index", "box-sizing"]
+    ["position", "top", "left", "width", "margin-top", "max-height", "overflow", "overflow-y", "z-index", "box-sizing"]
       .forEach(property => panel.style.removeProperty(property));
   }
 
