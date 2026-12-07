@@ -517,14 +517,70 @@
             <div id="editBookTranslationNotice" class="notice hidden" role="status"></div>
             <label>ჟანრი
               <select name="genre">
-                <option>ფანტასტიკა</option>
-                <option>ფენტეზი</option>
-                <option>მისტიკა</option>
-                <option>შემეცნებითი</option>
-                <option>დეტექტივი</option>
-                <option>დრამა</option>
-                <option>შემეცნებითი ფანტასტიკა</option>
-                <option>სხვა</option>
+                <optgroup label="მხატვრული ლიტერატურა">
+                  <option value="ფანტასტიკა">ფანტასტიკა</option>
+                  <option value="ფენტეზი">ფენტეზი</option>
+                  <option value="შემეცნებითი ფანტასტიკა">შემეცნებითი ფანტასტიკა</option>
+                  <option value="მისტიკა">მისტიკა</option>
+                  <option value="დეტექტივი">დეტექტივი</option>
+                  <option value="თრილერი">თრილერი</option>
+                  <option value="კრიმინალური">კრიმინალური</option>
+                  <option value="საშინელებათა">საშინელებათა</option>
+                  <option value="ფსიქოლოგიური">ფსიქოლოგიური</option>
+                  <option value="დრამა">დრამა</option>
+                  <option value="რომანტიკა">რომანტიკა</option>
+                  <option value="სათავგადასავლო">სათავგადასავლო</option>
+                  <option value="ისტორიული">ისტორიული</option>
+                  <option value="ისტორიული რომანი">ისტორიული რომანი</option>
+                  <option value="კლასიკა">კლასიკა</option>
+                  <option value="თანამედროვე პროზა">თანამედროვე პროზა</option>
+                  <option value="უტოპია">უტოპია</option>
+                  <option value="დისტოპია">დისტოპია</option>
+                  <option value="პოსტაპოკალიფსური">პოსტაპოკალიფსური</option>
+                  <option value="რომანი">რომანი</option>
+                  <option value="მოთხრობები">მოთხრობები</option>
+                  <option value="ნოველა">ნოველა</option>
+                  <option value="პოეზია">პოეზია</option>
+                  <option value="დრამატურგია">დრამატურგია</option>
+                  <option value="სატირა">სატირა</option>
+                  <option value="იუმორი">იუმორი</option>
+                  <option value="მითოლოგია">მითოლოგია</option>
+                  <option value="ფოლკლორი">ფოლკლორი</option>
+                  <option value="კომიქსი და გრაფიკული რომანი">კომიქსი და გრაფიკული რომანი</option>
+                </optgroup>
+                <optgroup label="საბავშვო და მოზარდებისთვის">
+                  <option value="საბავშვო ლიტერატურა">საბავშვო ლიტერატურა</option>
+                  <option value="მოზარდებისთვის">მოზარდებისთვის</option>
+                </optgroup>
+                <optgroup label="არამხატვრული ლიტერატურა">
+                  <option value="შემეცნებითი">შემეცნებითი</option>
+                  <option value="ბიოგრაფია">ბიოგრაფია</option>
+                  <option value="ავტობიოგრაფია">ავტობიოგრაფია</option>
+                  <option value="მემუარები">მემუარები</option>
+                  <option value="ესეისტიკა">ესეისტიკა</option>
+                  <option value="ისტორია">ისტორია</option>
+                  <option value="ფილოსოფია">ფილოსოფია</option>
+                  <option value="ფსიქოლოგია">ფსიქოლოგია</option>
+                  <option value="თვითგანვითარება">თვითგანვითარება</option>
+                  <option value="პოპულარული მეცნიერება">პოპულარული მეცნიერება</option>
+                  <option value="მეცნიერება">მეცნიერება</option>
+                  <option value="განათლება">განათლება</option>
+                  <option value="სახელმძღვანელო">სახელმძღვანელო</option>
+                  <option value="ენციკლოპედია">ენციკლოპედია</option>
+                  <option value="რელიგია და სულიერება">რელიგია და სულიერება</option>
+                  <option value="პოლიტიკა">პოლიტიკა</option>
+                  <option value="ეკონომიკა">ეკონომიკა</option>
+                  <option value="ბიზნესი">ბიზნესი</option>
+                  <option value="სამართალი">სამართალი</option>
+                  <option value="სოციოლოგია">სოციოლოგია</option>
+                  <option value="მოგზაურობა">მოგზაურობა</option>
+                  <option value="კულინარია">კულინარია</option>
+                  <option value="ხელოვნება და კულტურა">ხელოვნება და კულტურა</option>
+                  <option value="სპორტი">სპორტი</option>
+                  <option value="ჯანმრთელობა">ჯანმრთელობა</option>
+                  <option value="ტექნოლოგიები">ტექნოლოგიები</option>
+                </optgroup>
+                <option value="სხვა">სხვა</option>
               </select>
             </label>
             <div class="book-metadata-fields">
@@ -668,7 +724,72 @@
             <label>ავტორი<input name="author" required placeholder="ავტორის სახელი"></label>
             <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="uploadForm" data-translate-field="author" data-translate-label="ავტორი">ქართულად თარგმნა</button>
           </div>
-          <label>ჟანრი<select name="genre"><option>ფანტასტიკა</option><option>ფენტეზი</option><option>მისტიკა</option><option>შემეცნებითი</option><option>დეტექტივი</option><option>დრამა</option><option>შემეცნებითი ფანტასტიკა</option><option>სხვა</option></select></label>
+          <label>ჟანრი<select name="genre">
+                <optgroup label="მხატვრული ლიტერატურა">
+                  <option value="ფანტასტიკა">ფანტასტიკა</option>
+                  <option value="ფენტეზი">ფენტეზი</option>
+                  <option value="შემეცნებითი ფანტასტიკა">შემეცნებითი ფანტასტიკა</option>
+                  <option value="მისტიკა">მისტიკა</option>
+                  <option value="დეტექტივი">დეტექტივი</option>
+                  <option value="თრილერი">თრილერი</option>
+                  <option value="კრიმინალური">კრიმინალური</option>
+                  <option value="საშინელებათა">საშინელებათა</option>
+                  <option value="ფსიქოლოგიური">ფსიქოლოგიური</option>
+                  <option value="დრამა">დრამა</option>
+                  <option value="რომანტიკა">რომანტიკა</option>
+                  <option value="სათავგადასავლო">სათავგადასავლო</option>
+                  <option value="ისტორიული">ისტორიული</option>
+                  <option value="ისტორიული რომანი">ისტორიული რომანი</option>
+                  <option value="კლასიკა">კლასიკა</option>
+                  <option value="თანამედროვე პროზა">თანამედროვე პროზა</option>
+                  <option value="უტოპია">უტოპია</option>
+                  <option value="დისტოპია">დისტოპია</option>
+                  <option value="პოსტაპოკალიფსური">პოსტაპოკალიფსური</option>
+                  <option value="რომანი">რომანი</option>
+                  <option value="მოთხრობები">მოთხრობები</option>
+                  <option value="ნოველა">ნოველა</option>
+                  <option value="პოეზია">პოეზია</option>
+                  <option value="დრამატურგია">დრამატურგია</option>
+                  <option value="სატირა">სატირა</option>
+                  <option value="იუმორი">იუმორი</option>
+                  <option value="მითოლოგია">მითოლოგია</option>
+                  <option value="ფოლკლორი">ფოლკლორი</option>
+                  <option value="კომიქსი და გრაფიკული რომანი">კომიქსი და გრაფიკული რომანი</option>
+                </optgroup>
+                <optgroup label="საბავშვო და მოზარდებისთვის">
+                  <option value="საბავშვო ლიტერატურა">საბავშვო ლიტერატურა</option>
+                  <option value="მოზარდებისთვის">მოზარდებისთვის</option>
+                </optgroup>
+                <optgroup label="არამხატვრული ლიტერატურა">
+                  <option value="შემეცნებითი">შემეცნებითი</option>
+                  <option value="ბიოგრაფია">ბიოგრაფია</option>
+                  <option value="ავტობიოგრაფია">ავტობიოგრაფია</option>
+                  <option value="მემუარები">მემუარები</option>
+                  <option value="ესეისტიკა">ესეისტიკა</option>
+                  <option value="ისტორია">ისტორია</option>
+                  <option value="ფილოსოფია">ფილოსოფია</option>
+                  <option value="ფსიქოლოგია">ფსიქოლოგია</option>
+                  <option value="თვითგანვითარება">თვითგანვითარება</option>
+                  <option value="პოპულარული მეცნიერება">პოპულარული მეცნიერება</option>
+                  <option value="მეცნიერება">მეცნიერება</option>
+                  <option value="განათლება">განათლება</option>
+                  <option value="სახელმძღვანელო">სახელმძღვანელო</option>
+                  <option value="ენციკლოპედია">ენციკლოპედია</option>
+                  <option value="რელიგია და სულიერება">რელიგია და სულიერება</option>
+                  <option value="პოლიტიკა">პოლიტიკა</option>
+                  <option value="ეკონომიკა">ეკონომიკა</option>
+                  <option value="ბიზნესი">ბიზნესი</option>
+                  <option value="სამართალი">სამართალი</option>
+                  <option value="სოციოლოგია">სოციოლოგია</option>
+                  <option value="მოგზაურობა">მოგზაურობა</option>
+                  <option value="კულინარია">კულინარია</option>
+                  <option value="ხელოვნება და კულტურა">ხელოვნება და კულტურა</option>
+                  <option value="სპორტი">სპორტი</option>
+                  <option value="ჯანმრთელობა">ჯანმრთელობა</option>
+                  <option value="ტექნოლოგიები">ტექნოლოგიები</option>
+                </optgroup>
+                  <option value="სხვა">სხვა</option>
+              </select></label>
           <div class="book-metadata-fields">
             <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1" placeholder="მაგ. 2024"></label>
             <input name="publishedDate" type="hidden">
@@ -767,20 +888,69 @@
             </label>
             <label>ჟანრი
               <select id="physicalBookGenre" name="genre" required>
-                <option value="ფანტასტიკა">ფანტასტიკა</option>
-                <option value="ფენტეზი">ფენტეზი</option>
-                <option value="მისტიკა">მისტიკა</option>
-                <option value="დეტექტივი">დეტექტივი</option>
-                <option value="დრამა">დრამა</option>
-                <option value="საშინელებათა">საშინელებათა</option>
-                <option value="სათავგადასავლო">სათავგადასავლო</option>
-                <option value="რომანტიკა">რომანტიკა</option>
-                <option value="ისტორიული">ისტორიული</option>
-                <option value="შემეცნებითი">შემეცნებითი</option>
-                <option value="შემეცნებითი ფანტასტიკა">შემეცნებითი ფანტასტიკა</option>
-                <option value="ბიოგრაფია">ბიოგრაფია</option>
-                <option value="კლასიკა">კლასიკა</option>
-                <option value="პოეზია">პოეზია</option>
+                <optgroup label="მხატვრული ლიტერატურა">
+                  <option value="ფანტასტიკა">ფანტასტიკა</option>
+                  <option value="ფენტეზი">ფენტეზი</option>
+                  <option value="შემეცნებითი ფანტასტიკა">შემეცნებითი ფანტასტიკა</option>
+                  <option value="მისტიკა">მისტიკა</option>
+                  <option value="დეტექტივი">დეტექტივი</option>
+                  <option value="თრილერი">თრილერი</option>
+                  <option value="კრიმინალური">კრიმინალური</option>
+                  <option value="საშინელებათა">საშინელებათა</option>
+                  <option value="ფსიქოლოგიური">ფსიქოლოგიური</option>
+                  <option value="დრამა">დრამა</option>
+                  <option value="რომანტიკა">რომანტიკა</option>
+                  <option value="სათავგადასავლო">სათავგადასავლო</option>
+                  <option value="ისტორიული">ისტორიული</option>
+                  <option value="ისტორიული რომანი">ისტორიული რომანი</option>
+                  <option value="კლასიკა">კლასიკა</option>
+                  <option value="თანამედროვე პროზა">თანამედროვე პროზა</option>
+                  <option value="უტოპია">უტოპია</option>
+                  <option value="დისტოპია">დისტოპია</option>
+                  <option value="პოსტაპოკალიფსური">პოსტაპოკალიფსური</option>
+                  <option value="რომანი">რომანი</option>
+                  <option value="მოთხრობები">მოთხრობები</option>
+                  <option value="ნოველა">ნოველა</option>
+                  <option value="პოეზია">პოეზია</option>
+                  <option value="დრამატურგია">დრამატურგია</option>
+                  <option value="სატირა">სატირა</option>
+                  <option value="იუმორი">იუმორი</option>
+                  <option value="მითოლოგია">მითოლოგია</option>
+                  <option value="ფოლკლორი">ფოლკლორი</option>
+                  <option value="კომიქსი და გრაფიკული რომანი">კომიქსი და გრაფიკული რომანი</option>
+                </optgroup>
+                <optgroup label="საბავშვო და მოზარდებისთვის">
+                  <option value="საბავშვო ლიტერატურა">საბავშვო ლიტერატურა</option>
+                  <option value="მოზარდებისთვის">მოზარდებისთვის</option>
+                </optgroup>
+                <optgroup label="არამხატვრული ლიტერატურა">
+                  <option value="შემეცნებითი">შემეცნებითი</option>
+                  <option value="ბიოგრაფია">ბიოგრაფია</option>
+                  <option value="ავტობიოგრაფია">ავტობიოგრაფია</option>
+                  <option value="მემუარები">მემუარები</option>
+                  <option value="ესეისტიკა">ესეისტიკა</option>
+                  <option value="ისტორია">ისტორია</option>
+                  <option value="ფილოსოფია">ფილოსოფია</option>
+                  <option value="ფსიქოლოგია">ფსიქოლოგია</option>
+                  <option value="თვითგანვითარება">თვითგანვითარება</option>
+                  <option value="პოპულარული მეცნიერება">პოპულარული მეცნიერება</option>
+                  <option value="მეცნიერება">მეცნიერება</option>
+                  <option value="განათლება">განათლება</option>
+                  <option value="სახელმძღვანელო">სახელმძღვანელო</option>
+                  <option value="ენციკლოპედია">ენციკლოპედია</option>
+                  <option value="რელიგია და სულიერება">რელიგია და სულიერება</option>
+                  <option value="პოლიტიკა">პოლიტიკა</option>
+                  <option value="ეკონომიკა">ეკონომიკა</option>
+                  <option value="ბიზნესი">ბიზნესი</option>
+                  <option value="სამართალი">სამართალი</option>
+                  <option value="სოციოლოგია">სოციოლოგია</option>
+                  <option value="მოგზაურობა">მოგზაურობა</option>
+                  <option value="კულინარია">კულინარია</option>
+                  <option value="ხელოვნება და კულტურა">ხელოვნება და კულტურა</option>
+                  <option value="სპორტი">სპორტი</option>
+                  <option value="ჯანმრთელობა">ჯანმრთელობა</option>
+                  <option value="ტექნოლოგიები">ტექნოლოგიები</option>
+                </optgroup>
                 <option value="__other__">სხვა ჟანრი...</option>
               </select>
             </label>
