@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
 
       const [{ data: accessRows, error: accessError }, { data: adminRows, error: adminRowsError }] =
         await Promise.all([
-          admin.from("user_access").select("user_id, online_reading_enabled, download_enabled, updated_at"),
+          admin.from("user_access").select("user_id, online_reading_enabled, download_enabled, updated_at, is_blocked, blocked_until"),
           admin.from("admin_users").select("user_id"),
         ]);
       if (accessError) throw accessError;
@@ -86,10 +86,82 @@ Deno.serve(async (req) => {
           online_reading_enabled: access?.online_reading_enabled === true,
           download_enabled: access?.download_enabled === true,
           is_admin: adminIds.has(user.id),
+          is_blocked: Boolean(
+            (access?.is_blocked === true && (!access?.blocked_until || Date.parse(access.blocked_until) > Date.now())) ||
+            (user.banned_until && Date.parse(user.banned_until) > Date.now())
+          ),
+          blocked_until: access?.blocked_until || user.banned_until || null,
         };
       }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 
       return reply({ users });
+    }
+
+    if (payload?.action === "block" || payload?.action === "unblock") {
+      const userId = String(payload.userId || "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+        return reply({ error: "Invalid user ID" }, 400);
+      }
+      if (userId === authData.user.id) {
+        return reply({ error: "You cannot block your own administrator account" }, 403);
+      }
+
+      const { data: targetAdmin, error: targetAdminError } = await admin
+        .from("admin_users").select("user_id").eq("user_id", userId).maybeSingle();
+      if (targetAdminError) throw targetAdminError;
+      if (targetAdmin) {
+        return reply({ error: "Administrator accounts cannot be blocked from this list" }, 403);
+      }
+
+      const { data: targetUser, error: targetError } = await admin.auth.admin.getUserById(userId);
+      if (targetError || !targetUser?.user) return reply({ error: "User not found" }, 404);
+
+      if (payload.action === "block") {
+        const duration = String(payload.duration || "");
+        const allowedDurations: Record<string, number> = {
+          "24h": 24 * 60 * 60 * 1000,
+          "7d": 7 * 24 * 60 * 60 * 1000,
+          "30d": 30 * 24 * 60 * 60 * 1000,
+        };
+        if (!Object.prototype.hasOwnProperty.call(allowedDurations, duration)) {
+          return reply({ error: "Choose a supported temporary block duration" }, 400);
+        }
+
+        const blockedUntil = new Date(Date.now() + allowedDurations[duration]).toISOString();
+        const { error: banError } = await admin.auth.admin.updateUserById(userId, {
+          ban_duration: duration,
+        });
+        if (banError) throw banError;
+
+        const { data: access, error: accessError } = await admin.from("user_access").upsert({
+          user_id: userId,
+          is_blocked: true,
+          blocked_until: blockedUntil,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "user_id" })
+          .select("user_id, is_blocked, blocked_until").single();
+
+        if (accessError) {
+          await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
+          throw accessError;
+        }
+        return reply({ blocked: true, access });
+      }
+
+      const { error: unbanError } = await admin.auth.admin.updateUserById(userId, {
+        ban_duration: "none",
+      });
+      if (unbanError) throw unbanError;
+
+      const { data: access, error: accessError } = await admin.from("user_access").upsert({
+        user_id: userId,
+        is_blocked: false,
+        blocked_until: null,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" })
+        .select("user_id, is_blocked, blocked_until").single();
+      if (accessError) throw accessError;
+      return reply({ blocked: false, access });
     }
 
     if (payload?.action === "delete") {
