@@ -1971,17 +1971,51 @@ async function registerUser() {
 }
 
 async function logoutUser() {
-  const {error} = await db.auth.signOut();
-  if (error) {
-    openAccountDialog();
-    return setNotice(document.querySelector("#accountNotice"), error.message, true);
+  const button = document.querySelector("#userLogoutSidebar");
+  const notice = document.querySelector("#accountNotice");
+  if (!db) {
+    return setNotice(notice, "ანგარიშიდან გასვლა ამჟამად მიუწვდომელია.", true);
   }
-  await refreshCurrentUser(null);
-  if (isAdminPage) {
-    window.location.replace("/");
-    return;
+
+  const previousUser = currentUser;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "გამოსვლა...";
   }
-  await loadBooks();
+  notice?.classList.add("hidden");
+
+  try {
+    // Switch the interface to guest mode immediately, without waiting for
+    // the network request or a catalog reload.
+    await refreshCurrentUser(null);
+
+    const {error} = await db.auth.signOut({scope:"local"});
+    if (error) throw error;
+
+    // Re-apply the signed-out state in case an auth event raced with the click.
+    await refreshCurrentUser(null);
+    if (isAdminPage) {
+      window.location.replace("/");
+      return;
+    }
+
+    setNotice(notice, "ანგარიშიდან წარმატებით გამოხვედი.");
+  } catch (error) {
+    console.error("Could not sign out:", error);
+    try {
+      const {data} = await db.auth.getSession();
+      await refreshCurrentUser(data?.session?.user || previousUser || null);
+    } catch (restoreError) {
+      console.error("Could not restore account state after sign-out error:", restoreError);
+      await refreshCurrentUser(previousUser || null);
+    }
+    setNotice(notice, error?.message || "ანგარიშიდან გასვლა ვერ მოხერხდა. სცადე თავიდან.", true);
+  } finally {
+    if (button?.isConnected) {
+      button.disabled = false;
+      button.textContent = "გასვლა";
+    }
+  }
 }
 
 async function loadAdminUsers() {
