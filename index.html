@@ -46,7 +46,10 @@
                 <h2 id="accountSidebarHeading">ჩემი ანგარიში</h2>
               </div>
             </div>
-            <section id="accountLoggedOut">
+            <section id="accountInitialLoading" class="account-initial-loading" aria-live="polite">
+              <p class="muted">ანგარიში იტვირთება...</p>
+            </section>
+            <section id="accountLoggedOut" class="hidden">
               <p class="muted">შედი შენს ანგარიშში, რომ წაიკითხო წიგნები და ისარგებლო პირადი ბიბლიოთეკით.</p>
               <form id="userLoginForm" class="account-form">
                 <label>ელფოსტა<input id="userEmail" type="email" autocomplete="email" required placeholder="ელფოსტა"></label>
