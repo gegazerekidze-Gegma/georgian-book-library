@@ -1989,7 +1989,7 @@ function renderAccountState() {
         </strong>`;
 
       summary.innerHTML = `
-        ${isAdmin ? '<div class="account-permission-role">ადმინისტრატორი</div>' : ""}
+        ${isAdmin ? '<div class="account-permission-role">ადმინისტრატორი</div>' : '<div class="account-permission-role">მკითხველი</div>'}
         <div class="account-permission-row">
           <span>ონლაინ კითხვა:</span>
           ${statusMarkup(onlineReadingStatus)}
