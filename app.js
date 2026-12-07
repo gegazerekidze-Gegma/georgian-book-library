@@ -2743,6 +2743,16 @@ async function loadAdminStats() {
   }
 }
 
+function prepareAdminCheckingPage() {
+  document.body.classList.add("admin-page-mode");
+  adminDialog.classList.remove("hidden");
+  document.querySelector("#adminBackToSite").classList.remove("hidden");
+  document.querySelector("#adminChecking").classList.remove("hidden");
+  document.querySelector("#adminLogin").classList.add("hidden");
+  document.querySelector("#adminWorkspace").classList.add("hidden");
+  document.querySelector("#adminAuthNotice")?.classList.add("hidden");
+}
+
 function prepareAdminLoginPage(message = "", isError = false) {
   document.body.classList.add("admin-page-mode");
   adminDialog.classList.remove("hidden");
@@ -2761,8 +2771,9 @@ async function openAdminPanel() {
     return;
   }
 
-  // Keep the dedicated admin route visible even when there is no active session.
-  prepareAdminLoginPage();
+  // Keep the admin route on its loading state until the existing session is validated.
+  // Only reveal the login form after confirming that no administrator session is active.
+  prepareAdminCheckingPage();
 
   try {
     const {data, error} = await db.auth.getSession();
