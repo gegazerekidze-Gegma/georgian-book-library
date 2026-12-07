@@ -33,6 +33,8 @@ let maintenanceMessage = "საიტი დროებით ტექნი�
 let showDiscoveryPanelEnabled = true;
 let showCollectionsPanelEnabled = true;
 let showCommunityLinkEnabled = true;
+let homepagePanelVisibility = {discovery:true, authors:true, collections:true, "community-link":true};
+let homepagePanelSettingsAvailable = false;
 const bookDetailVisibility = {
   author:true, genre:true, description:true, series:true, format:true,
   publishedDate:true, publisher:true, pageCount:true, language:true, metadataSource:true
@@ -242,7 +244,7 @@ function getAuthorCatalogEntries(sourceBooks) {
 
 function renderAuthors(visibleBooks) {
   const sidebar = document.querySelector("#authorsSidebar");
-  const shouldShowSidebar = authorsPanelSettingsReady && authorsPanelEnabled;
+  const shouldShowSidebar = authorsPanelSettingsReady && isHomepagePanelEnabled("authors");
   if (sidebar) sidebar.classList.toggle("hidden", !shouldShowSidebar);
   if (!shouldShowSidebar) {
     syncCatalogSidebarsVisibility();
@@ -504,7 +506,7 @@ function renderDiscoveryHub() {
   if (discoveryToggle) {
     discoveryToggle.disabled = published.length === 0;
   }
-  hub.classList.toggle("hidden", published.length === 0 || !discoveryPanelOpen || !showDiscoveryPanelEnabled);
+  hub.classList.toggle("hidden", published.length === 0 || !discoveryPanelOpen || !isHomepagePanelEnabled("discovery"));
   if (!published.length) return;
 
   const moodButtons = hub.querySelector("#discoveryMoodButtons");
@@ -640,7 +642,7 @@ function renderCollectionCards() {
   const grid = document.querySelector("#collectionsGrid");
   if (!section || !grid) return;
   const visible = collections.filter(item => item.is_published && item.books?.length);
-  section.classList.toggle("hidden", !visible.length || !showCollectionsPanelEnabled);
+  section.classList.toggle("hidden", !visible.length || !isHomepagePanelEnabled("collections"));
   grid.innerHTML = visible.map(item => {
     const images = item.books.slice(0, 3).filter(book => book.coverUrl);
     return `
@@ -2042,11 +2044,53 @@ function isMissingAuthorsPanelColumn(error) {
 
 let siteSettingsRowAvailable = false;
 
+function isHomepagePanelEnabled(key) {
+  return homepagePanelVisibility[key] !== false;
+}
+
+function renderHomepagePanelSettings() {
+  const container = document.querySelector("#homePanelsSettingsList");
+  if (!container) return;
+  const panels = [...document.querySelectorAll("[data-home-panel]")].filter(panel => {
+    const key = String(panel.dataset.homePanel || "").trim();
+    return /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(key);
+  });
+  if (!panels.length) {
+    container.innerHTML = '<p class="muted">მთავარ გვერდზე სამართავი პანელები ჯერ არ არის მონიშნული.</p>';
+    return;
+  }
+  container.innerHTML = panels.map(panel => {
+    const key = String(panel.dataset.homePanel).trim();
+    const label = panel.dataset.homePanelLabel ||
+      panel.querySelector("h1,h2,h3,h4")?.textContent?.trim() ||
+      panel.getAttribute("aria-label") || panel.id || "მთავარი გვერდის პანელი";
+    const description = panel.dataset.homePanelDescription || "მთავარ გვერდზე ამ ელემენტის ჩვენების მართვა.";
+    const checked = isHomepagePanelEnabled(key);
+    return `
+      <div class="setting-row home-panel-setting-row">
+        <div><b>${escapeHtml(label)}</b><p class="muted">${escapeHtml(description)}</p></div>
+        <label class="switch" aria-label="${escapeHtml(label)}">
+          <input type="checkbox" data-home-panel-toggle="${escapeHtml(key)}" ${checked ? "checked" : ""} ${homepagePanelSettingsAvailable && siteSettingsRowAvailable ? "" : "disabled"}>
+          <span class="switch-slider"></span>
+        </label>
+      </div>`;
+  }).join("");
+  const help = document.querySelector("#homePanelsSettingsHelp");
+  if (help) {
+    help.textContent = homepagePanelSettingsAvailable
+      ? "პანელების მდგომარეობა სერვერზე ინახება და ყველა ვიზიტორზე ვრცელდება."
+      : "დინამიკური მართვის გასააქტიურებლად Supabase-ში გაუშვი 20261208_dynamic_homepage_panel_settings.sql მიგრაცია.";
+  }
+}
+
 function applyHomepageSettings() {
-  document.querySelector("#discoveryEntryPanel")?.classList.toggle("hidden", !showDiscoveryPanelEnabled);
-  document.querySelector("#communityLink")?.classList.toggle("hidden", !showCommunityLinkEnabled);
-  const collections = document.querySelector("#collectionsSection");
-  if (collections && !showCollectionsPanelEnabled) collections.classList.add("hidden");
+  document.querySelectorAll("[data-home-panel]").forEach(panel => {
+    const key = String(panel.dataset.homePanel || "").trim();
+    if (!key) return;
+    const disabled = !isHomepagePanelEnabled(key);
+    panel.classList.toggle("home-panel-disabled", disabled);
+    panel.setAttribute("aria-hidden", String(disabled));
+  });
 }
 
 function applyMaintenanceMode() {
@@ -2147,6 +2191,7 @@ function updateSettingsHelpState() {
         ? "ავტორების ჩამოსაშლელი პანელი საიტზე გამოჩნდება."
         : "ავტორების პანელი დამალულია ვიზიტორებისთვის.";
   }
+  renderHomepagePanelSettings();
 
 }
 
@@ -2224,6 +2269,26 @@ async function loadSettings() {
     bookDetailVisibility.metadataSource = settings.show_book_metadata_source !== false;
   }
 
+  const homePanels = await db.from("site_settings")
+    .select("homepage_panels").eq("id", true).maybeSingle();
+  homepagePanelSettingsAvailable = !homePanels.error && Boolean(homePanels.data);
+  const legacyHomepagePanels = {
+    discovery:showDiscoveryPanelEnabled,
+    authors:authorsPanelEnabled,
+    collections:showCollectionsPanelEnabled,
+    "community-link":showCommunityLinkEnabled
+  };
+  const storedHomepagePanels = homePanels.data?.homepage_panels &&
+    typeof homePanels.data.homepage_panels === "object" &&
+    !Array.isArray(homePanels.data.homepage_panels)
+      ? homePanels.data.homepage_panels : {};
+  homepagePanelVisibility = {...legacyHomepagePanels, ...storedHomepagePanels};
+  showDiscoveryPanelEnabled = isHomepagePanelEnabled("discovery");
+  authorsPanelEnabled = isHomepagePanelEnabled("authors");
+  showCollectionsPanelEnabled = isHomepagePanelEnabled("collections");
+  showCommunityLinkEnabled = isHomepagePanelEnabled("community-link");
+  if (homePanels.error) console.warn("Dynamic homepage panel settings are unavailable:", homePanels.error);
+
   if (online.error && !isMissingOnlineReadingColumn(online.error)) {
     console.error("Could not load online reading setting:", online.error);
   }
@@ -2240,6 +2305,38 @@ async function loadSettings() {
   applyHomepageSettings();
   applyMaintenanceMode();
   render();
+}
+
+async function saveHomepagePanelSetting(toggle) {
+  const key = String(toggle?.dataset?.homePanelToggle || "").trim();
+  if (!isAdmin || !db || !key || !siteSettingsRowAvailable) return;
+  if (!homepagePanelSettingsAvailable) {
+    toggle.checked = isHomepagePanelEnabled(key);
+    return alert("დინამიკური პანელების მართვის გასააქტიურებლად Supabase-ში გაუშვი 20261208_dynamic_homepage_panel_settings.sql მიგრაცია.");
+  }
+  const nextValue = toggle.checked;
+  const previousValue = isHomepagePanelEnabled(key);
+  const nextSettings = {...homepagePanelVisibility, [key]:nextValue};
+  toggle.disabled = true;
+  try {
+    const {data,error} = await db.from("site_settings")
+      .update({homepage_panels:nextSettings,updated_at:new Date().toISOString()})
+      .eq("id",true).select("id").maybeSingle();
+    if (error || !data) throw error || new Error("პარამეტრი არ განახლდა.");
+    homepagePanelVisibility = nextSettings;
+    if (key === "discovery") showDiscoveryPanelEnabled = nextValue;
+    if (key === "authors") authorsPanelEnabled = nextValue;
+    if (key === "collections") showCollectionsPanelEnabled = nextValue;
+    if (key === "community-link") showCommunityLinkEnabled = nextValue;
+    applyHomepageSettings();
+    render();
+    setNotice(document.querySelector("#uploadNotice"), `${toggle.closest(".setting-row")?.querySelector("b")?.textContent || "პანელი"} ${nextValue ? "ჩართულია" : "გამორთულია"}.`);
+  } catch (error) {
+    toggle.checked = previousValue;
+    alert("პანელის პარამეტრის შენახვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"));
+  } finally {
+    updateSettingsHelpState();
+  }
 }
 
 async function saveGlobalSiteSetting({
@@ -5842,38 +5939,7 @@ document.querySelector("#downloadsToggle").addEventListener("change", async even
   });
 });
 
-document.querySelector("#authorsPanelToggle").addEventListener("change", async event => {
-  const toggle = event.currentTarget;
-  const nextValue = toggle.checked;
-  await saveGlobalSiteSetting({
-    column:"authors_panel_enabled",
-    nextValue,
-    previousValue:authorsPanelEnabled,
-    toggle,
-    label:"ავტორების პანელი",
-    onSaved:value => {
-      authorsPanelEnabled = value;
-      render();
-    }
-  });
-});
-
 const extraSiteSettingHandlers = [
-  {
-    selector:"#showDiscoveryPanelToggle", column:"show_discovery_panel",
-    get previous(){ return showDiscoveryPanelEnabled; }, label:"განწყობის პანელი",
-    save:value => { showDiscoveryPanelEnabled=value; render(); }
-  },
-  {
-    selector:"#showCollectionsPanelToggle", column:"show_collections_panel",
-    get previous(){ return showCollectionsPanelEnabled; }, label:"თემატური კოლექციები",
-    save:value => { showCollectionsPanelEnabled=value; render(); }
-  },
-  {
-    selector:"#showCommunityLinkToggle", column:"show_community_link",
-    get previous(){ return showCommunityLinkEnabled; }, label:"მკითხველების სივრცის ბმული",
-    save:value => { showCommunityLinkEnabled=value; applyHomepageSettings(); }
-  },
   {
     selector:"#registrationToggle", column:"registration_enabled",
     get previous(){ return registrationEnabled; }, label:"რეგისტრაცია",
@@ -5897,6 +5963,11 @@ extraSiteSettingHandlers.forEach(item => {
 });
 
 document.querySelector("#adminSettings").addEventListener("change", async event => {
+  const homePanelToggle = event.target.closest("[data-home-panel-toggle]");
+  if (homePanelToggle) {
+    await saveHomepagePanelSetting(homePanelToggle);
+    return;
+  }
   const toggle = event.target.closest("[data-book-detail-field]");
   if (!toggle) return;
   const field = toggle.dataset.bookDetailField;
