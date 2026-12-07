@@ -1837,6 +1837,9 @@ function renderAccountState() {
   const loggedIn = document.querySelector("#accountLoggedIn");
   if (!loggedOut || !loggedIn) return;
 
+  // Replace the initial account placeholder only after the first auth state is known.
+  document.querySelector("#accountInitialLoading")?.classList.add("hidden");
+
   const logoutButton = document.querySelector("#userLogoutSidebar");
   if (logoutButton) logoutButton.classList.toggle("hidden", !currentUser);
   const adminButton = document.querySelector("#adminOpen");
@@ -4571,22 +4574,25 @@ document.addEventListener("visibilitychange", () => {
 });
 
 if (configured) {
-  db.auth.onAuthStateChange((_event, session) => {
-    Promise.resolve().then(() => refreshCurrentUser(session?.user || null)).catch(console.error);
-  });
-  db.auth.getSession()
-    .then(async ({data}) => {
-      await refreshCurrentUser(data?.session?.user || null);
-      if (isAdminPage) await openAdminPanel();
-    })
-    .catch(error => {
+  // Supabase emits INITIAL_SESSION once on subscription. Use it as the single
+  // source of truth on refresh instead of racing it against a parallel getSession().
+  db.auth.onAuthStateChange((event, session) => {
+    Promise.resolve().then(async () => {
+      await refreshCurrentUser(session?.user || null);
+      if (event === "INITIAL_SESSION" && isAdminPage) await openAdminPanel();
+    }).catch(error => {
       console.error(error);
-      if (isAdminPage) showAdminLogin("ავტორიზაციის შემოწმება ვერ მოხერხდა. სცადე თავიდან.", true);
+      renderAccountState();
+      if (event === "INITIAL_SESSION" && isAdminPage) {
+        showAdminLogin("ავტორიზაციის შემოწმება ვერ მოხერხდა. სცადე თავიდან.", true);
+      }
     });
+  });
 }
 
 if (!configured) {
   books = starterBooks.map(book => ({...book, demo:true}));
+  renderAccountState();
   render();
 } else {
   render();
