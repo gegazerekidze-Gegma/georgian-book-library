@@ -5105,33 +5105,24 @@ html.admin-route-pending body #favoriteAuthorsOpen {
 
 
 
-/* Keep the side panels fixed exactly where they originally align with the first books. */
-.catalog-sidebar-fixed {
-  position: fixed !important;
-  top: var(--catalog-sidebar-top) !important;
-  left: var(--catalog-sidebar-left) !important;
-  width: var(--catalog-sidebar-width) !important;
-  margin-top: 0 !important;
-  max-height: calc(100vh - var(--catalog-sidebar-top) - 18px) !important;
-  overflow-y: auto !important;
-  align-self: start !important;
-  z-index: 40 !important;
-  scrollbar-width: thin;
-}
-.catalog-sidebar-fixed.account-sidebar {
-  scrollbar-color: #51465a transparent;
-}
-.catalog-sidebar-fixed.catalog-sidebars {
-  scrollbar-color: #59465a transparent;
-}
-@media (max-width: 1100px) {
-  .catalog-sidebar-fixed {
-    position: static !important;
-    top: auto !important;
-    left: auto !important;
-    width: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
+/* Match both catalog side panels: stick inside the catalog, then stop at its end. */
+@media (min-width: 1101px) {
+  #catalogBrowse > .catalog-columns > .account-sidebar,
+  #catalogBrowse > .catalog-columns > .catalog-sidebars {
+    position: sticky !important;
+    top: 98px !important;
+    align-self: start !important;
+    max-height: calc(100vh - 118px) !important;
+    overflow-y: auto !important;
+    z-index: 2 !important;
+    scrollbar-width: thin;
+  }
+
+  #catalogBrowse > .catalog-columns > .account-sidebar {
+    scrollbar-color: #51465a transparent;
+  }
+
+  #catalogBrowse > .catalog-columns > .catalog-sidebars {
+    scrollbar-color: #59465a transparent;
   }
 }
-
