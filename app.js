@@ -173,43 +173,6 @@ function cover(book) {
   return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}</div>`;
 }
 
-function renderLatestBooks(visibleBooks) {
-  const sidebar = document.querySelector("#latestBooksSidebar");
-  const list = document.querySelector("#latestBooksList");
-  const sidebars = document.querySelector(".catalog-sidebars");
-  const authorsSidebar = document.querySelector("#authorsSidebar");
-  if (!sidebar || !list) return;
-
-  const latestPublished = visibleBooks
-    .slice()
-    .sort((a, b) => {
-      const dateA = Date.parse(a.createdAt || "") || 0;
-      const dateB = Date.parse(b.createdAt || "") || 0;
-      return dateB - dateA;
-    })
-    .slice(0, 3);
-
-  sidebar.classList.toggle("hidden", latestPublished.length === 0);
-  list.innerHTML = latestPublished.map(book => `
-    <button class="latest-book-item" type="button" data-latest-book="${escapeHtml(book.id)}"
-      aria-label="გახსენი წიგნი: ${escapeHtml(book.title)}">
-      <span class="latest-book-thumb">
-        ${book.coverUrl
-          ? `<img src="${escapeHtml(book.coverUrl)}" alt="" loading="lazy">`
-          : `<span class="latest-book-placeholder">${escapeHtml(book.title)}</span>`}
-      </span>
-      <span class="latest-book-copy">
-        <strong>${escapeHtml(book.title)}</strong>
-        <small>${escapeHtml(book.author)}</small>
-      </span>
-    </button>
-  `).join("");
-
-  if (sidebars) {
-    sidebars.classList.toggle("hidden",
-      latestPublished.length === 0 && (!authorsSidebar || authorsSidebar.classList.contains("hidden")));
-  }
-}
 
 function renderFilters() {
   const availableGenres = [...new Set(
@@ -238,7 +201,10 @@ function renderAuthors(visibleBooks) {
   const sidebar = document.querySelector("#authorsSidebar");
   const shouldShowSidebar = authorsPanelSettingsReady && authorsPanelEnabled;
   if (sidebar) sidebar.classList.toggle("hidden", !shouldShowSidebar);
-  if (!shouldShowSidebar) return;
+  if (!shouldShowSidebar) {
+    syncCatalogSidebarsVisibility();
+    return;
+  }
 
   const authorList = document.querySelector("#authorList");
   const authorCount = document.querySelector("#authorCount");
@@ -270,6 +236,7 @@ function renderAuthors(visibleBooks) {
         </button>
       `).join("")
     : '<p class="authors-empty">ავტორები ჯერ არ დამატებულა.</p>';
+  syncCatalogSidebarsVisibility();
 }
 
 function renderCatalogControls(visibleBooks) {
@@ -344,7 +311,6 @@ function render() {
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
   renderCatalogControls(visibleBooks);
   renderAuthors(visibleBooks);
-  renderLatestBooks(visibleBooks);
 
   const filtered = visibleBooks.filter(book =>
     (activeGenre === "ყველა" || book.genre === activeGenre) &&
@@ -422,6 +388,16 @@ function renderDiscoveryBookCards(items, seriesMode = false) {
     </article>`).join("");
 }
 
+function syncCatalogSidebarsVisibility() {
+  const sidebars = document.querySelector(".catalog-sidebars");
+  const collectionsSidebar = document.querySelector("#collectionsSection");
+  const authorsSidebar = document.querySelector("#authorsSidebar");
+  if (!sidebars) return;
+  const hasCollections = Boolean(collectionsSidebar && !collectionsSidebar.classList.contains("hidden"));
+  const hasAuthors = Boolean(authorsSidebar && !authorsSidebar.classList.contains("hidden"));
+  sidebars.classList.toggle("hidden", !hasCollections && !hasAuthors);
+}
+
 function renderCollectionCards() {
   const section = document.querySelector("#collectionsSection");
   const grid = document.querySelector("#collectionsGrid");
@@ -442,6 +418,7 @@ function renderCollectionCards() {
         </span>
       </button>`;
   }).join("");
+  syncCatalogSidebarsVisibility();
 }
 
 function renderFavoriteAuthorFeed() {
@@ -4395,11 +4372,6 @@ grid.addEventListener("click", event => {
 
   const card = event.target.closest(".book-card");
   if (card) openBook(card.dataset.id);
-});
-
-document.querySelector("#latestBooksList").addEventListener("click", event => {
-  const card = event.target.closest("[data-latest-book]");
-  if (card) void openBook(card.dataset.latestBook);
 });
 
 document.querySelector("#activeFilter").addEventListener("click", event => {
