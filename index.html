@@ -65,6 +65,49 @@
       <div id="favoriteAuthorFeed" class="book-grid"></div>
     </section>
 
+    <section id="discoveryHub" class="discovery-hub curated-section" aria-labelledby="discoveryHeading">
+      <div class="discovery-hub-header">
+        <div>
+          <div class="eyebrow">GegaEbooks · წიგნების აღმოჩენა</div>
+          <h2 id="discoveryHeading">დღეს რას წავიკითხავთ?</h2>
+          <p>აირჩიე განწყობა ან აღმოაჩინე ახალი წიგნი ჩვენი ბიბლიოთეკიდან.</p>
+        </div>
+        <span class="discovery-hub-mark" aria-hidden="true">✦</span>
+      </div>
+
+      <section class="discovery-mood-section" aria-labelledby="discoveryMoodHeading">
+        <div class="discovery-section-heading">
+          <div><span class="eyebrow">განწყობის მიხედვით</span><h3 id="discoveryMoodHeading">რა განწყობაზე ხარ?</h3></div>
+        </div>
+        <div id="discoveryMoodButtons" class="discovery-mood-buttons"></div>
+        <div id="discoveryMoodResults" class="discovery-mood-results" aria-live="polite">
+          <p class="discovery-mood-hint">აირჩიე განწყობა და ბიბლიოთეკიდან შენთვის შესაფერის წიგნებს შეგირჩევთ.</p>
+        </div>
+      </section>
+
+      <div class="discovery-shelves-grid">
+        <section class="discovery-shelf discovery-day-shelf" aria-labelledby="discoveryDayHeading">
+          <div class="discovery-section-heading">
+            <div><span class="eyebrow">ყოველდღიური არჩევანი</span><h3 id="discoveryDayHeading">დღის რეკომენდაცია</h3></div>
+          </div>
+          <div id="discoveryDayPick"></div>
+        </section>
+        <section class="discovery-shelf" aria-labelledby="discoveryHiddenHeading">
+          <div class="discovery-section-heading">
+            <div><span class="eyebrow">ახალი აღმოჩენები</span><h3 id="discoveryHiddenHeading">შეიძლება გამოგრჩა</h3><p>წიგნები, რომლებსაც ჯერ შედარებით ცოტა შეფასება აქვს.</p></div>
+          </div>
+          <div id="discoveryHiddenGems" class="book-grid discovery-book-grid"></div>
+        </section>
+      </div>
+
+      <section class="discovery-shelf discovery-personal-shelf" aria-labelledby="discoveryPersonalHeading">
+        <div class="discovery-section-heading">
+          <div><span class="eyebrow">პირადი არჩევანი</span><h3 id="discoveryPersonalHeading">შენთვის შერჩეული</h3><p id="discoveryPersonalCopy">შენ მიერ მონიშნული წიგნებისა და ავტორების მიხედვით.</p></div>
+        </div>
+        <div id="discoveryPersonalBooks" class="book-grid discovery-book-grid"></div>
+      </section>
+    </section>
+
     <section class="catalog section" id="catalog">
       <div id="catalogBrowse">
         <div class="catalog-columns">
