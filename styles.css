@@ -6236,3 +6236,61 @@ body.registration-page {
     font-size: 17px;
   }
 }
+
+
+/* Match the mood discovery panel to the account sidebar proportions. */
+#catalogBrowse > .catalog-columns {
+  grid-template-columns: 220px minmax(0,1fr) 220px;
+}
+#catalogBrowse > .catalog-columns .discovery-entry-panel {
+  width: 100%;
+  max-width: 220px;
+  box-sizing: border-box;
+  padding: 18px 15px 16px;
+  border-color: rgba(161,141,101,.38);
+  border-radius: 10px;
+  background: linear-gradient(145deg,rgba(33,29,37,.97),rgba(17,18,23,.98));
+  box-shadow: 0 12px 28px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.025);
+}
+#catalogBrowse > .catalog-columns .discovery-entry-panel .latest-books-heading {
+  padding-bottom: 14px;
+  border-bottom-color: rgba(161,141,101,.24);
+}
+#catalogBrowse > .catalog-columns .discovery-entry-panel .latest-books-heading h2 {
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+#catalogBrowse > .catalog-columns .discovery-entry-copy {
+  font-size: 10px;
+  line-height: 1.6;
+}
+@media (min-width: 1101px) and (max-width: 1390px) {
+  #catalogBrowse > .catalog-columns {
+    grid-template-columns: 195px minmax(0,1fr) 195px;
+  }
+  #catalogBrowse > .catalog-columns .discovery-entry-panel {
+    max-width: 195px;
+    padding: 15px 12px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  #catalogBrowse > .catalog-columns .catalog-sidebars {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  #catalogBrowse > .catalog-columns .discovery-entry-panel {
+    max-width: 195px;
+    padding: 14px 11px;
+  }
+}
+@media (max-width: 760px) {
+  #catalogBrowse > .catalog-columns .discovery-entry-panel {
+    width: 100%;
+    max-width: none;
+    padding: 15px 13px;
+  }
+  #catalogBrowse > .catalog-columns .discovery-entry-panel .latest-books-heading h2 {
+    font-size: 17px;
+  }
+}
