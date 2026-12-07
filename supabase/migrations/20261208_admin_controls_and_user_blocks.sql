@@ -116,13 +116,14 @@ stable
 security definer
 set search_path = public
 as $$
-  select exists (
-    select 1
-    from public.user_access ua
-    where ua.user_id = p_user_id
-      and ua.is_blocked = true
-      and (ua.blocked_until is null or ua.blocked_until > now())
-  );
+  select p_user_id = (select auth.uid())
+    and exists (
+      select 1
+      from public.user_access ua
+      where ua.user_id = (select auth.uid())
+        and ua.is_blocked = true
+        and (ua.blocked_until is null or ua.blocked_until > now())
+    );
 $$;
 
 revoke all on function public.is_user_temporarily_blocked(uuid) from public;
