@@ -382,6 +382,7 @@ function renderCatalogPagination(totalItems) {
 function render() {
   applyHomepageSettings();
   applyMaintenanceMode();
+  renderNewReleasesPanel();
   renderCollectionCards();
   renderFavoriteAuthorFeed();
   renderDiscoveryHub();
@@ -628,13 +629,51 @@ function dayIndexSafe(items) {
 
 function syncCatalogSidebarsVisibility() {
   const sidebars = document.querySelector(".catalog-sidebars");
+  const discoverySidebar = document.querySelector("#discoveryEntryPanel");
   const collectionsSidebar = document.querySelector("#collectionsSection");
   const authorsSidebar = document.querySelector("#authorsSidebar");
+  const newReleasesSidebar = document.querySelector("#newReleasesSection");
   if (!sidebars) return;
-  const hasDiscoveryEntry = Boolean(document.querySelector("#discoveryEntryPanel"));
-  const hasCollections = Boolean(collectionsSidebar && !collectionsSidebar.classList.contains("hidden"));
-  const hasAuthors = Boolean(authorsSidebar && !authorsSidebar.classList.contains("hidden"));
-  sidebars.classList.toggle("hidden", !hasDiscoveryEntry && !hasCollections && !hasAuthors);
+  const isVisible = element => Boolean(element &&
+    !element.classList.contains("hidden") &&
+    !element.classList.contains("home-panel-disabled"));
+  const hasDiscoveryEntry = isVisible(discoverySidebar);
+  const hasCollections = isVisible(collectionsSidebar);
+  const hasAuthors = isVisible(authorsSidebar);
+  const hasNewReleases = isVisible(newReleasesSidebar);
+  sidebars.classList.toggle("hidden", !hasDiscoveryEntry && !hasCollections && !hasAuthors && !hasNewReleases);
+}
+
+function renderNewReleasesPanel() {
+  const grid = document.querySelector("#newReleasesGrid");
+  if (!grid) return;
+  const latestBooks = books
+    .filter(book => book.demo || book.isPublished === true)
+    .sort((a,b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0))
+    .slice(0,3);
+
+  if (!latestBooks.length) {
+    grid.className = "latest-books-list";
+    grid.innerHTML = '<p class="muted">ახალი წიგნები ჯერ არ დამატებულა.</p>';
+    syncCatalogSidebarsVisibility();
+    return;
+  }
+
+  grid.className = "latest-books-list";
+  grid.innerHTML = latestBooks.map(book => {
+    const thumbnail = book.coverUrl
+      ? `<img src="${escapeHtml(book.coverUrl)}" alt="">`
+      : `<span class="latest-book-placeholder">${escapeHtml(book.title)}</span>`;
+    return `
+      <button class="latest-book-item" type="button" data-open-new-release="${escapeHtml(book.id)}">
+        <span class="latest-book-thumb">${thumbnail}</span>
+        <span class="latest-book-copy">
+          <strong>${escapeHtml(book.title)}</strong>
+          <small>${escapeHtml(book.author || "ავტორი უცნობია")}</small>
+        </span>
+      </button>`;
+  }).join("");
+  syncCatalogSidebarsVisibility();
 }
 
 function renderCollectionCards() {
@@ -5721,6 +5760,10 @@ document.querySelector("#favoriteAuthorsList").addEventListener("click",event=>{
 document.querySelector("#collectionsGrid").addEventListener("click",event=>{
   const card=event.target.closest("[data-open-collection]");
   if(card)openCollectionPage(card.dataset.openCollection);
+});
+document.querySelector("#newReleasesGrid").addEventListener("click",event=>{
+  const card=event.target.closest("[data-open-new-release]");
+  if(card)void openBook(card.dataset.openNewRelease);
 });
 document.querySelector("#favoriteAuthorFeed").addEventListener("click",event=>{
   const card=event.target.closest("[data-discovery-book]");
