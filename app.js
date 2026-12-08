@@ -2544,7 +2544,9 @@ async function loadBooks() {
   const sharedBookId = new URLSearchParams(window.location.search).get("book");
   if (sharedBookId && handledSharedBookId !== sharedBookId && !isStandaloneReaderPage) {
     handledSharedBookId = sharedBookId;
-    void openBook(sharedBookId);
+    // Complete the requested book view before the initial page is revealed.
+    // This avoids a brief homepage flash when returning from the standalone reader.
+    await openBook(sharedBookId);
   }
 }
 async function getAdminRecord(user) {
@@ -3749,6 +3751,19 @@ async function openBook(id) {
     </div></div>`;
   const shelfDialog = document.querySelector("#myShelfDialog");
   if (shelfDialog?.open) shelfDialog.close();
+
+  // Keep the selected book in the URL. If the standalone reader is opened,
+  // the browser can return to this exact book route after a full page load.
+  const bookRouteUrl = new URL(window.location.href);
+  if (bookRouteUrl.searchParams.get("book") !== String(book.id)) {
+    bookRouteUrl.searchParams.set("book", String(book.id));
+    window.history.replaceState(
+      {...(window.history.state || {}), gegaBookId:String(book.id)},
+      "",
+      bookRouteUrl.toString()
+    );
+  }
+
   document.querySelector("#catalogBrowse").classList.add("hidden");
   document.querySelector("#bookInlineView").classList.remove("hidden");
   document.querySelector("#catalog").scrollIntoView({behavior:"smooth", block:"start"});
@@ -7392,11 +7407,17 @@ if (!configured) {
     initialSettingsReady,
     initialAuthStateReady
   ]);
-  const initialSiteFallback = new Promise(resolve => {
-    window.setTimeout(() => {
-      console.warn("Initial site data took too long; showing the library while pending requests continue.");
-      resolve();
-    }, 10000);
-  });
-  Promise.race([initialSiteReady, initialSiteFallback]).then(revealInitialSite);
+  const initialBookRoute = new URLSearchParams(window.location.search).has("book");
+  if (initialBookRoute) {
+    // A deep-linked book must be rendered before the catalog is uncovered.
+    initialSiteReady.then(revealInitialSite);
+  } else {
+    const initialSiteFallback = new Promise(resolve => {
+      window.setTimeout(() => {
+        console.warn("Initial site data took too long; showing the library while pending requests continue.");
+        resolve();
+      }, 10000);
+    });
+    Promise.race([initialSiteReady, initialSiteFallback]).then(revealInitialSite);
+  }
 }
