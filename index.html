@@ -688,6 +688,7 @@
                 <img id="editCoverPreview" alt="მიმდინარე წიგნის ყდა">
               </div>
               <div id="editCurrentFile" class="muted">მიმდინარე ფაილი</div>
+              <div id="editCurrentDownloadPdf" class="muted">ჩამოსატვირთი PDF: ჯერ არ არის ატვირთული</div>
             </div>
 
             <label>ახალი ყდის სურათი <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small>
@@ -699,6 +700,14 @@
             <label>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
               <input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip">
             </label>
+            <label>ახალი ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ცალკე PDF, რომელსაც მოთხოვნის დამტკიცების შემდეგ მიიღებს მომხმარებელი)</small>
+              <input name="downloadPdfFile" type="file" accept=".pdf,application/pdf">
+            </label>
+            <label class="publish-label">
+              <input name="removeDownloadPdf" type="checkbox">
+              არსებული ჩამოსატვირთი PDF ვერსიის წაშლა
+            </label>
+            <p id="editDownloadPdfHelp" class="muted hidden"></p>
             <label class="publish-label">
               <input name="downloadEnabled" type="checkbox">
               ჩვეულებრივი მომხმარებლებისთვის ამ წიგნის ჩამოტვირთვის დაშვება
@@ -859,7 +868,9 @@
             <label>მოკლე აღწერა<textarea name="description" rows="4" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
             <button id="translateBookDescription" class="secondary-btn" type="button">აღწერის ქართულად თარგმნა</button>
           </div>
-          <label>წიგნის ფაილი <small>(PDF ან EPUB)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
+          <label>წიგნის ფაილი <small>(PDF ან EPUB — ონლაინ წასაკითხად)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
+          <label>ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ამ ფაილს ჩამოტვირთავს მომხმარებელი, როცა მის მოთხოვნას დაამტკიცებ)</small><input name="downloadPdfFile" type="file" accept=".pdf,application/pdf"></label>
+          <p id="addDownloadPdfHelp" class="muted hidden"></p>
           <label>ყდის სურათის ატვირთვა <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small><input name="cover" type="file" accept="image/*"></label>
           <label>პოსტერის ლინკი <small>(არასავალდებულო — ჩასვი სურათის პირდაპირი ბმული)</small>
             <input name="coverUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/poster.jpg">
