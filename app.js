@@ -57,6 +57,14 @@ let previewEnabled = false;
 let previewSettingAvailable = true;
 let siteSettingsLoaded = false;
 let activeReader = null;
+const DEFAULT_READER_PREFERENCES = Object.freeze({
+  theme: "light",
+  fontFamily: "georgia",
+  fontSize: 110,
+  lineSpacing: "1.7",
+  contentWidth: "760px"
+});
+let readerPreferences = {...DEFAULT_READER_PREFERENCES};
 let readerReturnTarget = "details";
 let readerResizeTimer = null;
 let adminUser = null;
@@ -3724,6 +3732,140 @@ async function getBookAccess(bookId, action) {
   return data.url;
 }
 
+function getReaderPreferencesStorageKey() {
+  return "gegaebooks.reader.preferences.v1:" + String(currentUser?.id || "guest");
+}
+
+function loadReaderPreferences() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(getReaderPreferencesStorageKey()) || "{}");
+    const allowedThemes = ["dark", "light", "sepia"];
+    const allowedFonts = ["georgia", "arial", "palatino", "system"];
+    const allowedSpacings = ["1.3", "1.5", "1.7", "1.9", "2.1"];
+    const allowedWidths = ["620px", "760px", "900px", "100%"];
+    return {
+      theme: allowedThemes.includes(stored.theme) ? stored.theme : DEFAULT_READER_PREFERENCES.theme,
+      fontFamily: allowedFonts.includes(stored.fontFamily) ? stored.fontFamily : DEFAULT_READER_PREFERENCES.fontFamily,
+      fontSize: [80,90,100,110,120,130,140,150,160,170,180].includes(Number(stored.fontSize))
+        ? Number(stored.fontSize) : DEFAULT_READER_PREFERENCES.fontSize,
+      lineSpacing: allowedSpacings.includes(String(stored.lineSpacing))
+        ? String(stored.lineSpacing) : DEFAULT_READER_PREFERENCES.lineSpacing,
+      contentWidth: allowedWidths.includes(stored.contentWidth)
+        ? stored.contentWidth : DEFAULT_READER_PREFERENCES.contentWidth
+    };
+  } catch (_) {
+    return {...DEFAULT_READER_PREFERENCES};
+  }
+}
+
+function saveReaderPreferences() {
+  try {
+    localStorage.setItem(getReaderPreferencesStorageKey(), JSON.stringify(readerPreferences));
+  } catch (error) {
+    console.warn("Reader preferences could not be saved:", error);
+  }
+}
+
+function syncReaderSettingsControls() {
+  const values = {
+    readerTheme: readerPreferences.theme,
+    readerFontFamily: readerPreferences.fontFamily,
+    readerFontSize: String(readerPreferences.fontSize),
+    readerLineSpacing: readerPreferences.lineSpacing,
+    readerContentWidth: readerPreferences.contentWidth
+  };
+  Object.entries(values).forEach(([id, value]) => {
+    const control = document.getElementById(id);
+    if (control) control.value = value;
+  });
+  const output = document.querySelector("#readerFontSizeValue");
+  if (output) output.textContent = readerPreferences.fontSize + "%";
+}
+
+function updateReaderSettingsHint() {
+  const hint = document.querySelector("#readerSettingsHint");
+  if (!hint) return;
+  hint.textContent = activeReader?.type === "pdf"
+    ? "PDF ფაილს ფიქსირებული გვერდის განლაგება აქვს. შრიფტის ტიპის, ზომის, სტრიქონებს შორის დაშორებისა და ტექსტის სიგანის შეცვლა EPUB-ზეა ხელმისაწვდომი; PDF-ზე გამოიყენე მასშტაბის ღილაკები."
+    : "პარამეტრები ავტომატურად ინახება ამ ანგარიშისთვის ამ ბრაუზერში.";
+}
+
+function applyReaderPreferences(reader = activeReader) {
+  const pdfReader = document.querySelector("#pdfReader");
+  const epubReader = document.querySelector("#epubReader");
+  const epubViewer = document.querySelector("#epubViewer");
+  const palettes = {
+    dark: {page:"#20232a", text:"#e9e5dc", link:"#c6d69a", frame:"#292c34"},
+    light: {page:"#ffffff", text:"#252525", link:"#365f91", frame:"#e9ebef"},
+    sepia: {page:"#f3ead7", text:"#44372a", link:"#805c35", frame:"#e5d7bd"}
+  };
+  const palette = palettes[readerPreferences.theme] || palettes.light;
+
+  if (pdfReader) pdfReader.style.backgroundColor = palette.frame;
+  if (epubReader) epubReader.style.backgroundColor = palette.page;
+  if (epubViewer) epubViewer.style.backgroundColor = palette.page;
+
+  if (!reader || reader.type !== "epub" || !reader.rendition?.themes) return;
+
+  const fonts = {
+    georgia: "Georgia, 'Times New Roman', serif",
+    arial: "Arial, Helvetica, sans-serif",
+    palatino: "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
+    system: "system-ui, -apple-system, 'Segoe UI', sans-serif"
+  };
+  const themes = reader.rendition.themes;
+  const scaledFontSize = Math.round(readerPreferences.fontSize * (reader.zoom || 1));
+
+  try {
+    themes.fontSize(scaledFontSize + "%");
+    themes.override("background-color", palette.page, "html, body", true);
+    themes.override("color", palette.text, "*", true);
+    themes.override("font-family", fonts[readerPreferences.fontFamily] || fonts.georgia, "*", true);
+    themes.override("line-height", readerPreferences.lineSpacing, "*", true);
+    themes.override("max-width", readerPreferences.contentWidth, "body", true);
+    themes.override("margin-left", "auto", "body", true);
+    themes.override("margin-right", "auto", "body", true);
+    themes.override("box-sizing", "border-box", "body", true);
+    themes.override("color", palette.link, "a", true);
+    reader.rendition.resize();
+  } catch (error) {
+    console.warn("Could not apply EPUB reading preferences:", error);
+  }
+}
+
+function setReaderSettingsFormat(format) {
+  const epubOnly = document.querySelectorAll("[data-reader-epub-only]");
+  epubOnly.forEach(element => element.classList.toggle("hidden", format !== "EPUB"));
+  updateReaderSettingsHint();
+}
+
+function toggleReaderSettings(forceOpen) {
+  const panel = document.querySelector("#readerSettingsPanel");
+  const button = document.querySelector("#readerSettingsToggle");
+  const stage = document.querySelector("#readerFullscreenStage");
+  if (!panel || !button || !stage) return;
+  const open = typeof forceOpen === "boolean" ? forceOpen : panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", !open);
+  stage.classList.toggle("reader-settings-open", open);
+  button.setAttribute("aria-expanded", String(open));
+  button.classList.toggle("active", open);
+}
+
+function handleReaderPreferenceChange(control) {
+  const key = control?.dataset.readerPreference;
+  if (!key) return;
+  if (key === "fontSize") {
+    readerPreferences.fontSize = Number(control.value);
+    const output = document.querySelector("#readerFontSizeValue");
+    if (output) output.textContent = readerPreferences.fontSize + "%";
+  } else {
+    readerPreferences[key] = control.value;
+  }
+  saveReaderPreferences();
+  applyReaderPreferences();
+  updateReaderSettingsHint();
+}
+
 async function openReader(book, url) {
   const readerView = document.querySelector("#readerInlineView");
   const bookView = document.querySelector("#bookInlineView");
@@ -3737,6 +3879,9 @@ async function openReader(book, url) {
   const epubReader = document.querySelector("#epubReader");
   const controls = document.querySelector("#readerControls");
   const canvas = document.querySelector("#readerCanvas");
+  readerPreferences = loadReaderPreferences();
+  syncReaderSettingsControls();
+  toggleReaderSettings(false);
 
   if (shelfDialog?.open) {
     readerReturnTarget = "shelf";
@@ -3762,6 +3907,7 @@ async function openReader(book, url) {
   }
   title.textContent = book.title || "წიგნი";
   const readerFormat = normalizeBookFormat(book.format, book.filePath);
+  setReaderSettingsFormat(readerFormat);
   mode.textContent = (readerFormat === "EPUB" ? "EPUB" : "PDF") + (previewEnabled ? " · 5-გვერდიანი გადახედვა" : " · სრული ონლაინ წაკითხვა");
   status.textContent = "წიგნი იტვირთება...";
   status.classList.remove("hidden", "error");
@@ -3853,7 +3999,7 @@ async function openReader(book, url) {
       updateReaderFullscreenButton();
       const savedCfi=!previewEnabled?savedProgress?.reader_cfi:null;
       await rendition.display(savedCfi||undefined);
-      rendition.themes.fontSize("100%");
+      applyReaderPreferences(activeReader);
       controls.classList.remove("hidden");
       updateReaderControls();
       return;
@@ -3920,9 +4066,8 @@ async function setReaderZoom(nextZoom) {
   try {
     if (reader.type === "pdf") {
       await renderPdfPage(reader.page);
-    } else if (reader.rendition?.themes?.fontSize) {
-      reader.rendition.themes.fontSize(Math.round(reader.zoom * 100) + "%");
-      reader.rendition.resize();
+    } else if (reader.type === "epub") {
+      applyReaderPreferences(reader);
     }
   } catch (error) {
     console.error("Reader zoom error:", error);
@@ -4044,6 +4189,7 @@ async function closeReader() {
   if (reader) await saveReadingProgress(reader);
   readerView.classList.remove("reader-fullscreen-fallback");
   activeReader = null;
+  toggleReaderSettings(false);
   document.querySelector("#readerToolbar").classList.add("hidden");
   document.querySelector("#readerControls").classList.add("hidden");
   document.querySelector("#epubViewer").innerHTML = "";
@@ -6111,6 +6257,11 @@ document.querySelector("#readerZoomIn").addEventListener("click", () =>
   setReaderZoom((activeReader?.zoom || 1) + 0.1)
 );
 document.querySelector("#readerZoomReset").addEventListener("click", () => setReaderZoom(1));
+document.querySelector("#readerSettingsToggle").addEventListener("click", () => toggleReaderSettings());
+document.querySelectorAll("[data-reader-preference]").forEach(control => {
+  const eventName = control.type === "range" ? "input" : "change";
+  control.addEventListener(eventName, () => handleReaderPreferenceChange(control));
+});
 document.querySelector("#readerFullscreen").addEventListener("click", toggleReaderFullscreen);
 document.addEventListener("fullscreenchange", handleReaderFullscreenChange);
 document.querySelector("#readerBack").addEventListener("click", () => void closeReader());
