@@ -76,6 +76,8 @@ let currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
 let userAccessReady = false;
 let adminUsers = [];
 let adminReports = [];
+let adminDownloadRequests = [];
+let adminDownloadRequestChannel = null;
 let physicalBooks = [];
 let pendingDeleteBookId = null;
 let loadingBooks = false;
@@ -1964,6 +1966,223 @@ async function submitBookReport(event) {
   }
 }
 
+
+async function loadMyDownloadRequest(bookId) {
+  if (!db || !currentUser || !bookId) return null;
+  const {data, error} = await db.from("download_requests")
+    .select("id,status,created_at,reviewed_at")
+    .eq("user_id", currentUser.id)
+    .eq("book_id", bookId)
+    .order("created_at", {ascending:false})
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+
+async function submitDownloadRequest(button) {
+  if (!button || !db) return;
+  const bookId = String(button.dataset.requestDownloadBook || "");
+  const book = books.find(item => String(item.id) === bookId);
+  const wrapper = button.closest(".book-download-request");
+  if (!book || book.demo || !wrapper) return;
+
+  button.disabled = true;
+  const originalLabel = button.textContent;
+  button.textContent = "იგზავნება...";
+  try {
+    await ensureCurrentUserContext();
+    if (!currentUser) throw new Error("მოთხოვნის გასაგზავნად ანგარიშში უნდა შეხვიდე.");
+    if (isAdmin || currentUserAccess.downloadEnabled) {
+      throw new Error("ამ ანგარიშზე ჩამოტვირთვის უფლება უკვე ჩართულია. განაახლე წიგნის გვერდი.");
+    }
+    if (!currentUserAccess.onlineReadingEnabled || !onlineReadingEnabled || book.onlineReadingEnabled === false) {
+      throw new Error("ჩამოტვირთვის მოთხოვნისთვის ამ წიგნის ონლაინ კითხვა ხელმისაწვდომი უნდა იყოს.");
+    }
+
+    const {error} = await db.from("download_requests").insert({
+      user_id:currentUser.id,
+      book_id:book.id,
+      book_title:book.title,
+      book_author:book.author || "",
+      requester_email:currentUser.email || ""
+    });
+    if (error) throw error;
+
+    wrapper.innerHTML = '<p class="book-download-request-status" role="status">მოთხოვნა გაგზავნილია. ადმინისტრატორის გადაწყვეტილებას დაელოდე.</p>';
+  } catch (error) {
+    console.error("Download permission request failed:", error);
+    const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
+      String(error?.message || "").toLowerCase().includes("download_requests");
+    const duplicate = error?.code === "23505";
+    const message = missingTable
+      ? "მოთხოვნის ფუნქციის ჩასართავად Supabase SQL Editor-ში გაუშვი 20261208_add_download_requests.sql მიგრაცია."
+      : duplicate
+        ? "მოთხოვნა უკვე გაგზავნილია და ადმინისტრატორის განხილვას ელოდება."
+        : error?.message || "მოთხოვნის გაგზავნა ვერ მოხერხდა.";
+    wrapper.insertAdjacentHTML("beforeend", '<p class="book-download-request-status is-error" role="alert"></p>');
+    const status = wrapper.querySelector(".book-download-request-status");
+    if (status) status.textContent = message;
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+}
+
+async function loadAdminDownloadRequests() {
+  if (!isAdmin || !db) return;
+  const list = document.querySelector("#adminDownloadRequestsList");
+  const notice = document.querySelector("#adminDownloadRequestsNotice");
+  const refresh = document.querySelector("#adminDownloadRequestsRefresh");
+  if (!list) return;
+  if (refresh) refresh.disabled = true;
+  list.innerHTML = '<p class="muted">ჩამოტვირთვის მოთხოვნები იტვირთება...</p>';
+  notice?.classList.add("hidden");
+  try {
+    const {data, error} = await db.from("download_requests")
+      .select("id,user_id,book_id,book_title,book_author,requester_email,status,created_at,reviewed_at")
+      .order("created_at", {ascending:false});
+    if (error) throw error;
+    adminDownloadRequests = data || [];
+    renderAdminDownloadRequests();
+  } catch (error) {
+    console.error("Download permission requests could not be loaded:", error);
+    adminDownloadRequests = [];
+    renderAdminDownloadRequests();
+    const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
+      String(error?.message || "").toLowerCase().includes("download_requests");
+    setNotice(notice, missingTable
+      ? "ამ ფუნქციის ჩასართავად Supabase SQL Editor-ში გაუშვი 20261208_add_download_requests.sql მიგრაცია."
+      : "მოთხოვნების ჩატვირთვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"), true);
+  } finally {
+    if (refresh) refresh.disabled = false;
+  }
+}
+
+function updateAdminDownloadRequestBadge(count) {
+  const badge = document.querySelector("#adminDownloadRequestsBadge");
+  if (!badge) return;
+  const pendingCount = Math.max(0, Number(count) || 0);
+  badge.textContent = String(pendingCount);
+  badge.classList.toggle("hidden", pendingCount === 0);
+}
+
+async function refreshAdminDownloadRequestBadge() {
+  if (!isAdmin || !db) return;
+  try {
+    const {count, error} = await db.from("download_requests")
+      .select("id", {count:"exact", head:true})
+      .eq("status", "pending");
+    if (error) throw error;
+    updateAdminDownloadRequestBadge(count || 0);
+  } catch (error) {
+    // A not-yet-installed migration must not prevent the rest of the admin panel loading.
+    console.warn("Could not refresh download request badge:", error);
+    updateAdminDownloadRequestBadge(0);
+  }
+}
+
+function startAdminDownloadRequestRealtime() {
+  if (!db || !isAdmin) return;
+  if (adminDownloadRequestChannel) {
+    void db.removeChannel(adminDownloadRequestChannel);
+    adminDownloadRequestChannel = null;
+  }
+  adminDownloadRequestChannel = db.channel("gega-admin-download-requests")
+    .on("postgres_changes", {
+      event:"*",
+      schema:"public",
+      table:"download_requests"
+    }, () => {
+      void refreshAdminDownloadRequestBadge();
+      const reportsPane = document.querySelector("#adminReports");
+      if (reportsPane && !reportsPane.classList.contains("hidden")) {
+        void loadAdminDownloadRequests();
+      }
+    })
+    .subscribe();
+}
+
+function renderAdminDownloadRequests() {
+  const list = document.querySelector("#adminDownloadRequestsList");
+  const count = document.querySelector("#adminDownloadRequestsCount");
+  if (!list || !count) return;
+  const pending = adminDownloadRequests.filter(item => item.status === "pending").length;
+  count.textContent = `ახალი: ${pending} · სულ: ${adminDownloadRequests.length}`;
+  updateAdminDownloadRequestBadge(pending);
+
+  list.innerHTML = adminDownloadRequests.length ? adminDownloadRequests.map(request => {
+    const requestDate = request.created_at
+      ? new Date(request.created_at).toLocaleString("ka-GE")
+      : "";
+    const statusLabels = {pending:"განხილვის მოლოდინში", approved:"დამტკიცებულია", declined:"უარყოფილია"};
+    const statusClass = request.status === "approved" ? "status-resolved" :
+      request.status === "declined" ? "status-reviewing" : "";
+    const actions = request.status === "pending"
+      ? '<div class="admin-report-actions admin-download-request-actions">' +
+          '<button class="primary-btn" type="button" data-review-download-request="approved" data-request-id="' + escapeHtml(request.id) + '">ჩამოტვირთვის ჩართვა ✓</button>' +
+          '<button class="secondary-btn" type="button" data-review-download-request="declined" data-request-id="' + escapeHtml(request.id) + '">უარყოფა</button>' +
+        '</div>'
+      : "";
+    return '<article class="admin-report-card admin-download-request-card">' +
+      '<div class="admin-report-heading"><div>' +
+        '<b>' + escapeHtml(request.book_title || "წიგნი") + '</b>' +
+        '<small>' + escapeHtml(request.book_author || "") + ' · ' + escapeHtml(requestDate) + '</small>' +
+      '</div><span class="admin-report-status ' + statusClass + '">' +
+        escapeHtml(statusLabels[request.status] || "უცნობი სტატუსი") +
+      '</span></div>' +
+      '<div class="admin-report-type">მომხმარებელი: ' + escapeHtml(request.requester_email || "ელფოსტა უცნობია") + '</div>' +
+      '<p>მომხმარებელი ითხოვს ამ წიგნის ჩამოტვირთვის უფლებას. დამტკიცებისას ანგარიშზე ჩამოტვირთვა ჩაირთვება.</p>' +
+      actions +
+    '</article>';
+  }).join("") : '<p class="muted">ჩამოტვირთვის მოთხოვნები ჯერ არ არის.</p>';
+}
+
+async function reviewAdminDownloadRequest(requestId, decision, button) {
+  if (!isAdmin || !db || !["approved","declined"].includes(decision)) return;
+  const request = adminDownloadRequests.find(item => String(item.id) === String(requestId));
+  if (!request || request.status !== "pending") return;
+  const card = button?.closest(".admin-download-request-card");
+  if (button) {
+    button.disabled = true;
+    button.textContent = decision === "approved" ? "ირთვება..." : "ინახება...";
+  }
+  card?.querySelectorAll("button").forEach(item => item.disabled = true);
+
+  try {
+    const {data, error} = await db.rpc("admin_review_download_request", {
+      p_request_id:requestId,
+      p_decision:decision
+    });
+    if (error) throw error;
+    if (!data || data.status !== decision) {
+      throw new Error("მოთხოვნის ახალი სტატუსი ვერ დადასტურდა.");
+    }
+
+    if (decision === "approved") {
+      const user = adminUsers.find(item => item.id === request.user_id);
+      if (user) {
+        user.download_enabled = true;
+        renderAdminUsers();
+      }
+    }
+    setNotice(
+      document.querySelector("#adminDownloadRequestsNotice"),
+      decision === "approved"
+        ? request.requester_email + "-ს ჩამოტვირთვის უფლება ჩაერთო."
+        : request.requester_email + "-ის მოთხოვნა უარყოფილია."
+    );
+    await loadAdminDownloadRequests();
+  } catch (error) {
+    console.error("Could not review download request:", error);
+    card?.querySelectorAll("button").forEach(item => item.disabled = false);
+    setNotice(
+      document.querySelector("#adminDownloadRequestsNotice"),
+      "მოთხოვნის დამუშავება ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"),
+      true
+    );
+  }
+}
+
 async function loadAdminReports() {
   if (!isAdmin || !db) return;
   const list = document.querySelector("#adminReportsList");
@@ -3466,6 +3685,8 @@ function showAdminWorkspace(user) {
   document.querySelector("#adminSignedInAs").textContent = user.email || "ადმინისტრატორი";
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
   showAdminTab(requestedTab === "physical" ? "physical" : "manage");
+  void refreshAdminDownloadRequestBadge();
+  startAdminDownloadRequestRealtime();
 }
 
 function showAdminLogin(message = "", isError = false) {
@@ -3629,7 +3850,10 @@ function showAdminTab(tab) {
   if (tab === "manage") renderAdminBooks();
   if (tab === "users") loadAdminUsers();
   if (tab === "stats") loadAdminStats();
-  if (tab === "reports") void loadAdminReports();
+  if (tab === "reports") {
+    void loadAdminReports();
+    void loadAdminDownloadRequests();
+  }
   if (tab === "collections") {
     void loadCollections();
     renderCollectionBookChoices([]);
@@ -3681,6 +3905,14 @@ async function openBook(id) {
   if (!book.demo) void recordBookView(book.id);
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   if(!book.demo)await loadBookRatingSummary(book.id);
+  let latestDownloadRequest = null;
+  if (db && currentUser && !isAdmin && currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled) {
+    try {
+      latestDownloadRequest = await loadMyDownloadRequest(book.id);
+    } catch (error) {
+      console.warn("Could not load this user's download request:", error);
+    }
+  }
   const details = document.querySelector("#bookDetails");
   const accessActions = [
     currentUser && currentUserAccess.onlineReadingEnabled &&
@@ -3695,6 +3927,19 @@ async function openBook(id) {
   ].filter(Boolean);
   const readAction = accessActions.find(action => action.includes('data-book-action="read"')) || "";
   const downloadAction = accessActions.find(action => action.includes('data-book-action="download"')) || "";
+  const downloadRequestMarkup = !book.demo && currentUser && !isAdmin &&
+      currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled && readAction
+    ? '<div class="book-download-request">' +
+        (latestDownloadRequest?.status === "pending"
+          ? '<p class="book-download-request-status" role="status">მოთხოვნა გაგზავნილია. ადმინისტრატორის გადაწყვეტილებას ელოდები.</p>'
+          : (latestDownloadRequest?.status === "declined"
+              ? '<p class="book-download-request-status" role="status">წინა მოთხოვნა უარყოფილია. შეგიძლია ხელახლა მოითხოვო.</p>'
+              : "")) +
+        (latestDownloadRequest?.status === "pending" ? "" :
+          '<button class="secondary-btn" type="button" data-request-download-book="' + escapeHtml(book.id) + '">PDF ვერსიის ჩამოტვირთვის მოთხოვნა</button>' +
+          '<small>დამტკიცების შემდეგ ჩამოტვირთვა ხელმისაწვდომი იქნება ატვირთული ფორმატით: ' + escapeHtml(book.format || "PDF / EPUB") + '.</small>') +
+      '</div>'
+    : "";
   const downloadStatus = !currentUser || accessActions.some(action => action.includes('data-book-action="download"'))
     ? ""
     : !currentUserAccess.downloadEnabled
@@ -3735,7 +3980,7 @@ async function openBook(id) {
     bookDetailVisibility.metadataSource && book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
-    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction ? `<div class="detail-actions book-cover-actions">${readAction}</div>` : ""}</div><div>
+    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction ? `<div class="detail-actions book-cover-actions">${readAction}</div>${downloadRequestMarkup}` : ""}</div><div>
       ${bookDetailVisibility.genre ? `<div class="eyebrow">${escapeHtml(book.genre)}</div>` : ""}
       <h2>${escapeHtml(book.title)}</h2>
       ${bookDetailVisibility.author ? `<div class="book-author-line"><button class="book-author-page-link" type="button" data-open-author="${escapeHtml(book.author)}">${escapeHtml(book.author)}</button>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>` : ""}
@@ -7036,6 +7281,13 @@ document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdmin
 document.querySelector("#adminStatsRefresh").addEventListener("click", loadAdminStats);
 document.querySelector("#adminStatsRange").addEventListener("change", loadAdminStats);
 document.querySelector("#adminReportsRefresh").addEventListener("click", loadAdminReports);
+document.querySelector("#adminDownloadRequestsRefresh").addEventListener("click", loadAdminDownloadRequests);
+document.querySelector("#adminDownloadRequestsList").addEventListener("click", event => {
+  const button = event.target.closest("[data-review-download-request]");
+  if (button) {
+    void reviewAdminDownloadRequest(button.dataset.requestId, button.dataset.reviewDownloadRequest, button);
+  }
+});
 document.querySelector("#adminReportsList").addEventListener("click", event => {
   const button = event.target.closest("[data-save-report-status]");
   if (button) void saveAdminReportStatus(button.dataset.saveReportStatus);
@@ -7224,6 +7476,11 @@ document.querySelector("#bookDetails").addEventListener("click", event => {
     } else {
       closeInlineBook();
     }
+    return;
+  }
+  const requestDownloadButton = event.target.closest("[data-request-download-book]");
+  if (requestDownloadButton) {
+    void submitDownloadRequest(requestDownloadButton);
     return;
   }
   const reportButton = event.target.closest("[data-report-book]");
