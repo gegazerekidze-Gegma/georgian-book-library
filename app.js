@@ -2683,7 +2683,7 @@ function saveReadingProgress(reader){
     localStorage.setItem(readerProgressStorageKey(key),JSON.stringify({
       readerType:reader.type,
       readerCfi:liveCfi,
-      progressPage:reader.type==="pdf"?page:null,
+      progressPage:page,
       progressPercent:Number(percent.toFixed(2)),
       updatedAt
     }));
@@ -4129,7 +4129,10 @@ function syncEpubReaderLocation(reader, location) {
     reader.progressPercent = Math.max(0, Math.min(100, percentage * 100));
   }
   const displayedPage = Number(location.start.displayed?.page || 0);
-  if (displayedPage > 0) reader.page = displayedPage;
+  if (displayedPage > 0 && !reader.pageInitialized) {
+    reader.page = displayedPage;
+    reader.pageInitialized = true;
+  }
   return true;
 }
 
@@ -4373,7 +4376,15 @@ async function openReader(book, url) {
       rendition.spread("none",100000);
       rendition.settings.spread="none";
       rendition.settings.layout="reflowable";
-      activeReader={type:"epub",book:epubBook,rendition,page:1,preview:previewEnabled,
+      const savedEpubScreenNumber = localProgress?.readerCfi
+        ? Number(localProgress?.progressPage || 0)
+        : (savedProgress?.reader_cfi ? Number(savedProgress?.progress_page || 0) : 0);
+      const hasSavedEpubScreenNumber = !previewEnabled
+        && Number.isFinite(savedEpubScreenNumber)
+        && savedEpubScreenNumber >= 1;
+      activeReader={type:"epub",book:epubBook,rendition,
+        page:hasSavedEpubScreenNumber?Math.floor(savedEpubScreenNumber):1,
+        pageInitialized:hasSavedEpubScreenNumber,preview:previewEnabled,
         allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
         atStart:true,atEnd:false,readerCfi:null,isRestoring:true,
         progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
@@ -4401,7 +4412,10 @@ async function openReader(book, url) {
         reader.atEnd=Boolean(location?.atEnd);
         if(!reader.preview){
           const displayed=location?.start?.displayed,page=Number(displayed?.page||0);
-          if(page>0)reader.page=page;
+          if(page>0 && !reader.pageInitialized) {
+            reader.page=page;
+            reader.pageInitialized=true;
+          }
           const percentage=Number(location?.start?.percentage);
           if(Number.isFinite(percentage))reader.progressPercent=Math.max(0,Math.min(100,percentage*100));
           updateReaderControls();
@@ -4484,6 +4498,13 @@ async function openReader(book, url) {
         const restoreLocationPromise = waitForStableEpubLocation(activeReader, rendition, 5000, 380);
         await displayWithTimeout(savedCfi || undefined);
         restoredLocation = await restoreLocationPromise;
+        if (!activeReader.pageInitialized) {
+          const restoredScreenNumber = Number(restoredLocation?.start?.displayed?.page || 0);
+          if (restoredScreenNumber > 0) {
+            activeReader.page = restoredScreenNumber;
+            activeReader.pageInitialized = true;
+          }
+        }
 
         if (savedCfi) {
           // Restore exactly to the selected CFI. Do not issue an extra
@@ -4741,9 +4762,8 @@ function updateReaderControls() {
     next.disabled=activeReader.preview?activeReader.page>=5:Boolean(activeReader.atEnd);
     label.textContent=activeReader.preview
       ? "ეკრანი " + activeReader.page + " / 5 · გადახედვა"
-      : activeReader.progressPercent>0
-        ? "წაკითხულია " + Math.round(activeReader.progressPercent) + "%"
-        : "ეკრანი " + activeReader.page + " · სრული წაკითხვა";
+      : "ეკრანი " + Math.max(1,Number(activeReader.page||1))
+        + (activeReader.progressPercent>0 ? " · " + Math.round(activeReader.progressPercent) + "%" : "");
   }
   updateReaderZoomControls();
 }
@@ -4793,8 +4813,11 @@ async function changeReaderPage(direction) {
     if (activeReader !== reader) return;
     const currentCfi = location?.start?.cfi;
     if (syncEpubReaderLocation(reader, location)) {
-      // Persist the settled page even if epub.js reuses the same CFI anchor
-      // for an intra-page movement or a repagination event.
+      // Count each completed reader turn once, including when EPUB.js crosses
+      // into another spine section and its chapter-local page number returns to 1.
+      reader.page = Math.max(1, Number(reader.page || 1) + direction);
+      reader.pageInitialized = true;
+      // Persist the global screen number together with the exact settled CFI.
       await saveReadingProgress(reader);
     }
     updateReaderControls();
