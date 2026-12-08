@@ -6898,7 +6898,7 @@ async function saveBookEdits(event) {
     }
 
     if (hasNewDownloadPdf) {
-      newDownloadPdfPath = `downloads/${id}/${Date.now()}-${crypto.randomUUID()}.pdf`;
+      newDownloadPdfPath = `books/${id}/downloads/${Date.now()}-${crypto.randomUUID()}.pdf`;
       const {error} = await db.storage.from("book-files").upload(newDownloadPdfPath, newDownloadPdf, {
         contentType: "application/pdf",
         upsert: false
@@ -7116,7 +7116,7 @@ async function uploadBook(event) {
     if (uploadFile.error) throw uploadFile.error;
 
     if (hasDownloadPdfFile) {
-      downloadPdfPath = `downloads/${id}/${Date.now()}-${crypto.randomUUID()}.pdf`;
+      downloadPdfPath = `books/${id}/downloads/${Date.now()}-${crypto.randomUUID()}.pdf`;
       const uploadedDownloadPdf = await db.storage.from("book-files").upload(downloadPdfPath, downloadPdfFile, {
         contentType: "application/pdf",
         upsert: false
