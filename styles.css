@@ -7451,3 +7451,66 @@ body.reader-window-active {
     justify-content: center;
   }
 }
+
+
+/* Compact EPUB font-size controls in the reader window title bar. */
+.reader-window-font-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  margin-right: 5px;
+}
+
+.reader-window-font-actions[hidden],
+.reader-window-font-actions.hidden {
+  display: none !important;
+}
+
+.reader-window-font-button,
+.reader-window-button.reader-font-button {
+  width: 41px;
+  min-width: 41px;
+  height: 34px;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -.4px;
+}
+
+.reader-window-font-value {
+  min-width: 38px;
+  color: #d6d9e0;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.reader-window-font-actions button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .reader-window-font-actions {
+    gap: 3px;
+    margin-right: 1px;
+  }
+
+  .reader-window-button.reader-font-button {
+    width: 34px;
+    min-width: 34px;
+    height: 32px;
+    min-height: 32px;
+    font-size: 12px;
+  }
+
+  .reader-window-font-value {
+    min-width: 32px;
+    font-size: 9px;
+  }
+
+  .reader-window-heading h2 {
+    max-width: 38vw;
+  }
+}
