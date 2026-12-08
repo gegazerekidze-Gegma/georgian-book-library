@@ -4343,21 +4343,17 @@ async function openReader(book, url) {
       updateReaderZoomControls();
       updateReaderFontControls();
       updateReaderFullscreenButton();
-      const dbPositionTime=Date.parse(savedProgress?.updated_at||"")||0;
-      const localPositionTime=Date.parse(localProgress?.updatedAt||"")||0;
-      // Prefer this browser's most recent checkpoint when its timestamp is
-      // at least as new as the database checkpoint.
-      const useLocalCfi=Boolean(localProgress?.readerCfi)&&localPositionTime>=dbPositionTime;
       const databaseCfi=savedProgress?.reader_cfi||null;
+      // On this browser the local checkpoint is the source of truth. The
+      // database timestamp can be refreshed by unrelated shelf updates and
+      // must not replace a newer reading position with an older CFI.
+      const useLocalCfi=Boolean(localProgress?.readerCfi);
       const savedCfi=!previewEnabled
-        ? (useLocalCfi ? localProgress.readerCfi : (databaseCfi||localProgress?.readerCfi||null))
+        ? (useLocalCfi ? localProgress.readerCfi : databaseCfi)
         : null;
-      // Save the percentage from the same checkpoint as the CFI. EPUB.js can
-      // resolve a boundary CFI onto the immediately preceding page, so this
-      // percentage is used to detect and correct that one-page offset.
-      const savedProgressPercent=useLocalCfi || !databaseCfi
-        ? Number(localProgress?.progressPercent ?? savedProgress?.progress_percent ?? 0)
-        : Number(savedProgress?.progress_percent || 0);
+      const savedProgressPercent=useLocalCfi
+        ? Number(localProgress?.progressPercent||0)
+        : Number(savedProgress?.progress_percent||0);
       const displayWithTimeout = async target => {
         let timeoutId;
         try {
@@ -4378,49 +4374,18 @@ async function openReader(book, url) {
 
         if (savedCfi) {
           const restoredLocation = await waitForInitialEpubLocation(activeReader, rendition);
-          const compareCfi = rendition.epubcfi?.compare?.bind(rendition.epubcfi);
-          const visibleStartCfi = restoredLocation?.start?.cfi;
-          const visiblePercent = Number(restoredLocation?.start?.percentage);
-          let correctionDirection = 0;
-
-          // Percentage is recorded from the visible page's start at save time.
-          // Comparing it after display catches EPUB.js's boundary case where
-          // display(savedCfi) lands exactly one page earlier.
-          if (Number.isFinite(savedProgressPercent) && savedProgressPercent > 0 &&
-              Number.isFinite(visiblePercent)) {
-            const percentDifference = savedProgressPercent - visiblePercent * 100;
-            if (percentDifference > 0.02) correctionDirection = 1;
-            else if (percentDifference < -0.02) correctionDirection = -1;
-          } else if (compareCfi && visibleStartCfi && restoredLocation?.end?.cfi) {
-            // Fall back to CFI ordering when this book has no saved percentage.
-            const endVsSaved = compareCfi(restoredLocation.end.cfi, savedCfi);
-            const startVsSaved = compareCfi(visibleStartCfi, savedCfi);
-            if (endVsSaved <= 0) correctionDirection = 1;
-            else if (startVsSaved > 0) correctionDirection = -1;
-          }
-
-          if (correctionDirection && visibleStartCfi) {
-            try {
-              const correctedLocation = await waitForEpubLocationChange(
-                rendition,
-                visibleStartCfi,
-                () => correctionDirection > 0 ? rendition.next() : rendition.prev()
-              );
-              if (activeReader?.rendition === rendition) {
-                activeReader.lastRelocatedLocation = correctedLocation;
-                activeReader.readerCfi = correctedLocation.start.cfi;
-                activeReader.lastRelocatedCfi = correctedLocation.start.cfi;
-                activeReader.atStart = Boolean(correctedLocation.atStart);
-                activeReader.atEnd = Boolean(correctedLocation.atEnd);
-                const correctedPercent = Number(correctedLocation?.start?.percentage);
-                if (Number.isFinite(correctedPercent)) {
-                  activeReader.progressPercent = Math.max(0, Math.min(100, correctedPercent * 100));
-                }
-              }
-            } catch (correctionError) {
-              // Keep the page opened from the saved CFI; a failed boundary
-              // correction must never reset the book to its beginning.
-              console.warn("Could not correct saved EPUB page boundary:", correctionError);
+          // Restore exactly to the selected CFI. Do not issue an extra
+          // next()/prev() based on percentages: EPUB percentage rounding and
+          // chapter-local pagination can otherwise move several pages away.
+          if (restoredLocation?.start?.cfi && activeReader?.rendition === rendition) {
+            activeReader.lastRelocatedLocation = restoredLocation;
+            activeReader.readerCfi = restoredLocation.start.cfi;
+            activeReader.lastRelocatedCfi = restoredLocation.start.cfi;
+            activeReader.atStart = Boolean(restoredLocation.atStart);
+            activeReader.atEnd = Boolean(restoredLocation.atEnd);
+            const restoredPercent = Number(restoredLocation?.start?.percentage);
+            if (Number.isFinite(restoredPercent)) {
+              activeReader.progressPercent = Math.max(0, Math.min(100, restoredPercent * 100));
             }
           }
         }
