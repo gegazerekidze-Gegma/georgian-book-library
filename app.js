@@ -4103,9 +4103,24 @@ async function openReader(book, url) {
         "EPUB-ის შიდა რესურსები ვერ მომზადდა. შეიძლება წიგნის CSS ან სურათების ბმული აკლდეს."
       );
 
+      epubReader.classList.remove("hidden");
+      controls.classList.remove("hidden");
+      status.classList.add("hidden");
+      await new Promise(resolve => window.requestAnimationFrame(() =>
+        window.requestAnimationFrame(resolve)
+      ));
+      const epubViewportRect = epubViewer.getBoundingClientRect();
+      const epubViewportWidth = Math.max(320, Math.floor(epubViewportRect.width));
+      const epubViewportHeight = Math.max(320, Math.floor(epubViewportRect.height));
+
       const rendition = epubBook.renderTo("epubViewer", {
-        width:"100%", height:"100%", spread:"none", minSpreadWidth:100000,
-        flow:"paginated", allowScriptedContent:false
+        width:epubViewportWidth,
+        height:epubViewportHeight,
+        spread:"none",
+        minSpreadWidth:100000,
+        flow:"paginated",
+        resizeOnOrientationChange:false,
+        allowScriptedContent:false
       });
       // epub.js 0.3.x can replace the literal "none" with the package's
       // "auto" spread value while resolving layout options. Force single-page
@@ -4358,13 +4373,11 @@ async function toggleReaderFullscreen() {
 
   updateReaderFullscreenButton();
   // Resize the reader window itself, not just the page viewport, and keep its CFI.
-  if (!nativeFullscreenChange) {
-    if (activeReader?.type === "pdf") {
-      await renderPdfPage(activeReader.page);
-    } else if (activeReader?.type === "epub") {
-      await resizeEpubReaderPreservingPosition(activeReader);
-    }
+  if (!nativeFullscreenChange && activeReader?.type === "pdf") {
+    await renderPdfPage(activeReader.page);
   }
+  // EPUB viewport dimensions are fixed at open time. Do not repaginate here:
+  // fullscreen should enlarge only the outer window, not reveal more text.
 }
 
 async function minimizeReaderWindow() {
@@ -4395,15 +4408,16 @@ async function restoreReaderWindow() {
   await new Promise(resolve => window.requestAnimationFrame(resolve));
   if (activeReader?.type === "pdf") {
     await renderPdfPage(activeReader.page);
-  } else if (activeReader?.type === "epub") {
-    await resizeEpubReaderPreservingPosition(activeReader);
   }
+  // The EPUB rendition keeps its original page dimensions while minimized.
 }
 
 function handleReaderFullscreenChange() {
   updateReaderFullscreenButton();
-  if (activeReader?.type === "epub") {
-    void resizeEpubReaderPreservingPosition(activeReader);
+  // EPUB pagination is intentionally frozen at the dimensions captured when
+  // the reader opened, so entering/exiting fullscreen keeps the same text.
+  if (activeReader?.type === "pdf") {
+    void renderPdfPage(activeReader.page);
   }
 }
 
