@@ -61,7 +61,7 @@ const DEFAULT_READER_PREFERENCES = Object.freeze({
   theme: "dark",
   fontFamily: "georgia",
   fontSize: 110,
-  lineSpacing: "1.7",
+  lineSpacing: "1.5",
   contentWidth: "100%",
   readerWidthVersion: 2
 });
@@ -4045,6 +4045,47 @@ function applyReaderPreferences(reader = activeReader) {
         font-size: ${baseFontSize}% !important;
         line-height: ${readerPreferences.lineSpacing} !important;
         max-width: none !important;
+        text-rendering: optimizeLegibility;
+      }
+      /* Normalize EPUB paragraph spacing so publisher-specific CSS cannot
+         leave oversized blank gaps between ordinary text paragraphs. */
+      body p {
+        margin-top: 0 !important;
+        margin-bottom: .68em !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        line-height: ${readerPreferences.lineSpacing} !important;
+        text-align: justify !important;
+        text-justify: inter-word;
+      }
+      body p:empty {
+        display: none !important;
+      }
+      body p:has(> br:only-child) {
+        display: none !important;
+      }
+      body h1, body h2, body h3, body h4, body h5, body h6 {
+        margin-top: .9em !important;
+        margin-bottom: .45em !important;
+        line-height: 1.25 !important;
+      }
+      body li {
+        margin-top: .12em !important;
+        margin-bottom: .12em !important;
+        line-height: ${readerPreferences.lineSpacing} !important;
+      }
+      body blockquote {
+        margin-top: .7em !important;
+        margin-bottom: .7em !important;
+        line-height: ${readerPreferences.lineSpacing} !important;
+      }
+      body hr {
+        margin-top: .9em !important;
+        margin-bottom: .9em !important;
+      }
+      body img, body svg {
+        max-width: 100% !important;
+        height: auto !important;
       }
       body p, body h1, body h2, body h3, body h4, body h5, body h6,
       body blockquote, body ul, body ol, body pre, body table {
@@ -4079,6 +4120,23 @@ function applyReaderPreferences(reader = activeReader) {
         element.style.setProperty("max-width", readerPreferences.contentWidth, "important");
         element.style.setProperty("margin-left", "auto", "important");
         element.style.setProperty("margin-right", "auto", "important");
+      });
+      // Re-apply compact paragraph rhythm directly to the visible chapter too;
+      // EPUB.js Themes handles the same rules when subsequent chapters load.
+      body.querySelectorAll("p").forEach(paragraph => {
+        const onlyBreak = paragraph.children.length === 1 &&
+          paragraph.firstElementChild?.tagName === "BR" &&
+          !paragraph.textContent.trim();
+        if (!paragraph.textContent.trim() && (paragraph.children.length === 0 || onlyBreak)) {
+          paragraph.style.setProperty("display", "none", "important");
+          return;
+        }
+        paragraph.style.setProperty("margin-top", "0", "important");
+        paragraph.style.setProperty("margin-bottom", ".68em", "important");
+        paragraph.style.setProperty("padding-top", "0", "important");
+        paragraph.style.setProperty("padding-bottom", "0", "important");
+        paragraph.style.setProperty("line-height", readerPreferences.lineSpacing, "important");
+        paragraph.style.setProperty("text-align", "justify", "important");
       });
     });
     applyReaderTextContrast(reader);
