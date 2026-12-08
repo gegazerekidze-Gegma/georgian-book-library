@@ -3953,7 +3953,8 @@ async function openReader(book, url) {
 
     if (readerFormat === "EPUB") {
       if (typeof window.ePub !== "function") throw new Error("EPUB მკითხველის ჩატვირთვა ვერ მოხერხდა.");
-      const epubBook = window.ePub(url);
+      // Supabase signed URLs are extensionless; force epub.js to read the URL as an EPUB archive.
+      const epubBook = window.ePub(url, {openAs:"epub"});
       // epub.js loads the package as part of rendition.display(); awaiting book.ready
       // here can remain pending on some EPUB archives and keep the loading message forever.
       const rendition = epubBook.renderTo("epubViewer", {
