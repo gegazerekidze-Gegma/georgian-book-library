@@ -100,6 +100,8 @@ const filters = document.querySelector("#filters");
 const search = document.querySelector("#search");
 const adminDialog = document.querySelector("#adminDialog");
 const isAdminPage = new URLSearchParams(window.location.search).get("admin") === "1";
+const isStandaloneReaderPage = document.documentElement.classList.contains("reader-page");
+let standaloneReaderLaunchStarted = false;
 let resolveInitialAuthStateReady;
 const initialAuthStateReady = new Promise(resolve => {
   resolveInitialAuthStateReady = resolve;
@@ -2540,7 +2542,7 @@ async function loadBooks() {
   renderFavoriteAuthorsDialog();
   if (isAdmin) renderAdminBooks();
   const sharedBookId = new URLSearchParams(window.location.search).get("book");
-  if (sharedBookId && handledSharedBookId !== sharedBookId) {
+  if (sharedBookId && handledSharedBookId !== sharedBookId && !isStandaloneReaderPage) {
     handledSharedBookId = sharedBookId;
     void openBook(sharedBookId);
   }
@@ -3776,6 +3778,55 @@ async function getBookAccess(bookId, action) {
   return data.url;
 }
 
+async function launchStandaloneReaderRoute() {
+  if (!isStandaloneReaderPage || standaloneReaderLaunchStarted) return;
+  standaloneReaderLaunchStarted = true;
+
+  const params = new URLSearchParams(window.location.search);
+  const bookId = params.get("book");
+  const readerView = document.querySelector("#readerInlineView");
+  const title = document.querySelector("#readerTitle");
+  const status = document.querySelector("#readerStatus");
+
+  readerView.classList.remove("hidden");
+  document.body.classList.add("reader-window-active");
+  status.classList.remove("hidden", "error");
+  status.textContent = "წიგნი იტვირთება...";
+
+  if (!bookId) {
+    status.textContent = "წიგნის ბმულში წიგნის ნომერი არ არის მითითებული.";
+    status.classList.add("error");
+    return;
+  }
+
+  try {
+    if (!db) throw new Error("ბიბლიოთეკასთან კავშირი ვერ დამყარდა.");
+    await ensureCurrentUserContext();
+    if (!siteSettingsLoaded) await loadSettings();
+
+    const book = books.find(item => String(item.id) === String(bookId));
+    if (!book) {
+      throw new Error("ეს წიგნი ბიბლიოთეკაში ვერ მოიძებნა. დაბრუნდი საიტზე და სცადე თავიდან.");
+    }
+    title.textContent = book.title || "წიგნი";
+
+    if (!currentUser) {
+      throw new Error("წიგნის წასაკითხად ანგარიშში შესვლა არის საჭირო. დაბრუნდი ბიბლიოთეკაში და შედი ანგარიშში.");
+    }
+
+    if (!personalLibraryReady) await loadPersonalLibrary();
+    const fileUrl = await getBookAccess(book.id, "read");
+    await openReader(book, fileUrl);
+  } catch (error) {
+    console.error("Standalone reader failed to open:", error);
+    status.textContent = error.message || "წიგნის გახსნა ვერ მოხერხდა.";
+    status.classList.remove("hidden");
+    status.classList.add("error");
+    document.querySelector("#readerToolbar").classList.add("hidden");
+    document.querySelector("#readerControls").classList.add("hidden");
+  }
+}
+
 function getReaderPreferencesStorageKey() {
   return "gegaebooks.reader.preferences.v1:" + String(currentUser?.id || "guest");
 }
@@ -4800,6 +4851,12 @@ async function closeReader() {
     }
   }
 
+  if (isStandaloneReaderPage) {
+    const bookId = reader?.bookId || new URLSearchParams(window.location.search).get("book");
+    window.location.assign(bookId ? "/?book=" + encodeURIComponent(bookId) : "/");
+    return;
+  }
+
   readerView.classList.add("hidden");
   const bookView = document.querySelector("#bookInlineView");
   const catalogBrowse = document.querySelector("#catalogBrowse");
@@ -4826,12 +4883,12 @@ async function handleBookAction(button) {
   const original = button.textContent;
   button.textContent = "იტვირთება...";
   try {
-    const url = await getBookAccess(id, bookAction);
     if (bookAction === "read") {
-      await openReader(book, url);
-    } else {
-      window.location.href = url;
+      window.location.assign("/reader.html?book=" + encodeURIComponent(id));
+      return;
     }
+    const url = await getBookAccess(id, bookAction);
+    window.location.href = url;
   } catch (error) {
     alert(error.message || "ფაილის გახსნა ვერ მოხერხდა.");
   } finally {
@@ -6912,6 +6969,7 @@ function revealInitialSite() {
   applyMaintenanceMode();
   document.documentElement.classList.remove("site-initializing");
   document.querySelector("#siteBootScreen")?.remove();
+  if (isStandaloneReaderPage) void launchStandaloneReaderRoute();
 }
 
 if (!configured) {
