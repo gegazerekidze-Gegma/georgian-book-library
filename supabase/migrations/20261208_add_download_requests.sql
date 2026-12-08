@@ -112,17 +112,8 @@ begin
     raise exception using errcode = 'P0001', message = 'DOWNLOAD_REQUEST_ALREADY_REVIEWED';
   end if;
 
-  if p_decision = 'approved' then
-    update public.user_access
-      set download_enabled = true,
-          updated_at = now()
-      where user_id = request_row.user_id;
-
-    if not found then
-      raise exception using errcode = 'P0001', message = 'USER_ACCESS_RECORD_NOT_FOUND';
-    end if;
-  end if;
-
+  -- An approval grants this account access to this book only.
+  -- The book's normal and the account's normal global permissions remain unchanged.
   update public.download_requests
     set status = p_decision,
         reviewed_at = now(),
