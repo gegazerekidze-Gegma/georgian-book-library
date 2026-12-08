@@ -236,7 +236,7 @@ Deno.serve(async (req) => {
       });
     }
     if (action === "download" &&
-        (!settings?.downloads_enabled ||
+        ((!settings?.downloads_enabled && !approvedBookDownloadRequest) ||
           (!requesterIsAdmin && !book.download_enabled && !approvedBookDownloadRequest))) {
       return new Response(JSON.stringify({ error: "Downloads are disabled" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
