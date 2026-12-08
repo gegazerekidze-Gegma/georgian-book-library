@@ -4053,6 +4053,33 @@ function handleReaderPreferenceChange(control) {
   updateReaderSettingsHint();
 }
 
+function waitForEpubLocationChange(rendition, fromCfi, action, timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      rendition.off("relocated", onRelocated);
+    };
+    const finish = (error, location) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error);
+      else resolve(location);
+    };
+    const onRelocated = location => {
+      const cfi = location?.start?.cfi;
+      if (cfi && cfi !== fromCfi) finish(null, location);
+    };
+    const timer = window.setTimeout(() => {
+      finish(new Error("კითხვის მდებარეობის განახლება ვერ დადასტურდა.")); 
+    }, timeoutMs);
+
+    rendition.on("relocated", onRelocated);
+    Promise.resolve().then(action).catch(error => finish(error));
+  });
+}
+
 async function openReader(book, url) {
   const readerView = document.querySelector("#readerInlineView");
   const bookView = document.querySelector("#bookInlineView");
@@ -4238,6 +4265,7 @@ async function openReader(book, url) {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
         const cfi=location?.start?.cfi;
+        reader.lastRelocatedLocation=location;
         if(cfi){
           reader.readerCfi=cfi;
           reader.lastRelocatedCfi=cfi;
@@ -4325,6 +4353,38 @@ async function openReader(book, url) {
       };
       try {
         await displayWithTimeout(savedCfi || undefined);
+
+        if (savedCfi) {
+          const restoredLocation = activeReader?.lastRelocatedLocation || rendition.location;
+          const compareCfi = rendition.epubcfi?.compare?.bind(rendition.epubcfi);
+          const visibleStartCfi = restoredLocation?.start?.cfi;
+          const visibleEndCfi = restoredLocation?.end?.cfi;
+
+          if (compareCfi && visibleStartCfi && visibleEndCfi) {
+            // compare(a,b): -1 means a is before b, 1 means a is after b.
+            const endVsSaved = compareCfi(visibleEndCfi, savedCfi);
+            const startVsSaved = compareCfi(visibleStartCfi, savedCfi);
+            let correctionDirection = 0;
+            if (endVsSaved <= 0) correctionDirection = 1;
+            else if (startVsSaved > 0) correctionDirection = -1;
+
+            if (correctionDirection) {
+              const fromCfi = visibleStartCfi;
+              const correctedLocation = await waitForEpubLocationChange(
+                rendition,
+                fromCfi,
+                () => correctionDirection > 0 ? rendition.next() : rendition.prev()
+              );
+              if (activeReader?.rendition === rendition) {
+                activeReader.lastRelocatedLocation = correctedLocation;
+                activeReader.readerCfi = correctedLocation.start.cfi;
+                activeReader.lastRelocatedCfi = correctedLocation.start.cfi;
+                activeReader.atStart = Boolean(correctedLocation.atStart);
+                activeReader.atEnd = Boolean(correctedLocation.atEnd);
+              }
+            }
+          }
+        }
       } catch (resumeError) {
         if (!savedCfi) throw resumeError;
         console.warn("Saved EPUB position could not be restored; opening from the beginning:", resumeError);
@@ -4342,6 +4402,9 @@ async function openReader(book, url) {
       }
       if (!visibleContents.length) {
         throw new Error("EPUB ფაილის შიდა თავები ვერ ჩაიტვირთა. გადაამოწმე, რომ ფაილი ვალიდური EPUB-ია.");
+      }
+      if (savedCfi && activeReader?.rendition === rendition) {
+        await saveReadingProgress(activeReader);
       }
       applyReaderPreferences(activeReader);
       status.classList.add("hidden");
