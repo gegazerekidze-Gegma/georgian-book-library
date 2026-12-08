@@ -3953,10 +3953,64 @@ async function openReader(book, url) {
 
     if (readerFormat === "EPUB") {
       if (typeof window.ePub !== "function") throw new Error("EPUB მკითხველის ჩატვირთვა ვერ მოხერხდა.");
-      // Supabase signed URLs are extensionless; force epub.js to read the URL as an EPUB archive.
-      const epubBook = window.ePub(url, {openAs:"epub"});
-      // epub.js loads the package as part of rendition.display(); awaiting book.ready
-      // here can remain pending on some EPUB archives and keep the loading message forever.
+      // Download the signed storage URL ourselves first. Passing raw bytes to epub.js
+      // avoids its URL-extension detection and cross-origin XHR path for signed URLs.
+      let epubBytes;
+      let epubContentType = "";
+      const epubFetchController = new AbortController();
+      const epubFetchTimer = window.setTimeout(() => epubFetchController.abort(), 30000);
+      try {
+        const response = await fetch(url, {
+          method:"GET",
+          mode:"cors",
+          cache:"no-store",
+          signal:epubFetchController.signal
+        });
+        if (!response.ok) {
+          throw new Error("EPUB ფაილის ჩამოტვირთვა ვერ მოხერხდა (HTTP " + response.status + ").");
+        }
+        epubContentType = response.headers.get("content-type") || "";
+        epubBytes = await response.arrayBuffer();
+      } catch (fetchError) {
+        if (fetchError?.name === "AbortError") {
+          throw new Error("EPUB ფაილის ჩამოტვირთვას 30 წამზე მეტი დასჭირდა. გადაამოწმე Supabase Storage-ის კავშირი.");
+        }
+        throw new Error("EPUB ფაილის ჩამოტვირთვა ვერ მოხერხდა. გადაამოწმე Storage-ის წვდომა და CORS. " +
+          (fetchError?.message || ""));
+      } finally {
+        window.clearTimeout(epubFetchTimer);
+      }
+      const epubSignature = new Uint8Array(epubBytes || new ArrayBuffer(0));
+      if (epubSignature.length < 4 || epubSignature[0] !== 0x50 || epubSignature[1] !== 0x4b) {
+        throw new Error("Supabase-დან მიღებული ფაილი EPUB/ZIP არქივი არ არის. მიღებული ტიპი: " +
+          (epubContentType || "უცნობი") + ". შესაძლოა ფაილის ბმული არასწორია ან ვადაგასულია.");
+      }
+
+      const epubBook = window.ePub();
+      // Open the bytes directly so archive/OPF errors are caught here, not hidden
+      // inside epub.js's background URL loader.
+      let epubOpenTimer;
+      try {
+        await Promise.race([
+          epubBook.open(epubBytes),
+          new Promise((_, reject) => {
+            epubOpenTimer = window.setTimeout(() => reject(
+              new Error("EPUB არქივის დამუშავებას ძალიან დიდი დრო დასჭირდა. ფაილის სტრუქტურა გადაამოწმე.")
+            ), 30000);
+          })
+        ]);
+        await Promise.race([
+          epubBook.opened,
+          new Promise((_, reject) => {
+            epubOpenTimer = window.setTimeout(() => reject(
+              new Error("EPUB-ის შიდა რესურსები ვერ მომზადდა. შეიძლება წიგნის CSS ან სურათების ბმული აკლდეს.")
+            ), 30000);
+          })
+        ]);
+      } finally {
+        window.clearTimeout(epubOpenTimer);
+      }
+
       const rendition = epubBook.renderTo("epubViewer", {
         width:"100%", height:"100%", spread:"none", flow:"paginated",
         allowScriptedContent:false
