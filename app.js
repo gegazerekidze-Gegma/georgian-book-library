@@ -4926,7 +4926,9 @@ function updateReaderControls() {
     label.textContent=activeReader.preview ? "გვერდი " + activeReader.page + " / " + activeReader.totalPages + " · გადახედვა" : "გვერდი " + activeReader.page + " / " + activeReader.totalPages;
     if (totalBadge) {
       const total = Math.max(1,Number(activeReader.totalPages||1));
-      totalBadge.textContent = "სულ " + total + " გვერდი\n" + Math.max(0,total-1) + " გადაფურცვლა";
+      totalBadge.textContent = activeReader.preview
+        ? "5 გვერდის\nგადახედვა"
+        : "სულ " + total + " გვერდი\n" + Math.max(0,total-1) + " გადაფურცვლა";
     }
   } else {
     // EPUB page/total values are scoped to chapters; the continuous reader
