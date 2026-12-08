@@ -3969,10 +3969,13 @@ async function openBook(id) {
   }
   const details = document.querySelector("#bookDetails");
   const approvedBookDownloadRequest = latestDownloadRequest?.status === "approved";
-  const approvedDownloadPdfAvailable = approvedBookDownloadRequest && Boolean(book.downloadFilePath);
+  // An approved per-book request is enough to show the download action.
+  // The Edge Function can recover a missing DB path by searching this book's PDF folder.
+  const approvedDownloadPdfAvailable = approvedBookDownloadRequest;
   const normalBookDownloadAllowed = currentUserAccess.downloadEnabled && (isAdmin || book.downloadEnabled);
   const canDownloadBook = normalBookDownloadAllowed || approvedDownloadPdfAvailable;
-  const dedicatedPdfDownloadAvailable = canDownloadBook && Boolean(book.downloadFilePath);
+  const dedicatedPdfDownloadAvailable = approvedBookDownloadRequest ||
+    (canDownloadBook && Boolean(book.downloadFilePath));
   const accessActions = [
     currentUser && currentUserAccess.onlineReadingEnabled &&
     onlineReadingEnabled && book.onlineReadingEnabled !== false
@@ -4002,7 +4005,7 @@ async function openBook(id) {
       '</div>'
     : "";
   const approvedDownloadPdfStatus = approvedBookDownloadRequest && !book.downloadFilePath
-    ? '<p class="book-download-request-status" role="status">მოთხოვნა დამტკიცებულია, მაგრამ PDF ვერსია ჯერ არ არის ატვირთული.</p>'
+    ? '<p class="book-download-request-status" role="status">მოთხოვნა დამტკიცებულია. ჩამოტვირთვისას სისტემა ამ წიგნის PDF ვერსიას მოძებნის.</p>'
     : "";
   const downloadStatus = !currentUser || downloadAction || downloadRequestMarkup
     ? ""
