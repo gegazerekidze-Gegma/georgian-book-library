@@ -75,6 +75,8 @@ create policy "Readers and admins can view download requests"
 
 revoke all on public.download_requests from PUBLIC, anon;
 grant select, insert on public.download_requests to authenticated;
+-- The Edge Function reads request status with its server-only service_role key.
+grant select on public.download_requests to service_role;
 
 -- Review and entitlement change happen in one database transaction.
 -- Only a signed-in administrator can approve or decline a request.
