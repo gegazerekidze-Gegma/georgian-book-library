@@ -3990,11 +3990,12 @@ async function openReader(book, url) {
   } else {
     readerReturnTarget = "details";
   }
-  readerView.classList.remove("reader-fullscreen-fallback");
+  readerView.classList.remove("reader-fullscreen-fallback", "reader-window-minimized");
+  document.querySelector("#readerMinimizedDock")?.classList.add("hidden");
+  document.body.classList.add("reader-window-active");
   bookView.classList.add("hidden");
   catalogBrowse.classList.add("hidden");
   readerView.classList.remove("hidden");
-  readerView.scrollIntoView({behavior:"smooth", block:"start"});
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   const savedProgress=currentUser?userBookShelves.get(String(book.id)):null;
   const localProgress=currentUser?loadLocalReaderProgress(book.id):null;
@@ -4291,9 +4292,8 @@ async function setReaderZoom(nextZoom) {
 
 function updateReaderFullscreenButton() {
   const readerView = document.querySelector("#readerInlineView");
-  const stage = document.querySelector("#readerFullscreenStage");
   const button = document.querySelector("#readerFullscreen");
-  const isFullscreen = document.fullscreenElement === stage ||
+  const isFullscreen = document.fullscreenElement === readerView ||
     readerView.classList.contains("reader-fullscreen-fallback");
   button.textContent = isFullscreen ? "⤢ ფანჯრის რეჟიმი" : "⛶ სრულ ეკრანზე";
   button.setAttribute("aria-pressed", String(isFullscreen));
@@ -4324,10 +4324,9 @@ function resizeEpubReaderPreservingPosition(reader = activeReader) {
 
 async function toggleReaderFullscreen() {
   const readerView = document.querySelector("#readerInlineView");
-  const stage = document.querySelector("#readerFullscreenStage");
   let nativeFullscreenChange = false;
 
-  if (document.fullscreenElement === stage) {
+  if (document.fullscreenElement === readerView) {
     try {
       await document.exitFullscreen();
       nativeFullscreenChange = true;
@@ -4338,10 +4337,10 @@ async function toggleReaderFullscreen() {
     readerView.classList.remove("reader-fullscreen-fallback");
   } else {
     try {
-      if (typeof stage.requestFullscreen !== "function") {
+      if (typeof readerView.requestFullscreen !== "function") {
         throw new Error("სრულეკრანიანი რეჟიმი ამ ბრაუზერში მხარდაჭერილი არ არის.");
       }
-      await stage.requestFullscreen();
+      await readerView.requestFullscreen();
       nativeFullscreenChange = true;
     } catch (error) {
       console.warn("Fullscreen API unavailable; using expanded reader:", error);
@@ -4350,14 +4349,46 @@ async function toggleReaderFullscreen() {
   }
 
   updateReaderFullscreenButton();
-  // Native fullscreen changes trigger the normal window/fullscreen resize handlers.
-  // The CSS fallback does not, so refresh the reader layout explicitly here.
+  // Resize the reader window itself, not just the page viewport, and keep its CFI.
   if (!nativeFullscreenChange) {
     if (activeReader?.type === "pdf") {
       await renderPdfPage(activeReader.page);
     } else if (activeReader?.type === "epub") {
       await resizeEpubReaderPreservingPosition(activeReader);
     }
+  }
+}
+
+async function minimizeReaderWindow() {
+  const readerView = document.querySelector("#readerInlineView");
+  const dock = document.querySelector("#readerMinimizedDock");
+  if (!activeReader) return;
+
+  if (document.fullscreenElement === readerView) {
+    try { await document.exitFullscreen(); }
+    catch (error) { console.warn("Could not leave fullscreen before minimizing:", error); }
+  }
+  await saveReadingProgress(activeReader);
+  readerView.classList.remove("reader-fullscreen-fallback");
+  readerView.classList.add("reader-window-minimized");
+  document.body.classList.remove("reader-window-active");
+  dock.classList.remove("hidden");
+}
+
+async function restoreReaderWindow() {
+  const readerView = document.querySelector("#readerInlineView");
+  const dock = document.querySelector("#readerMinimizedDock");
+  if (!activeReader) return;
+
+  readerView.classList.remove("reader-window-minimized");
+  dock.classList.add("hidden");
+  document.body.classList.add("reader-window-active");
+
+  await new Promise(resolve => window.requestAnimationFrame(resolve));
+  if (activeReader?.type === "pdf") {
+    await renderPdfPage(activeReader.page);
+  } else if (activeReader?.type === "epub") {
+    await resizeEpubReaderPreservingPosition(activeReader);
   }
 }
 
@@ -4435,11 +4466,13 @@ async function closeReader() {
   const stage = document.querySelector("#readerFullscreenStage");
   const shelfDialog = document.querySelector("#myShelfDialog");
 
-  if (document.fullscreenElement === stage) {
+  if (document.fullscreenElement === readerView) {
     try { await document.exitFullscreen(); } catch (error) { console.warn("Fullscreen cleanup:", error); }
   }
   if (reader) await saveReadingProgress(reader);
-  readerView.classList.remove("reader-fullscreen-fallback");
+  readerView.classList.remove("reader-fullscreen-fallback", "reader-window-minimized");
+  document.querySelector("#readerMinimizedDock")?.classList.add("hidden");
+  document.body.classList.remove("reader-window-active");
   activeReader = null;
   toggleReaderSettings(false);
   document.querySelector("#readerToolbar").classList.add("hidden");
@@ -6517,6 +6550,8 @@ document.querySelectorAll("[data-reader-preference]").forEach(control => {
 document.querySelector("#readerFullscreen").addEventListener("click", toggleReaderFullscreen);
 document.addEventListener("fullscreenchange", handleReaderFullscreenChange);
 document.querySelector("#readerBack").addEventListener("click", () => void closeReader());
+document.querySelector("#readerMinimize").addEventListener("click", () => void minimizeReaderWindow());
+document.querySelector("#readerMinimizedDock").addEventListener("click", () => void restoreReaderWindow());
 window.addEventListener("resize", () => {
   if (activeReader?.type !== "pdf") return;
   window.clearTimeout(readerResizeTimer);
