@@ -45,6 +45,7 @@ let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
 let bookMetadataColumnsAvailable = !configured;
 let bookSeriesColumnsAvailable = !configured;
+let downloadPdfColumnAvailable = !configured;
 let bookMetadataMatches = [];
 let physicalBookDescriptionMatches = [];
 let physicalBookMetadataMatches = [];
@@ -200,7 +201,8 @@ function mapBook(row) {
     metadataSourceUrl: row.metadata_source_url || "", metadataCoverUrl: row.cover_url || "",
     seriesName: row.series_name || "", seriesNumber: row.series_number ?? "",
     pageCount: row.page_count ?? "", format: normalizeBookFormat(row.file_format, row.file_path),
-    filePath: row.file_path, coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
+    filePath: row.file_path, downloadFilePath: row.download_file_path || null,
+    coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
     downloadEnabled: row.download_enabled ?? true,
@@ -2322,6 +2324,13 @@ function isMissingBookSeriesColumn(error) {
       message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
 }
 
+function isMissingDownloadPdfColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return message.includes("download_file_path") &&
+    (error?.code === "42703" || error?.code === "PGRST204" ||
+      message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
+}
+
 function isMissingPreviewColumn(error) {
   const message = String(error?.message || "").toLowerCase();
   return error?.code === "42703" || error?.code === "PGRST204" ||
@@ -2705,6 +2714,7 @@ async function loadBooks() {
   let includeOnlineReading = true;
   let includeBookMetadata = true;
   let includeBookSeries = true;
+  let includeDownloadPdf = true;
   const fetchBookRows = () => {
     const columns = [
       "id,title,author,description,genre,year",
@@ -2712,6 +2722,7 @@ async function loadBooks() {
       includeBookMetadata ? "publisher,published_date,isbn,language,metadata_source,metadata_source_url,cover_url" : null,
       includeBookSeries ? "series_name,series_number" : null,
       "cover_path,file_path,file_format",
+      includeDownloadPdf ? "download_file_path" : null,
       includeOnlineReading ? "online_reading_enabled" : null,
       "download_enabled,is_published,created_at"
     ].filter(Boolean).join(",");
@@ -2726,6 +2737,8 @@ async function loadBooks() {
       includeBookMetadata = false;
     } else if (includePageCount && isMissingPageCountColumn(error)) {
       includePageCount = false;
+    } else if (includeDownloadPdf && isMissingDownloadPdfColumn(error)) {
+      includeDownloadPdf = false;
     } else if (includeOnlineReading && isMissingOnlineReadingColumn(error)) {
       includeOnlineReading = false;
     } else {
@@ -2736,12 +2749,24 @@ async function loadBooks() {
   pageCountColumnAvailable = includePageCount;
   bookMetadataColumnsAvailable = includeBookMetadata;
   bookSeriesColumnsAvailable = includeBookSeries;
+  downloadPdfColumnAvailable = includeDownloadPdf;
   perBookReadingSettingAvailable = includeOnlineReading;
   document.querySelectorAll('input[name="pageCount"]').forEach(input => {
     input.disabled = !pageCountColumnAvailable;
   });
   document.querySelectorAll('input[name="seriesName"], input[name="seriesNumber"]').forEach(input => {
     input.disabled = !bookSeriesColumnsAvailable;
+  });
+  document.querySelectorAll('input[name="downloadPdfFile"], input[name="removeDownloadPdf"]').forEach(input => {
+    input.disabled = !downloadPdfColumnAvailable;
+  });
+  ["#addDownloadPdfHelp", "#editDownloadPdfHelp"].forEach(selector => {
+    const help = document.querySelector(selector);
+    if (!help) return;
+    help.classList.toggle("hidden", downloadPdfColumnAvailable);
+    if (!downloadPdfColumnAvailable) {
+      help.textContent = "PDF ჩამოტვირთვის ფაილის შესანახად Supabase-ში გაუშვი 20261208_add_download_pdf_file_path.sql მიგრაცია.";
+    }
   });
   ["#addBookSeriesHelp", "#editBookSeriesHelp"].forEach(selector => {
     const help = document.querySelector(selector);
@@ -3944,15 +3969,18 @@ async function openBook(id) {
   }
   const details = document.querySelector("#bookDetails");
   const approvedBookDownloadRequest = latestDownloadRequest?.status === "approved";
+  const approvedDownloadPdfAvailable = approvedBookDownloadRequest && Boolean(book.downloadFilePath);
+  const normalBookDownloadAllowed = currentUserAccess.downloadEnabled && (isAdmin || book.downloadEnabled);
+  const canDownloadBook = normalBookDownloadAllowed || approvedDownloadPdfAvailable;
   const accessActions = [
     currentUser && currentUserAccess.onlineReadingEnabled &&
     onlineReadingEnabled && book.onlineReadingEnabled !== false
       ? '<button class="primary-btn" type="button" data-book-action="read" data-id="' + escapeHtml(book.id) + '">' +
           (previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗") + '</button>'
       : "",
-    currentUser && (currentUserAccess.downloadEnabled || approvedBookDownloadRequest) &&
-    downloadsEnabled && (isAdmin || book.downloadEnabled || approvedBookDownloadRequest)
-      ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">ჩამოტვირთვა ↓</button>'
+    currentUser && canDownloadBook && downloadsEnabled
+      ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">' +
+          (approvedDownloadPdfAvailable ? "PDF ვერსიის ჩამოტვირთვა ↓" : "ჩამოტვირთვა ↓") + '</button>'
       : ""
   ].filter(Boolean);
   const readAction = accessActions.find(action => action.includes('data-book-action="read"')) || "";
@@ -3969,8 +3997,11 @@ async function openBook(id) {
               : "")) +
         (latestDownloadRequest?.status === "pending" ? "" :
           '<button class="secondary-btn" type="button" data-request-download-book="' + escapeHtml(book.id) + '">PDF ვერსიის ჩამოტვირთვის მოთხოვნა</button>' +
-          '<small>დამტკიცების შემდეგ ჩამოტვირთვა ხელმისაწვდომი იქნება ატვირთული ფორმატით: ' + escapeHtml(book.format || "PDF / EPUB") + '.</small>') +
+          '<small>დამტკიცების შემდეგ ჩამოტვირთავ ადმინისტრატორის მიერ ამ წიგნისთვის ატვირთულ PDF ვერსიას.</small>') +
       '</div>'
+    : "";
+  const approvedDownloadPdfStatus = approvedBookDownloadRequest && !book.downloadFilePath
+    ? '<p class="book-download-request-status" role="status">მოთხოვნა დამტკიცებულია, მაგრამ PDF ვერსია ჯერ არ არის ატვირთული.</p>'
     : "";
   const downloadStatus = !currentUser || downloadAction || downloadRequestMarkup
     ? ""
@@ -4010,7 +4041,7 @@ async function openBook(id) {
     bookDetailVisibility.metadataSource && book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
-    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction || downloadAction ? `<div class="detail-actions book-cover-actions">${readAction}${downloadAction}</div>` : ""}${downloadRequestMarkup}</div><div>
+    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction || downloadAction ? `<div class="detail-actions book-cover-actions">${readAction}${downloadAction}</div>` : ""}${downloadRequestMarkup}${approvedDownloadPdfStatus}</div><div>
       ${bookDetailVisibility.genre ? `<div class="eyebrow">${escapeHtml(book.genre)}</div>` : ""}
       <h2>${escapeHtml(book.title)}</h2>
       ${bookDetailVisibility.author ? `<div class="book-author-line"><button class="book-author-page-link" type="button" data-open-author="${escapeHtml(book.author)}">${escapeHtml(book.author)}</button>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>` : ""}
@@ -6591,6 +6622,10 @@ async function editBook(id) {
 
   document.querySelector("#editCurrentFile").textContent =
     book.format ? `მიმდინარე ფაილი: ${book.format}` : "მიმდინარე ფაილი მითითებული არ არის";
+  const currentDownloadPdf = document.querySelector("#editCurrentDownloadPdf");
+  if (currentDownloadPdf) currentDownloadPdf.textContent = book.downloadFilePath
+    ? "ჩამოსატვირთი PDF: ატვირთულია"
+    : "ჩამოსატვირთი PDF: ჯერ არ არის ატვირთული";
   document.querySelector("#editBookNotice").classList.add("hidden");
   document.querySelector("#editBookTranslationNotice").classList.add("hidden");
   document.querySelector("#editBookDescriptionNotice").classList.add("hidden");
@@ -6768,6 +6803,9 @@ async function saveBookEdits(event) {
   const allowDownload = fd.get("downloadEnabled") === "on";
   const newFile = fd.get("file");
   const newCover = fd.get("cover");
+  const newDownloadPdf = fd.get("downloadPdfFile");
+  const removeDownloadPdf = fd.get("removeDownloadPdf") === "on";
+  const hasNewDownloadPdf = newDownloadPdf instanceof File && newDownloadPdf.size > 0;
   const coverUrl = String(fd.get("coverUrl") || "").trim();
   const hasNewCoverFile = newCover instanceof File && newCover.size > 0;
   const notice = document.querySelector("#editBookNotice");
@@ -6809,6 +6847,18 @@ async function saveBookEdits(event) {
       return setNotice(notice, "ფაილი 50 MB-ზე დიდია. შეამცირე ზომა და სცადე თავიდან.", true);
     }
   }
+  if (hasNewDownloadPdf && !downloadPdfColumnAvailable) {
+    return setNotice(notice, "ჩამოსატვირთი PDF-ის ასატვირთად ჯერ Supabase SQL მიგრაცია უნდა გაუშვა.", true);
+  }
+  if (hasNewDownloadPdf && removeDownloadPdf) {
+    return setNotice(notice, "აირჩიე ახალი PDF-ის ატვირთვა ან ძველი PDF-ის წაშლა — ორივე ერთად არა.", true);
+  }
+  if (hasNewDownloadPdf && !String(newDownloadPdf.name || "").toLowerCase().endsWith(".pdf")) {
+    return setNotice(notice, "ჩამოსატვირთი ფაილი აუცილებლად PDF უნდა იყოს.", true);
+  }
+  if (hasNewDownloadPdf && newDownloadPdf.size > 50 * 1024 * 1024) {
+    return setNotice(notice, "ჩამოსატვირთი PDF 50 MB-ზე დიდი არ უნდა იყოს.", true);
+  }
 
   if (newCover instanceof File && newCover.size) {
     if (!newCover.type.startsWith("image/")) {
@@ -6825,6 +6875,7 @@ async function saveBookEdits(event) {
   submit.textContent = "ინახება...";
 
   let newFilePath = null;
+  let newDownloadPdfPath = null;
   let newCoverPath = null;
   let databaseSaved = false;
 
@@ -6841,6 +6892,15 @@ async function saveBookEdits(event) {
       newFilePath = `books/${id}/${Date.now()}-${crypto.randomUUID()}.${fileExt}`;
       const {error} = await db.storage.from("book-files").upload(newFilePath, newFile, {
         contentType: fileExt === "pdf" ? "application/pdf" : "application/epub+zip",
+        upsert: false
+      });
+      if (error) throw error;
+    }
+
+    if (hasNewDownloadPdf) {
+      newDownloadPdfPath = `downloads/${id}/${Date.now()}-${crypto.randomUUID()}.pdf`;
+      const {error} = await db.storage.from("book-files").upload(newDownloadPdfPath, newDownloadPdf, {
+        contentType: "application/pdf",
         upsert: false
       });
       if (error) throw error;
@@ -6888,6 +6948,9 @@ async function saveBookEdits(event) {
       changes.file_path = newFilePath;
       changes.file_format = fileExt.toUpperCase();
     }
+    if (downloadPdfColumnAvailable && (newDownloadPdfPath || removeDownloadPdf)) {
+      changes.download_file_path = newDownloadPdfPath;
+    }
     if (newCoverPath) {
       changes.cover_path = newCoverPath;
       if (bookMetadataColumnsAvailable) changes.cover_url = null;
@@ -6911,6 +6974,9 @@ async function saveBookEdits(event) {
     if (newFilePath && book.filePath) {
       cleanup.push(db.storage.from("book-files").remove([book.filePath]));
     }
+    if ((newDownloadPdfPath || removeDownloadPdf) && book.downloadFilePath) {
+      cleanup.push(db.storage.from("book-files").remove([book.downloadFilePath]));
+    }
     if ((newCoverPath || (coverUrl && !hasNewCoverFile)) && book.coverPath) {
       cleanup.push(db.storage.from("book-covers").remove([book.coverPath]));
     }
@@ -6933,6 +6999,7 @@ async function saveBookEdits(event) {
     if (!databaseSaved) {
       const rollback = [];
       if (newFilePath) rollback.push(db.storage.from("book-files").remove([newFilePath]));
+      if (newDownloadPdfPath) rollback.push(db.storage.from("book-files").remove([newDownloadPdfPath]));
       if (newCoverPath) rollback.push(db.storage.from("book-covers").remove([newCoverPath]));
       await Promise.allSettled(rollback);
     }
@@ -6960,6 +7027,7 @@ async function deleteBook(id) {
   if (error) return alert("წაშლა ვერ მოხერხდა: " + error.message);
   const paths = [];
   if (book.filePath) paths.push(db.storage.from("book-files").remove([book.filePath]));
+  if (book.downloadFilePath) paths.push(db.storage.from("book-files").remove([book.downloadFilePath]));
   if (book.coverPath) paths.push(db.storage.from("book-covers").remove([book.coverPath]));
   await Promise.all(paths);
   pendingDeleteBookId = null;
@@ -6973,6 +7041,8 @@ async function uploadBook(event) {
   const fd = new FormData(form);
   const file = fd.get("file");
   const coverFile = fd.get("cover");
+  const downloadPdfFile = fd.get("downloadPdfFile");
+  const hasDownloadPdfFile = downloadPdfFile instanceof File && downloadPdfFile.size > 0;
   const coverUrl = String(fd.get("coverUrl") || "").trim();
   const hasCoverFile = coverFile instanceof File && coverFile.size > 0;
   const title = String(fd.get("title") || "").trim();
@@ -7015,6 +7085,9 @@ async function uploadBook(event) {
   const ext = file.name.toLowerCase().split(".").pop();
   if (!["pdf","epub"].includes(ext)) return alert("მხოლოდ PDF და EPUB ფორმატებია დაშვებული.");
   if (file.size > 50 * 1024 * 1024) return alert("ფაილი 50 MB-ზე დიდია. Supabase Storage-ის ლიმიტი გადაამოწმე.");
+  if (hasDownloadPdfFile && !downloadPdfColumnAvailable) return alert("ჩამოსატვირთი PDF-ის ასატვირთად ჯერ Supabase SQL მიგრაცია უნდა გაუშვა.");
+  if (hasDownloadPdfFile && !String(downloadPdfFile.name || "").toLowerCase().endsWith(".pdf")) return alert("ჩამოსატვირთი დამატებითი ფაილი აუცილებლად PDF უნდა იყოს.");
+  if (hasDownloadPdfFile && downloadPdfFile.size > 50 * 1024 * 1024) return alert("ჩამოსატვირთი PDF 50 MB-ზე დიდი არ უნდა იყოს.");
   if (!title || !author) return alert("შეავსე სათაური და ავტორი.");
 
   const submit = form.querySelector('button[type="submit"]');
@@ -7023,6 +7096,7 @@ async function uploadBook(event) {
   submit.textContent = "იტვირთება...";
   const id = crypto.randomUUID();
   const filePath = `books/${id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+  let downloadPdfPath = null;
   let coverPath = null;
 
   try {
@@ -7040,6 +7114,15 @@ async function uploadBook(event) {
       upsert:false
     });
     if (uploadFile.error) throw uploadFile.error;
+
+    if (hasDownloadPdfFile) {
+      downloadPdfPath = `downloads/${id}/${Date.now()}-${crypto.randomUUID()}.pdf`;
+      const uploadedDownloadPdf = await db.storage.from("book-files").upload(downloadPdfPath, downloadPdfFile, {
+        contentType: "application/pdf",
+        upsert: false
+      });
+      if (uploadedDownloadPdf.error) throw uploadedDownloadPdf.error;
+    }
 
     if (coverFile instanceof File && coverFile.size) {
       const coverExt = coverFile.name.toLowerCase().split(".").pop().replace(/[^a-z0-9]/g,"");
@@ -7069,6 +7152,7 @@ async function uploadBook(event) {
       } : {}),
       ...(pageCountColumnAvailable ? {page_count:pageCount} : {}),
       cover_path:coverPath, file_path:filePath, file_format:ext.toUpperCase(),
+      ...(downloadPdfColumnAvailable ? {download_file_path:downloadPdfPath} : {}),
       online_reading_enabled:allowOnlineReading,
       download_enabled:allowDownload,
       is_published:fd.get("isPublished") === "on"
@@ -7086,13 +7170,15 @@ async function uploadBook(event) {
     setMetadataLookupStatus("");
     await loadBooks();
     setNotice(document.querySelector("#uploadNotice"),
-      pageCount
-        ? `წიგნი წარმატებით დაემატა. გვერდების რაოდენობა: ${pageCount}${ext === "epub" ? " (დაახლოებით, სტანდარტული ეკრანისთვის)" : ""}.`
-        : "წიგნი წარმატებით დაემატა. გვერდების რაოდენობა ავტომატურად ვერ განისაზღვრა; შეგიძლია მიუთითო ადმინისტრირებიდან.");
+      `წიგნი წარმატებით დაემატა.${downloadPdfPath ? " ჩამოსატვირთი PDF ვერსიაც აიტვირთა." : ""} ` +
+      (pageCount
+        ? `გვერდების რაოდენობა: ${pageCount}${ext === "epub" ? " (დაახლოებით, სტანდარტული ეკრანისთვის)" : ""}.`
+        : "გვერდების რაოდენობა ავტომატურად ვერ განისაზღვრა; შეგიძლია მიუთითო ადმინისტრირებიდან."));
     showAdminTab("manage");
   } catch (error) {
     console.error(error);
     await db.storage.from("book-files").remove([filePath]);
+    if (downloadPdfPath) await db.storage.from("book-files").remove([downloadPdfPath]);
     if (coverPath) await db.storage.from("book-covers").remove([coverPath]);
     alert("წიგნის ატვირთვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"));
   } finally {
