@@ -3821,6 +3821,35 @@ function applyReaderPreferences(reader = activeReader) {
   // EPUB.js exposes the currently visible iframe documents. Set only their
   // root/body styles, leaving chapter elements and the EPUB layout untouched.
   try {
+    // Apply the palette through EPUB.js Themes as well as inline body styles.
+    // Some EPUB books define dark/black colors on individual paragraphs and
+    // headings; changing only body.color leaves those rules visible.
+    const themeCss = `
+      html, body {
+        background-color: ${palette.page} !important;
+        color: ${palette.text} !important;
+      }
+      body, body * {
+        color: ${palette.text} !important;
+        font-family: ${fontFamily} !important;
+      }
+      body a, body a * {
+        color: ${palette.link} !important;
+      }
+      body {
+        font-size: ${scaledFontSize}% !important;
+        line-height: ${readerPreferences.lineSpacing} !important;
+        max-width: ${readerPreferences.contentWidth} !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+      }
+    `;
+    const themes = reader.rendition.themes;
+    if (themes) {
+      themes.registerCss("gega-reader-preferences", themeCss);
+      themes.select("gega-reader-preferences");
+    }
+
     const contents = reader.rendition.getContents() || [];
     contents.forEach(content => {
       const doc = content?.document;
