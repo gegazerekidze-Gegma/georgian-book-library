@@ -4103,6 +4103,9 @@ function handleReaderPreferenceChange(control) {
     readerPreferences[key] = control.value;
     saveReaderPreferences();
     applyReaderPreferences();
+    if (key !== "theme" && activeReader?.type === "epub" && !activeReader.preview && activeReader.epubBytes) {
+      void startEpubTotalScreenCount(activeReader);
+    }
   }
   updateReaderSettingsHint();
 }
@@ -4387,6 +4390,7 @@ async function openReader(book, url) {
         pageInitialized:hasSavedEpubScreenNumber,preview:previewEnabled,
         allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
         atStart:true,atEnd:false,readerCfi:null,isRestoring:true,
+        epubBytes,epubViewportWidth,epubViewportHeight,
         progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
       const epubReaderState = activeReader;
 
@@ -4551,6 +4555,9 @@ async function openReader(book, url) {
         syncEpubReaderLocation(activeReader, settledLocation);
         activeReader.isRestoring = false;
         await saveReadingProgress(activeReader);
+      }
+      if (!previewEnabled && activeReader?.rendition === rendition) {
+        void startEpubTotalScreenCount(activeReader);
       }
       status.classList.add("hidden");
       controls.classList.remove("hidden");
@@ -4746,24 +4753,204 @@ function handleReaderFullscreenChange() {
   }
 }
 
+function startEpubTotalScreenCount(reader) {
+  if (!reader || reader.type !== "epub" || reader.preview || !reader.epubBytes) {
+    return Promise.resolve(0);
+  }
+  const runId = Number(reader.totalScreensRunId || 0) + 1;
+  reader.totalScreensRunId = runId;
+  reader.totalScreens = 0;
+  reader.totalScreensRunning = true;
+  reader.totalScreensError = false;
+  reader.totalScreensProgress = "";
+  updateReaderControls();
+
+  const previousRun = reader.totalScreensPromise || Promise.resolve();
+  reader.totalScreensPromise = previousRun.catch(() => {}).then(() =>
+    calculateEpubTotalScreens(reader, runId)
+  );
+  return reader.totalScreensPromise;
+}
+
+async function calculateEpubTotalScreens(reader, runId) {
+  let countBook = null;
+  let countRendition = null;
+  let countHost = null;
+  const isCurrentRun = () =>
+    activeReader === reader && Number(reader.totalScreensRunId) === runId;
+
+  const withTimeout = (promise, timeoutMs, message) => {
+    let timer;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+      })
+    ]).finally(() => window.clearTimeout(timer));
+  };
+
+  try {
+    countBook = window.ePub();
+    await withTimeout(
+      countBook.open(reader.epubBytes.slice(0)),
+      30000,
+      "წიგნის გვერდების დათვლა დროში გაიწელა."
+    );
+    await withTimeout(
+      countBook.opened,
+      30000,
+      "წიგნის სტრუქტურის მომზადება ვერ დასრულდა."
+    );
+    if (!isCurrentRun()) return 0;
+
+    const width = Math.max(320, Math.floor(Number(reader.epubViewportWidth || 0)));
+    const height = Math.max(320, Math.floor(Number(reader.epubViewportHeight || 0)));
+    countHost = document.createElement("div");
+    countHost.setAttribute("aria-hidden", "true");
+    Object.assign(countHost.style, {
+      position:"fixed",
+      left:"-12000px",
+      top:"0",
+      width:width + "px",
+      height:height + "px",
+      overflow:"hidden",
+      visibility:"hidden",
+      pointerEvents:"none",
+      zIndex:"-1"
+    });
+    document.body.appendChild(countHost);
+
+    countRendition = countBook.renderTo(countHost, {
+      width,
+      height,
+      layout:"reflowable",
+      spread:"none",
+      minSpreadWidth:100000,
+      direction:"ltr",
+      flow:"paginated",
+      resizeOnOrientationChange:false,
+      allowScriptedContent:false
+    });
+    reader.countingBook = countBook;
+    reader.countingRendition = countRendition;
+    reader.countingHost = countHost;
+
+    await withTimeout(
+      countRendition.started,
+      30000,
+      "გვერდების დასათვლელი მკითხველი ვერ მომზადდა."
+    );
+    countRendition.spread("none",100000);
+    countRendition.settings.spread = "none";
+    countRendition.settings.layout = "reflowable";
+
+    // Use the same active reader preferences so the total matches this screen.
+    applyReaderPreferences({
+      type:"epub",
+      rendition:countRendition,
+      zoom:1
+    });
+
+    const sections = (countBook.spine?.spineItems || [])
+      .filter(section => section?.linear === true && section?.href);
+    if (!sections.length) {
+      throw new Error("EPUB წიგნში დასათვლელი თავები ვერ მოიძებნა.");
+    }
+
+    let total = 0;
+    for (let index = 0; index < sections.length; index++) {
+      if (!isCurrentRun()) return 0;
+
+      await withTimeout(
+        countRendition.display(sections[index].href),
+        20000,
+        "ერთ-ერთი თავის გვერდების დათვლა ვერ დასრულდა."
+      );
+      await new Promise(resolve => window.requestAnimationFrame(() =>
+        window.requestAnimationFrame(resolve)
+      ));
+
+      const location = countRendition.currentLocation() || countRendition.location;
+      const sectionPages = Number(
+        location?.start?.displayed?.total ||
+        location?.end?.displayed?.total ||
+        0
+      );
+      if (!Number.isFinite(sectionPages) || sectionPages < 1) {
+        throw new Error("ერთ-ერთი თავის გვერდების რაოდენობა ვერ განისაზღვრა.");
+      }
+
+      total += Math.ceil(sectionPages);
+      reader.totalScreensProgress = (index + 1) + " / " + sections.length;
+      updateReaderControls();
+    }
+
+    if (!isCurrentRun()) return 0;
+    reader.totalScreens = total;
+    reader.totalScreensRunning = false;
+    reader.totalScreensError = false;
+    reader.totalScreensProgress = "";
+    updateReaderControls();
+    return total;
+  } catch (error) {
+    if (isCurrentRun()) {
+      reader.totalScreensRunning = false;
+      reader.totalScreensError = true;
+      reader.totalScreensProgress = "";
+      updateReaderControls();
+    }
+    console.warn("EPUB total screen count could not be calculated:", error);
+    return 0;
+  } finally {
+    try {
+      if (countBook) countBook.destroy();
+    } catch (error) {
+      console.warn("EPUB count reader cleanup:", error);
+    }
+    if (reader.countingBook === countBook) reader.countingBook = null;
+    if (reader.countingRendition === countRendition) reader.countingRendition = null;
+    if (reader.countingHost === countHost) reader.countingHost = null;
+    countHost?.remove();
+  }
+}
+
 function updateReaderControls() {
   if (!activeReader) return;
   const previous = document.querySelector("#readerPrev");
   const next = document.querySelector("#readerNext");
   const label = document.querySelector("#readerPageLabel");
+  const totalBadge = document.querySelector("#readerTotalPages");
   if (activeReader.type === "pdf") {
     previous.disabled=activeReader.page<=1;
     next.disabled=activeReader.page>=activeReader.totalPages;
     label.textContent=activeReader.preview ? "გვერდი " + activeReader.page + " / " + activeReader.totalPages + " · გადახედვა" : "გვერდი " + activeReader.page + " / " + activeReader.totalPages;
+    if (totalBadge) {
+      const total = Math.max(1,Number(activeReader.totalPages||1));
+      totalBadge.textContent = "სულ " + total + " გვერდი\n" + Math.max(0,total-1) + " გადაფურცვლა";
+    }
   } else {
-    // EPUB page/total values are scoped to the current spine section.
-    // Only the book-wide atStart/atEnd flags determine navigation boundaries.
+    // EPUB page/total values are scoped to chapters; the continuous reader
+    // screen number is counted separately from each section's local page value.
     previous.disabled=activeReader.preview?activeReader.page<=1:Boolean(activeReader.atStart);
     next.disabled=activeReader.preview?activeReader.page>=5:Boolean(activeReader.atEnd);
     label.textContent=activeReader.preview
       ? "ეკრანი " + activeReader.page + " / 5 · გადახედვა"
       : "ეკრანი " + Math.max(1,Number(activeReader.page||1))
+        + (activeReader.totalScreens>0 ? " / " + activeReader.totalScreens : "")
         + (activeReader.progressPercent>0 ? " · " + Math.round(activeReader.progressPercent) + "%" : "");
+    if (totalBadge) {
+      if (activeReader.preview) {
+        totalBadge.textContent = "5 ეკრანი\nგადახედვა";
+      } else if (activeReader.totalScreens>0) {
+        totalBadge.textContent = "სულ " + activeReader.totalScreens + " ეკრანი\n" + Math.max(0,activeReader.totalScreens-1) + " გადაფურცვლა";
+      } else if (activeReader.totalScreensError) {
+        totalBadge.textContent = "სრული რაოდენობა\nვერ დაითვალა";
+      } else if (activeReader.totalScreensRunning) {
+        totalBadge.textContent = "სულ ეკრანები ითვლება…\n" + (activeReader.totalScreensProgress || "მზადდება");
+      } else {
+        totalBadge.textContent = "სრული რაოდენობა\nითვლება…";
+      }
+    }
   }
   updateReaderZoomControls();
 }
