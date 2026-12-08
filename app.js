@@ -3790,7 +3790,7 @@ function updateReaderSettingsHint(format = activeReader?.type?.toUpperCase()) {
     : "პარამეტრები ავტომატურად ინახება ამ ანგარიშისთვის ამ ბრაუზერში.";
 }
 
-function applyReaderPreferences(reader = activeReader, options = {}) {
+function applyReaderPreferences(reader = activeReader) {
   const pdfReader = document.querySelector("#pdfReader");
   const epubReader = document.querySelector("#epubReader");
   const epubViewer = document.querySelector("#epubViewer");
@@ -3808,8 +3808,6 @@ function applyReaderPreferences(reader = activeReader, options = {}) {
   };
   const fontFamily = fonts[readerPreferences.fontFamily] || fonts.georgia;
   const scaledFontSize = Math.round(readerPreferences.fontSize * (reader?.zoom || 1));
-  const spacing = readerPreferences.lineSpacing;
-  const width = readerPreferences.contentWidth;
 
   if (pdfReader) pdfReader.style.backgroundColor = palette.frame;
   if (epubReader) {
@@ -3820,45 +3818,28 @@ function applyReaderPreferences(reader = activeReader, options = {}) {
 
   if (!reader || reader.type !== "epub" || !reader.rendition) return;
 
+  // EPUB.js exposes the currently visible iframe documents. Set only their
+  // root/body styles, leaving chapter elements and the EPUB layout untouched.
   try {
-    // Apply preferences directly to each currently rendered EPUB document.
-    // Avoid modifying epub.js theme registration so the book's loading and
-    // pagination pipeline stays untouched.
     const contents = reader.rendition.getContents() || [];
     contents.forEach(content => {
       const doc = content?.document;
       const root = doc?.documentElement;
       const body = doc?.body;
-      if (!doc || !root || !body) return;
+      if (!root || !body) return;
 
       root.style.setProperty("background-color", palette.page, "important");
-      root.style.setProperty("color", palette.text, "important");
       body.style.setProperty("background-color", palette.page, "important");
       body.style.setProperty("color", palette.text, "important");
       body.style.setProperty("font-family", fontFamily, "important");
       body.style.setProperty("font-size", scaledFontSize + "%", "important");
-      body.style.setProperty("line-height", spacing, "important");
-      body.style.setProperty("max-width", width, "important");
+      body.style.setProperty("line-height", readerPreferences.lineSpacing, "important");
+      body.style.setProperty("max-width", readerPreferences.contentWidth, "important");
       body.style.setProperty("margin-left", "auto", "important");
       body.style.setProperty("margin-right", "auto", "important");
-      body.style.setProperty("box-sizing", "border-box", "important");
-
-      // EPUB files may carry their own paper/background and text colors.
-      // Normalize descendants so the chosen reading theme remains visible.
-      doc.querySelectorAll("body *").forEach(element => {
-        element.style.setProperty("background-color", "transparent", "important");
-        element.style.setProperty("color", palette.text, "important");
-        element.style.setProperty("font-family", fontFamily, "important");
-        element.style.setProperty("line-height", spacing, "important");
-      });
-      doc.querySelectorAll("body a, body a *").forEach(element => {
-        element.style.setProperty("color", palette.link, "important");
-      });
     });
-
-    if (options.resize !== false) reader.rendition.resize();
   } catch (error) {
-    console.warn("Could not apply EPUB reading preferences:", error);
+    console.warn("Could not apply EPUB reader preferences:", error);
   }
 }
 
@@ -3973,6 +3954,8 @@ async function openReader(book, url) {
     if (readerFormat === "EPUB") {
       if (typeof window.ePub !== "function") throw new Error("EPUB მკითხველის ჩატვირთვა ვერ მოხერხდა.");
       const epubBook = window.ePub(url);
+      // Wait for the EPUB package, spine and navigation to load before rendering.
+      await epubBook.ready;
       const rendition = epubBook.renderTo("epubViewer", {
         width:"100%", height:"100%", spread:"none", flow:"paginated",
         allowScriptedContent:false
@@ -3987,7 +3970,6 @@ async function openReader(book, url) {
       rendition.on("relocated", location => {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
-        applyReaderPreferences(reader, {resize:false});
         const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
         if(!reader.preview){
           const displayed=location?.start?.displayed,page=Number(displayed?.page||0),total=Number(displayed?.total||0);
@@ -4029,7 +4011,26 @@ async function openReader(book, url) {
       updateReaderZoomControls();
       updateReaderFullscreenButton();
       const savedCfi=!previewEnabled?savedProgress?.reader_cfi:null;
-      await rendition.display(savedCfi||undefined);
+      try {
+        await rendition.display(savedCfi||undefined);
+      } catch (resumeError) {
+        if (!savedCfi) throw resumeError;
+        console.warn("Saved EPUB position could not be restored; opening from the beginning:", resumeError);
+        await rendition.display();
+      }
+      // If a saved CFI points to a removed/mismatched section, retry from the start.
+      let visibleContents = rendition.getContents() || [];
+      const hasVisibleContent = visibleContents.some(content => {
+        const body = content?.document?.body;
+        return Boolean(body && (body.textContent?.trim() || body.querySelector("img, svg, video, canvas")));
+      });
+      if (!hasVisibleContent && savedCfi) {
+        await rendition.display();
+        visibleContents = rendition.getContents() || [];
+      }
+      if (!visibleContents.length) {
+        throw new Error("EPUB ფაილის შიდა თავები ვერ ჩაიტვირთა. გადაამოწმე, რომ ფაილი ვალიდური EPUB-ია.");
+      }
       applyReaderPreferences(activeReader);
       controls.classList.remove("hidden");
       updateReaderControls();
