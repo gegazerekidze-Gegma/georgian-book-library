@@ -4281,6 +4281,7 @@ async function openReader(book, url) {
       const resumePage=!previewEnabled&&savedPdfPage
         ?Math.max(1,Math.min(totalPages,savedPdfPage)):1;
       activeReader={type:"pdf",pdf,page:resumePage,totalPages,preview:previewEnabled,zoom:1,bookId:String(book.id),progressSaveQueue:Promise.resolve()};
+      if (!previewEnabled) void persistDetectedBookPageCount(book.id,pdf.numPages);
       pdfReader.classList.remove("hidden");
       toolbar.classList.remove("hidden");
       controls.classList.remove("hidden");
@@ -4889,6 +4890,7 @@ async function calculateEpubTotalScreens(reader, runId) {
 
     if (!isCurrentRun()) return 0;
     reader.totalScreens = total;
+    void persistDetectedBookPageCount(reader.bookId,total);
     reader.totalScreensRunning = false;
     reader.totalScreensError = false;
     reader.totalScreensProgress = "";
@@ -6103,7 +6105,7 @@ async function savePhysicalBook(event) {
     setNotice(notice,"გამოცემის წელი მიუთითე 1-დან 9999-მდე.",true);
     return;
   }
-  if (pageCountInput && (!Number.isSafeInteger(pageCount) || pageCount < 1)) {
+  if (pageCountInput && (!Number.isSafeInteger(detectedPageCount) || detectedPageCount < 1)) {
     setNotice(notice,"გვერდების რაოდენობა დადებითი მთელი რიცხვი უნდა იყოს.",true);
     return;
   }
@@ -6555,7 +6557,10 @@ async function saveBookEdits(event) {
 
     await loadBooks();
     closeAdminBookEditor({scroll:false});
-    setNotice(document.querySelector("#uploadNotice"), "წიგნის ცვლილებები წარმატებით შეინახა.");
+    setNotice(document.querySelector("#uploadNotice"),
+      newFilePath && detectedPageCount
+        ? `წიგნის ცვლილებები შეინახა. ფაილის გვერდების რაოდენობა: ${detectedPageCount}${fileExt === "epub" ? " (დაახლოებით)" : ""}.`
+        : "წიგნის ცვლილებები წარმატებით შეინახა.");
     showAdminTab("manage");
   } catch (error) {
     console.error("Book edit failed:", error);
