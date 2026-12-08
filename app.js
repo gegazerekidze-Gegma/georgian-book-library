@@ -62,7 +62,8 @@ const DEFAULT_READER_PREFERENCES = Object.freeze({
   fontFamily: "georgia",
   fontSize: 110,
   lineSpacing: "1.7",
-  contentWidth: "760px"
+  contentWidth: "100%",
+  readerWidthVersion: 2
 });
 let readerPreferences = {...DEFAULT_READER_PREFERENCES};
 let readerReturnTarget = "details";
@@ -3776,8 +3777,13 @@ function loadReaderPreferences() {
         ? Number(stored.fontSize) : DEFAULT_READER_PREFERENCES.fontSize,
       lineSpacing: allowedSpacings.includes(String(stored.lineSpacing))
         ? String(stored.lineSpacing) : DEFAULT_READER_PREFERENCES.lineSpacing,
-      contentWidth: allowedWidths.includes(stored.contentWidth)
-        ? stored.contentWidth : DEFAULT_READER_PREFERENCES.contentWidth
+      // Previous reader versions saved a narrow 620/760/900px text width.
+      // Migrate those settings once to full-width reading so the normal reader
+      // opens with the same spread layout as fullscreen. Future manual choices
+      // are kept after this migration.
+      contentWidth: Number(stored.readerWidthVersion) >= 2 && allowedWidths.includes(stored.contentWidth)
+        ? stored.contentWidth : "100%",
+      readerWidthVersion: 2
     };
   } catch (_) {
     return {...DEFAULT_READER_PREFERENCES};
