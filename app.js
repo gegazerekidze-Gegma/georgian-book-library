@@ -3844,6 +3844,54 @@ function applyReaderTextContrast(reader = activeReader) {
   }
 }
 
+function updateReaderFontControls() {
+  const decrease = document.querySelector("#readerFontDecrease");
+  const increase = document.querySelector("#readerFontIncrease");
+  const display = document.querySelector("#readerFontSizeDisplay");
+  const size = Number(readerPreferences.fontSize) || DEFAULT_READER_PREFERENCES.fontSize;
+  if (display) display.textContent = size + "%";
+  if (decrease) decrease.disabled = size <= 80;
+  if (increase) increase.disabled = size >= 180;
+}
+
+function applyReaderFontScale(reader = activeReader) {
+  if (!reader || reader.type !== "epub" || !reader.rendition) return;
+  const baseSize = Number(DEFAULT_READER_PREFERENCES.fontSize) || 110;
+  const selectedSize = Number(readerPreferences.fontSize) || baseSize;
+  const toolbarZoom = Number(reader.zoom) || 1;
+  const scale = Math.max(0.6, Math.min(2.4, (selectedSize / baseSize) * toolbarZoom));
+
+  try {
+    const contents = reader.rendition.getContents() || [];
+    contents.forEach(content => {
+      const body = content?.document?.body;
+      if (!body) return;
+      // Magnify the already-laid-out page as one fixed surface. Transform does not
+      // change font metrics, column widths, line wrapping or EPUB page boundaries.
+      if (typeof content.scaler === "function") {
+        content.scaler(scale, 0, 0);
+      } else {
+        body.style.setProperty("transform-origin", "top left", "important");
+        body.style.setProperty("transform", "scale(" + scale + ")", "important");
+      }
+    });
+  } catch (error) {
+    console.warn("Could not scale the current EPUB page:", error);
+  }
+}
+
+function changeReaderFontSize(delta) {
+  const current = Number(readerPreferences.fontSize) || DEFAULT_READER_PREFERENCES.fontSize;
+  readerPreferences.fontSize = Math.max(80, Math.min(180, current + delta));
+  saveReaderPreferences();
+  updateReaderFontControls();
+  const slider = document.querySelector("#readerFontSize");
+  const output = document.querySelector("#readerFontSizeValue");
+  if (slider) slider.value = String(readerPreferences.fontSize);
+  if (output) output.textContent = readerPreferences.fontSize + "%";
+  applyReaderFontScale();
+}
+
 function applyReaderPreferences(reader = activeReader) {
   const pdfReader = document.querySelector("#pdfReader");
   const epubReader = document.querySelector("#epubReader");
@@ -3861,7 +3909,8 @@ function applyReaderPreferences(reader = activeReader) {
     system: "system-ui, -apple-system, 'Segoe UI', sans-serif"
   };
   const fontFamily = fonts[readerPreferences.fontFamily] || fonts.georgia;
-  const scaledFontSize = Math.round(readerPreferences.fontSize * (reader?.zoom || 1));
+  // Keep EPUB layout font-size fixed; visual enlargement uses a transform.
+  const baseFontSize = Number(DEFAULT_READER_PREFERENCES.fontSize) || 110;
 
   if (pdfReader) pdfReader.style.backgroundColor = palette.frame;
   if (epubReader) {
@@ -3891,7 +3940,7 @@ function applyReaderPreferences(reader = activeReader) {
         color: ${palette.link} !important;
       }
       body {
-        font-size: ${scaledFontSize}% !important;
+        font-size: ${baseFontSize}% !important;
         line-height: ${readerPreferences.lineSpacing} !important;
         max-width: none !important;
       }
@@ -3919,7 +3968,7 @@ function applyReaderPreferences(reader = activeReader) {
       body.style.setProperty("background-color", palette.page, "important");
       body.style.setProperty("color", palette.text, "important");
       body.style.setProperty("font-family", fontFamily, "important");
-      body.style.setProperty("font-size", scaledFontSize + "%", "important");
+      body.style.setProperty("font-size", baseFontSize + "%", "important");
       body.style.setProperty("line-height", readerPreferences.lineSpacing, "important");
       // Do not set body width or margins here: EPUB.js uses them to calculate
       // paginated columns. Constrain paragraph/headline blocks instead.
@@ -3931,6 +3980,7 @@ function applyReaderPreferences(reader = activeReader) {
       });
     });
     applyReaderTextContrast(reader);
+    applyReaderFontScale(reader);
   } catch (error) {
     console.warn("Could not apply EPUB reader preferences:", error);
   }
@@ -3961,11 +4011,14 @@ function handleReaderPreferenceChange(control) {
     readerPreferences.fontSize = Number(control.value);
     const output = document.querySelector("#readerFontSizeValue");
     if (output) output.textContent = readerPreferences.fontSize + "%";
+    saveReaderPreferences();
+    updateReaderFontControls();
+    applyReaderFontScale();
   } else {
     readerPreferences[key] = control.value;
+    saveReaderPreferences();
+    applyReaderPreferences();
   }
-  saveReaderPreferences();
-  applyReaderPreferences();
   updateReaderSettingsHint();
 }
 
@@ -4142,6 +4195,8 @@ async function openReader(book, url) {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
         const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
+        // Keep visual magnification on each page without changing its layout.
+        applyReaderFontScale(reader);
         // EPUB.js Themes reapplies the selected typography and width rules to each new chapter.
         // Re-enforce the chosen text color without changing the pagination layout here.
         applyReaderTextContrast(reader);
@@ -4188,6 +4243,7 @@ async function openReader(book, url) {
       status.textContent = "EPUB იტვირთება...";
       status.classList.remove("hidden", "error");
       updateReaderZoomControls();
+      updateReaderFontControls();
       updateReaderFullscreenButton();
       const dbPositionTime=Date.parse(savedProgress?.updated_at||"")||0;
       const localPositionTime=Date.parse(localProgress?.updatedAt||"")||0;
@@ -4304,7 +4360,7 @@ async function setReaderZoom(nextZoom) {
     if (reader.type === "pdf") {
       await renderPdfPage(reader.page);
     } else if (reader.type === "epub") {
-      applyReaderPreferences(reader);
+      applyReaderFontScale(reader);
     }
   } catch (error) {
     console.error("Reader zoom error:", error);
@@ -6570,6 +6626,8 @@ document.querySelectorAll("[data-reader-preference]").forEach(control => {
   control.addEventListener(eventName, () => handleReaderPreferenceChange(control));
 });
 document.querySelector("#readerFullscreen").addEventListener("click", toggleReaderFullscreen);
+document.querySelector("#readerFontDecrease").addEventListener("click", () => changeReaderFontSize(-10));
+document.querySelector("#readerFontIncrease").addEventListener("click", () => changeReaderFontSize(10));
 document.addEventListener("fullscreenchange", handleReaderFullscreenChange);
 document.querySelector("#readerBack").addEventListener("click", () => void closeReader());
 document.querySelector("#readerMinimize").addEventListener("click", () => void minimizeReaderWindow());
