@@ -4295,7 +4295,9 @@ function updateReaderFullscreenButton() {
   const button = document.querySelector("#readerFullscreen");
   const isFullscreen = document.fullscreenElement === readerView ||
     readerView.classList.contains("reader-fullscreen-fallback");
-  button.textContent = isFullscreen ? "⤢ ფანჯრის რეჟიმი" : "⛶ სრულ ეკრანზე";
+  button.textContent = isFullscreen ? "⤢" : "⛶";
+  button.title = isFullscreen ? "ფანჯრის რეჟიმი" : "სრულ ეკრანზე";
+  button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-pressed", String(isFullscreen));
 }
 
