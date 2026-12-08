@@ -3782,10 +3782,10 @@ function syncReaderSettingsControls() {
   if (output) output.textContent = readerPreferences.fontSize + "%";
 }
 
-function updateReaderSettingsHint() {
+function updateReaderSettingsHint(format = activeReader?.type?.toUpperCase()) {
   const hint = document.querySelector("#readerSettingsHint");
   if (!hint) return;
-  hint.textContent = activeReader?.type === "pdf"
+  hint.textContent = format === "PDF"
     ? "PDF ფაილს ფიქსირებული გვერდის განლაგება აქვს. შრიფტის ტიპის, ზომის, სტრიქონებს შორის დაშორებისა და ტექსტის სიგანის შეცვლა EPUB-ზეა ხელმისაწვდომი; PDF-ზე გამოიყენე მასშტაბის ღილაკები."
     : "პარამეტრები ავტომატურად ინახება ამ ანგარიშისთვის ამ ბრაუზერში.";
 }
@@ -3836,7 +3836,7 @@ function applyReaderPreferences(reader = activeReader) {
 function setReaderSettingsFormat(format) {
   const epubOnly = document.querySelectorAll("[data-reader-epub-only]");
   epubOnly.forEach(element => element.classList.toggle("hidden", format !== "EPUB"));
-  updateReaderSettingsHint();
+  updateReaderSettingsHint(format);
 }
 
 function toggleReaderSettings(forceOpen) {
