@@ -1,0 +1,1199 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <title>GegaEbooks — ქართული ელექტრონული ბიბლიოთეკა</title>
+  <script>
+    const adminRoute = new URLSearchParams(window.location.search).get("admin") === "1";
+    const discoveryRoute = new URLSearchParams(window.location.search).get("discover") === "1";
+    const communityRoute = new URLSearchParams(window.location.search).get("community") === "1";
+    const readerRoute = window.location.pathname.endsWith("/reader.html");
+    if (readerRoute) document.documentElement.classList.add("reader-page");
+    if (discoveryRoute) document.documentElement.classList.add("discovery-route");
+    if (communityRoute) document.documentElement.classList.add("community-route");
+    if (adminRoute) {
+      document.documentElement.classList.add("admin-route-pending");
+    } else {
+      document.documentElement.classList.add("site-initializing");
+    }
+
+    // Read the last known session synchronously, before the page paints.
+    // Live Supabase auth below will validate it and replace any stale UI.
+    try {
+      const storedSession = JSON.parse(
+        localStorage.getItem("sb-yaeblogvsyrmpywyffkb-auth-token") || "null"
+      );
+      const session = storedSession?.currentSession || storedSession;
+      const user = session?.user;
+      if (user?.id && (session?.access_token || session?.refresh_token)) {
+        window.__GEGA_ACCOUNT_BOOT__ = {
+          userId: user.id,
+          email: user.email || "",
+          cached: JSON.parse(localStorage.getItem("gegaebooks.account-ui.v1") || "null")
+        };
+        document.documentElement.classList.add("account-cached-session");
+        if (window.__GEGA_ACCOUNT_BOOT__.cached?.userId === user.id &&
+            window.__GEGA_ACCOUNT_BOOT__.cached?.isAdmin === true) {
+          document.documentElement.classList.add("account-cached-admin");
+        }
+      }
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="siteBootScreen" class="site-boot-screen" role="status" aria-live="polite">
+    <div class="site-boot-content">
+      <span class="site-boot-brand">GegaEbooks</span>
+      <span class="site-boot-caption">ბიბლიოთეკა იტვირთება...</span>
+      <span class="site-boot-spinner" aria-hidden="true"></span>
+    </div>
+  </div>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a>
+    
+    <div class="topbar-actions">
+      <div class="search-wrap topbar-search"><span>⌕</span><input id="search" type="search" placeholder="მოძებნე წიგნი ან ავტორი..."></div>
+      <button class="community-nav-link favorite-authors-nav-link hidden" id="favoriteAuthorsOpen" type="button"
+        data-home-panel="favorite-authors-button"
+        data-home-panel-label="რჩეული ავტორების ღილაკი"
+        data-home-panel-description="ზედა მენიუში რჩეული ავტორების ღილაკის ჩვენება ან დამალვა."
+        aria-label="რჩეული ავტორები">♡ რჩეული ავტორები</button>
+      <a class="community-nav-link" id="communityLink" data-home-panel="community-link" data-home-panel-label="მკითხველების სივრცის ბმული" data-home-panel-description="ზედა მენიუში საზოგადოების გვერდზე გადასვლის ბმული." href="/?community=1">♧ მკითხველების სივრცე</a>
+      <button class="outline-btn hidden" id="adminOpen">⚙ ადმინ პანელი</button>
+      <button class="outline-btn hidden" id="adminBackToSite" type="button">← საიტზე დაბრუნება</button>
+    </div>
+  </header>
+
+  <section id="maintenanceScreen" class="maintenance-screen hidden" role="status" aria-live="polite">
+    <div class="maintenance-card">
+      <span class="maintenance-mark">G</span>
+      <div class="eyebrow">GEGAEBOOKS</div>
+      <h1>ტექნიკური სამუშაოები</h1>
+      <p id="maintenanceMessage">საიტი დროებით ტექნიკურ სამუშაოებს გადის. გთხოვ, მოგვიანებით დაბრუნდი.</p>
+      <a class="secondary-btn" href="/?admin=1">ადმინისტრატორის შესვლა ↗</a>
+    </div>
+  </section>
+
+  <main>
+
+    <section id="favoriteAuthorFeedSection" class="curated-section hidden" aria-labelledby="favoriteAuthorFeedHeading">
+      <div class="curated-section-heading">
+        <div><div class="eyebrow">შენი არჩევანი</div><h2 id="favoriteAuthorFeedHeading">შენი საყვარელი ავტორები</h2></div>
+        <p>ახალი აღმოჩენები იმ ავტორებისგან, რომლებიც მოგწონს.</p>
+      </div>
+      <div id="favoriteAuthorFeed" class="book-grid"></div>
+    </section>
+
+    <section id="discoveryHub" class="discovery-hub curated-section hidden" aria-labelledby="discoveryHeading">
+      <div class="discovery-hub-header">
+        <div>
+          <div class="eyebrow">GegaEbooks · წიგნების აღმოჩენა</div>
+          <h2 id="discoveryHeading">დღეს რას წავიკითხავთ?</h2>
+          <p>აირჩიე განწყობა ან აღმოაჩინე ახალი წიგნი ჩვენი ბიბლიოთეკიდან.</p>
+        </div>
+        <div class="discovery-hub-header-actions">
+          <span class="discovery-hub-mark" aria-hidden="true">✦</span>
+          <button class="discovery-panel-close" id="discoveryClose" type="button">← ბიბლიოთეკაში დაბრუნება</button>
+        </div>
+      </div>
+
+      <section class="discovery-mood-section" aria-labelledby="discoveryMoodHeading">
+        <div class="discovery-section-heading">
+          <div><span class="eyebrow">განწყობის მიხედვით</span><h3 id="discoveryMoodHeading">რა განწყობაზე ხარ?</h3></div>
+        </div>
+        <div id="discoveryMoodButtons" class="discovery-mood-buttons"></div>
+        <div id="discoveryMoodResults" class="discovery-mood-results" aria-live="polite">
+          <p class="discovery-mood-hint">აირჩიე განწყობა და ბიბლიოთეკიდან შენთვის შესაფერის წიგნებს შეგირჩევთ.</p>
+        </div>
+      </section>
+
+      <div class="discovery-shelves-grid">
+        <section class="discovery-shelf discovery-day-shelf" aria-labelledby="discoveryDayHeading">
+          <div class="discovery-section-heading">
+            <div><span class="eyebrow">ყოველდღიური არჩევანი</span><h3 id="discoveryDayHeading">დღის რეკომენდაცია</h3></div>
+          </div>
+          <div id="discoveryDayPick"></div>
+        </section>
+        <section class="discovery-shelf" aria-labelledby="discoveryHiddenHeading">
+          <div class="discovery-section-heading">
+            <div><span class="eyebrow">ახალი აღმოჩენები</span><h3 id="discoveryHiddenHeading">შეიძლება გამოგრჩა</h3><p>წიგნები, რომლებსაც ჯერ შედარებით ცოტა შეფასება აქვს.</p></div>
+          </div>
+          <div id="discoveryHiddenGems" class="book-grid discovery-book-grid"></div>
+        </section>
+      </div>
+
+      <section class="discovery-shelf discovery-personal-shelf" aria-labelledby="discoveryPersonalHeading">
+        <div class="discovery-section-heading">
+          <div><span class="eyebrow">პირადი არჩევანი</span><h3 id="discoveryPersonalHeading">შენთვის შერჩეული</h3><p id="discoveryPersonalCopy">შენ მიერ მონიშნული წიგნებისა და ავტორების მიხედვით.</p></div>
+        </div>
+        <div id="discoveryPersonalBooks" class="book-grid discovery-book-grid"></div>
+      </section>
+    </section>
+
+
+    <section id="communityHub" class="community-hub hidden" aria-labelledby="communityHeading">
+      <div class="community-page-header">
+        <div>
+          <div class="eyebrow">GegaEbooks · მკითხველების საზოგადოება</div>
+          <h1 id="communityHeading">მკითხველების სივრცე<span class="accent">.</span></h1>
+          <p>გაიცანი სხვა მკითხველები, გაუზიარე შთაბეჭდილებები და ერთად აღმოაჩინეთ ახალი წიგნები.</p>
+        </div>
+        <a class="secondary-btn community-back-link" href="/">← ბიბლიოთეკაში დაბრუნება</a>
+      </div>
+      <div class="community-stats" aria-label="საზოგადოების სტატისტიკა">
+        <div><strong id="communityPostCount">—</strong><span>პოსტი</span></div>
+        <div><strong id="communityMemberCount">—</strong><span>მონაწილე მკითხველი</span></div>
+        <div><strong id="communityCommentCount">—</strong><span>კომენტარი</span></div>
+      </div>
+      <div class="community-layout">
+        <aside class="community-welcome-card">
+          <div class="community-welcome-symbol" aria-hidden="true">✦</div>
+          <div class="eyebrow">ერთი წიგნი — ათასი აზრი</div>
+          <h2>აქ ყველა მკითხველის ხმა მნიშვნელოვანია.</h2>
+          <p>გააზიარე წაკითხულის შთაბეჭდილება, იკითხე რჩევა ან სხვებს შენი საყვარელი წიგნი ურჩიე.</p>
+          <div class="community-guidelines">
+            <h3>ჩვენი პატარა წესები</h3>
+            <ul>
+              <li>პატივისცემით მოექეცი სხვა მკითხველებს.</li>
+              <li>სპოილერის შემცველ პოსტს სათაურში მიუთითე.</li>
+              <li>დაწერე წიგნებზე და გაუზიარე სხვებს შენი გამოცდილება.</li>
+            </ul>
+          </div>
+        </aside>
+        <div class="community-main-column">
+          <section id="communityComposer" class="community-composer" aria-label="ახალი პოსტი"></section>
+          <section class="community-feed-section" aria-labelledby="communityFeedHeading">
+            <div class="community-feed-heading">
+              <div><div class="eyebrow">საზოგადოების საუბრები</div><h2 id="communityFeedHeading">მკითხველების პოსტები</h2></div>
+              <button id="communityRefresh" class="secondary-btn community-refresh" type="button">↻ განახლება</button>
+            </div>
+            <div id="communityTopicFilters" class="community-topic-filters" aria-label="პოსტების თემები">
+              <button type="button" class="active" data-community-topic="all">ყველა</button>
+              <button type="button" data-community-topic="discussion">დისკუსია</button>
+              <button type="button" data-community-topic="recommendation">რეკომენდაცია</button>
+              <button type="button" data-community-topic="review">შთაბეჭდილება</button>
+              <button type="button" data-community-topic="question">კითხვა</button>
+            </div>
+            <div class="community-feed-tools">
+              <form id="communitySearchForm" class="community-search-form" role="search">
+                <div class="community-search-field">
+                  <span aria-hidden="true">⌕</span>
+                  <input id="communitySearchInput" type="search" maxlength="80" placeholder="მოძებნე პოსტი, ავტორი ან წიგნი..." aria-label="პოსტების ძიება">
+                  <button id="communitySearchClear" class="hidden" type="button" aria-label="ძიების გასუფთავება">×</button>
+                </div>
+                <button class="secondary-btn" type="submit">ძიება</button>
+              </form>
+              <label class="community-sort-control">დალაგება
+                <select id="communitySort">
+                  <option value="newest">ჯერ ახალი</option>
+                  <option value="oldest">ჯერ ძველი</option>
+                  <option value="popular">პოპულარული</option>
+                </select>
+              </label>
+            </div>
+            <p id="communityFeedStatus" class="community-feed-status" role="status">საზოგადოების პოსტები იტვირთება...</p>
+            <div id="communityFeed" class="community-feed" aria-live="polite"></div>
+            <button id="communityLoadMore" class="secondary-btn community-load-more hidden" type="button">მეტის ნახვა</button>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="catalog section" id="catalog">
+      <div id="catalogBrowse">
+
+
+        <div class="catalog-columns">
+          <aside class="account-sidebar" id="accountSidebar" aria-labelledby="accountSidebarHeading">
+            <div class="account-sidebar-heading">
+              <div>
+                <h2 id="accountSidebarHeading">ჩემი ანგარიში</h2>
+              </div>
+            </div>
+            <section id="accountInitialLoading" class="account-initial-loading hidden" aria-live="polite">
+              <p class="muted">ანგარიში იტვირთება...</p>
+            </section>
+            <section id="accountLoggedOut">
+              <p class="muted">შედი შენს ანგარიშში, რომ წაიკითხო წიგნები და ისარგებლო პირადი ბიბლიოთეკით.</p>
+              <form id="userLoginForm" class="account-form">
+                <label>ელფოსტა<input id="userEmail" type="email" autocomplete="email" required placeholder="ელფოსტა"></label>
+                <label>პაროლი<input id="userPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="პაროლი"></label>
+                <button class="primary-btn full" type="submit">შესვლა <span>↗</span></button>
+              </form>
+              <button class="secondary-btn account-register" id="userRegisterButton" type="button">რეგისტრაცია</button>
+            </section>
+            <section id="accountLoggedIn" class="hidden">
+              <div class="account-profile-identity">
+                <div class="account-profile-avatar" id="accountProfileAvatar" aria-hidden="true">მ</div>
+                <div class="account-profile-identity-copy">
+                  <strong id="accountProfileStatus">მკითხველი</strong>
+                  <span id="accountProfileDisplayName" class="account-profile-name"></span>
+                </div>
+              </div>
+              <button class="secondary-btn account-profile-edit-toggle" type="button" data-account-profile-edit>პროფილის რედაქტირება</button>
+              <form id="accountProfileForm" class="account-profile-form hidden">
+                <div class="account-profile-form-grid">
+                  <label>სახელი<input name="firstName" type="text" maxlength="80" autocomplete="given-name" placeholder="სახელი"></label>
+                  <label>გვარი<input name="lastName" type="text" maxlength="80" autocomplete="family-name" placeholder="გვარი"></label>
+                </div>
+                <label class="account-profile-photo-label">პროფილის ფოტო
+                  <input name="avatar" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+                </label>
+                <img class="account-profile-photo-preview hidden" id="accountProfilePhotoPreview" alt="პროფილის ფოტოს გადახედვა">
+                <label class="account-profile-password-label">ახალი პაროლი
+                  <input name="newPassword" type="password" minlength="8" autocomplete="new-password" placeholder="ახალი პაროლი (არასავალდებულო)">
+                </label>
+                <small class="account-profile-password-hint">პაროლის შეცვლა აუცილებელი არ არის — დატოვე ველი ცარიელი.</small>
+                <label class="account-profile-remove-avatar hidden"><input name="removeAvatar" type="checkbox"> არსებული ფოტოს წაშლა</label>
+                <div class="account-profile-form-actions">
+                  <button class="primary-btn" type="submit">შენახვა</button>
+                  <button class="secondary-btn" type="button" data-account-profile-cancel>გაუქმება</button>
+                </div>
+              </form>
+              <div class="account-permissions" id="userAccessSummary"></div>
+              <section id="accountReaderRank" class="account-reader-rank hidden" aria-label="მკითხველის სტატუსი" aria-live="polite"></section>
+              <details class="account-personal-summary" aria-label="კითხვის სტატისტიკა">
+                <summary class="account-personal-heading">ჩემი კითხვის სტატისტიკა</summary>
+                <div class="account-stats-grid" id="accountPersonalStats">
+                  <div class="account-stat"><strong>—</strong><span>ვკითხულობ</span></div>
+                  <div class="account-stat"><strong>—</strong><span>წასაკითხი</span></div>
+                  <div class="account-stat"><strong>—</strong><span>წაკითხული</span></div>
+                </div>
+              </details>
+              <button class="secondary-btn account-sidebar-physical-books hidden" id="physicalBooksQuickOpen" type="button">ჩემი ფიზიკური წიგნები</button>
+              <button class="secondary-btn account-sidebar-logout" id="userLogoutSidebar" type="button">გასვლა</button>
+            </section>
+            <div id="accountNotice" class="notice hidden" role="status"></div>
+          </aside>
+          <script>
+            (() => {
+              const boot = window.__GEGA_ACCOUNT_BOOT__;
+              const initial = document.getElementById("accountInitialLoading");
+              const loggedOut = document.getElementById("accountLoggedOut");
+              const loggedIn = document.getElementById("accountLoggedIn");
+              const summary = document.getElementById("userAccessSummary");
+              initial?.classList.add("hidden");
+
+              if (!boot?.userId) {
+                loggedOut?.classList.remove("hidden");
+                loggedIn?.classList.add("hidden");
+                return;
+              }
+
+              loggedOut?.classList.add("hidden");
+              loggedIn?.classList.remove("hidden");
+
+              const cached = boot.cached?.userId === boot.userId ? boot.cached : null;
+              const profileStatus = document.getElementById("accountProfileStatus");
+              if (cached?.isAdmin && profileStatus) profileStatus.textContent = "ადმინისტრატორი";
+              if (summary && cached) {
+                const status = enabled => `
+                  <strong class="account-permission-status ${enabled ? "is-enabled" : "is-disabled"}">
+                    ${enabled ? "ჩართულია" : "გამორთულია"}
+                  </strong>`;
+                summary.innerHTML = `
+                  ${cached.isAdmin ? '<div class="account-permission-role">ადმინისტრატორი</div>' : '<div class="account-permission-role">მკითხველი</div>'}
+                  <div class="account-permission-row">
+                    <span>ონლაინ კითხვა:</span>
+                    ${status(cached.onlineReadingEnabled === true)}
+                  </div>
+                  <div class="account-permission-row">
+                    <span>ჩამოტვირთვა:</span>
+                    ${status(cached.downloadEnabled === true)}
+                  </div>`;
+              } else if (summary) {
+                summary.textContent = "უფლებები მოწმდება...";
+              }
+            })();
+          </script>
+          <div class="catalog-toolbar">
+            <div class="filters" id="filters"></div>
+            <div class="catalog-control-bar" aria-label="წიგნების დალაგება და ფილტრები">
+              <label class="catalog-control">დალაგება
+                <select id="sortBooks">
+                  <option value="latest">ბოლოს დამატებული</option>
+                  <option value="rating">მაღალი შეფასება</option>
+                  <option value="title">სათაური: ა-ჰ</option>
+                  <option value="year_desc">გამოცემის წელი: ახალი</option>
+                  <option value="year_asc">გამოცემის წელი: ძველი</option>
+                </select>
+              </label>
+              <label class="catalog-control">ფორმატი
+                <select id="filterFormat"><option value="">ყველა ფორმატი</option></select>
+              </label>
+              <label class="catalog-control">გამოცემის წელი
+                <select id="filterYear"><option value="">ყველა წელი</option></select>
+              </label>
+            </div>
+            <div class="active-filter hidden" id="activeFilter" aria-live="polite"></div>
+          </div>
+          <div class="catalog-results">
+            <div class="catalog-meta"><span id="count">იტვირთება...</span></div>
+            <div class="book-grid" id="bookGrid"></div>
+            <div class="empty hidden" id="empty">ამ ძიებით წიგნი ვერ მოიძებნა.</div>
+            <nav id="catalogPagination" class="catalog-pagination hidden" aria-label="კატალოგის გვერდები"></nav>
+          </div>
+
+          <div class="catalog-sidebars" id="catalogRightSidebar">
+            <aside class="latest-books-sidebar discovery-entry-panel" id="discoveryEntryPanel" data-home-panel="discovery" data-home-panel-label="იპოვე წიგნი განწყობით" data-home-panel-description="განწყობის მიხედვით წიგნის აღმოჩენის პანელი." aria-labelledby="discoveryEntryHeading">
+              <div class="latest-books-heading">
+                <div class="eyebrow">GegaEbooks · აღმოჩენა</div>
+                <h2 id="discoveryEntryHeading">იპოვე წიგნი განწყობით</h2>
+                <p class="discovery-entry-copy">აირჩიე განწყობა და აღმოაჩინე შენი შემდეგი წიგნი.</p>
+              </div>
+              <button class="discovery-entry-button" id="discoveryToggle" type="button" aria-controls="discoveryHub">
+                <span><span class="discovery-entry-star" aria-hidden="true">✦</span> განწყობის არჩევა</span>
+                <span class="discovery-entry-arrow" aria-hidden="true">↗</span>
+              </button>
+            </aside>
+            <aside class="latest-books-sidebar collections-sidebar hidden" id="collectionsSection" data-home-panel="collections" data-home-panel-label="თემატური კოლექციები" data-home-panel-description="კატალოგის გვერდით კოლექციების ბლოკის ჩვენება." aria-labelledby="collectionsHeading">
+              <div class="latest-books-heading">
+                <div class="eyebrow">GegaEbooks-ის არჩევანი</div>
+                <h2 id="collectionsHeading">თემატური კოლექციები</h2>
+              </div>
+              <div id="collectionsGrid" class="collection-grid"></div>
+            </aside>
+
+          <!-- ახალი გამოცემების პანელი -->
+<aside
+  id="newReleasesSection"
+  class="latest-books-sidebar"
+  data-home-panel="new-releases"
+  data-home-panel-label="ახალი გამოცემები"
+  data-home-panel-description="ბოლოს დამატებული წიგნების პანელი."
+>
+  <div class="latest-books-heading">
+    <div class="eyebrow">GEGAEBOOKS · სიახლეები</div>
+    <h2>ახალი გამოცემები</h2>
+    <p>ბიბლიოთეკაში ბოლოს დამატებული წიგნები.</p>
+  </div>
+
+  <div id="newReleasesGrid" class="collection-grid">
+    <p class="muted">აქ გამოჩნდება ახალი წიგნები.</p>
+  </div>
+</aside>
+<!-- ახალი გამოცემების პანელის დასასრული --><aside class="authors-sidebar hidden" id="authorsSidebar" data-home-panel="authors" data-home-panel-label="ავტორების პანელი" data-home-panel-description="ავტორების ჩამოსაშლელი პანელი კატალოგის გვერდით." aria-labelledby="authorsHeading">
+            <div class="authors-dropdown authors-dropdown-open" id="authorsDropdown">
+              <div class="authors-sidebar-heading">
+                <span class="authors-sidebar-title"><h2 id="authorsHeading">ავტორები</h2></span>
+                <span class="authors-sidebar-summary-end">
+                  <span class="authors-total" id="authorCount">0</span>
+                </span>
+              </div>
+              <div class="authors-dropdown-content">
+                <p class="authors-sidebar-intro">აირჩიე ავტორი და ნახე მისი წიგნები.</p>
+                <div class="author-list" id="authorList">
+                  <p class="authors-empty">ავტორები იტვირთება...</p>
+                </div>
+              </div>
+            </div>
+          </aside>
+          </div>
+        </div>
+      </div>
+
+      <section id="bookInlineView" class="book-inline-view hidden" aria-live="polite">
+        <div class="book-inline-toolbar">
+          <button id="bookInlineBack" class="secondary-btn" type="button">← წიგნებზე დაბრუნება</button>
+        </div>
+        <div id="bookDetails"></div>
+      </section>
+      <section id="readerInlineView" class="reader-inline-view hidden" aria-live="polite">
+        <header id="readerWindowBar" class="reader-window-bar">
+          <div class="reader-window-heading">
+            <div class="eyebrow" id="readerMode">ონლაინ მკითხველი</div>
+            <h2 id="readerTitle">წიგნი</h2>
+          </div>
+          <div class="reader-window-actions">
+            <div class="reader-window-font-actions" data-reader-epub-only aria-label="შრიფტის ზომა">
+              <button id="readerFontDecrease" class="secondary-btn reader-window-button reader-font-button" type="button"
+                aria-label="შრიფტის დაპატარავება" title="შრიფტის დაპატარავება">A−</button>
+              <span id="readerFontSizeDisplay" class="reader-window-font-value">110%</span>
+              <button id="readerFontIncrease" class="secondary-btn reader-window-button reader-font-button" type="button"
+                aria-label="შრიფტის გაზრდა" title="შრიფტის გაზრდა">A+</button>
+            </div>
+            <button id="readerFullscreen" class="secondary-btn reader-window-button" type="button"
+              aria-label="სრულ ეკრანზე გადასვლა" title="სრულ ეკრანზე">⛶</button>
+            <button id="readerMinimize" class="secondary-btn reader-window-button" type="button"
+              aria-label="კითხვის ფანჯრის ჩაკეცვა" title="ჩაკეცვა">−</button>
+            <button id="readerBack" class="secondary-btn reader-window-button reader-window-close" type="button"
+              aria-label="კითხვის ფანჯრის დახურვა" title="დახურვა">×</button>
+          </div>
+        </header>
+        <div id="readerFullscreenStage" class="reader-fullscreen-stage">
+          <div id="readerToolbar" class="reader-toolbar hidden">
+            <div class="reader-zoom">
+              <span class="reader-toolbar-label">მასშტაბი</span>
+              <button id="readerZoomOut" class="secondary-btn reader-tool-button" type="button" aria-label="მასშტაბის შემცირება" title="შემცირება">−</button>
+              <button id="readerZoomReset" class="secondary-btn reader-zoom-value" type="button" title="საწყის მასშტაბზე დაბრუნება">100%</button>
+              <button id="readerZoomIn" class="secondary-btn reader-tool-button" type="button" aria-label="მასშტაბის გაზრდა" title="გაზრდა">+</button>
+            </div>
+            <button id="readerSettingsToggle" class="secondary-btn reader-settings-toggle" type="button"
+              aria-expanded="false" aria-controls="readerSettingsPanel">⚙ კითხვის პარამეტრები</button>
+          </div>
+          <section id="readerSettingsPanel" class="reader-settings hidden" aria-label="კითხვის რეჟიმის პარამეტრები">
+            <div class="reader-settings-grid">
+              <label>ფონის რეჟიმი
+                <select id="readerTheme" data-reader-preference="theme">
+                  <option value="dark">მუქი</option>
+                  <option value="light">ღია</option>
+                  <option value="sepia">სეპიისფერი</option>
+                </select>
+              </label>
+              <label data-reader-epub-only>შრიფტის ტიპი
+                <select id="readerFontFamily" data-reader-preference="fontFamily">
+                  <option value="georgia">Georgia — კლასიკური</option>
+                  <option value="palatino">Palatino — წიგნის სტილი</option>
+                  <option value="arial">Arial — მარტივი</option>
+                  <option value="system">სისტემური</option>
+                </select>
+              </label>
+              <label class="reader-range-setting" data-reader-epub-only>შრიფტის ზომა
+                <span class="reader-range-line">
+                  <input id="readerFontSize" type="range" min="80" max="110" step="10" value="110"
+                    data-reader-preference="fontSize">
+                  <output id="readerFontSizeValue" for="readerFontSize">110%</output>
+                </span>
+              </label>
+              <label data-reader-epub-only>სტრიქონებს შორის დაშორება
+                <select id="readerLineSpacing" data-reader-preference="lineSpacing">
+                  <option value="1.3">მჭიდრო</option>
+                  <option value="1.5">საშუალო</option>
+                  <option value="1.7">კომფორტული</option>
+                  <option value="1.9">ფართო</option>
+                  <option value="2.1">ძალიან ფართო</option>
+                </select>
+              </label>
+              <label data-reader-epub-only>ტექსტის სიგანე
+                <select id="readerContentWidth" data-reader-preference="contentWidth">
+                  <option value="620px">ვიწრო</option>
+                  <option value="760px">საშუალო</option>
+                  <option value="900px">ფართო</option>
+                  <option value="100%">მთელი სიგანე</option>
+                </select>
+              </label>
+            </div>
+            <p id="readerSettingsHint" class="reader-settings-hint" role="status"></p>
+          </section>
+          <div id="readerStatus" class="notice" role="status">წიგნი იტვირთება...</div>
+          <div id="pdfReader" class="reader-page-wrap hidden"><canvas id="readerCanvas"></canvas></div>
+          <div id="epubReader" class="epub-reader hidden"><div id="epubViewer"></div></div>
+          <div id="readerControls" class="reader-controls hidden">
+            <button id="readerPrev" class="secondary-btn" type="button">← წინა</button>
+            <span id="readerPageLabel" aria-live="polite"></span>
+            <button id="readerNext" class="secondary-btn" type="button">შემდეგი →</button>
+          </div>
+        </div>
+      </section>
+      <button id="readerMinimizedDock" class="reader-minimized-dock hidden" type="button">
+        <span class="reader-minimized-dot" aria-hidden="true"></span>
+        <span>კითხვის ფანჯარა ჩაკეცილია</span>
+        <strong>აღდგენა ↗</strong>
+      </button>
+    </section>
+
+    <section class="quote-band" id="about">
+      <p>რეალობის მიღმა კიდევ ერთი სამყაროა — ის წიგნებში ცხოვრობს</p>
+    </section>
+  </main>
+
+  <footer><a class="brand" href="/"><span class="brand-mark">G</span><span><b>GegaEbooks</b></span></a><span>გეგა ზერეკიძე · © 2026 · ქართული ელექტრონული ბიბლიოთეკა</span><a href="#catalog">ზემოთ ↑</a></footer>
+
+
+
+
+
+  <dialog id="myShelfDialog" class="dialog my-shelf-dialog">
+    <button class="close" data-close="myShelfDialog" type="button" aria-label="თაროს დახურვა">×</button>
+    <div class="eyebrow">პირადი ბიბლიოთეკა</div>
+    <h2>ჩემი წიგნების თარო<span class="accent">.</span></h2>
+    <p class="muted">შეინახე წასაკითხი წიგნები, აკონტროლე პროგრესი და გააგრძელე იქიდან, სადაც შეჩერდი.</p>
+    <div class="shelf-tabs">
+      <button type="button" class="shelf-tab active" data-shelf-tab="want_to_read">წასაკითხი <b data-shelf-count>0</b></button>
+      <button type="button" class="shelf-tab" data-shelf-tab="reading">ვკითხულობ <b data-shelf-count>0</b></button>
+      <button type="button" class="shelf-tab" data-shelf-tab="read">წაკითხული <b data-shelf-count>0</b></button>
+    </div>
+    <div id="myShelfContent" class="my-shelf-content"></div>
+  </dialog>
+
+  <dialog id="favoriteAuthorsDialog" class="dialog favorite-authors-dialog">
+    <button class="close" data-close="favoriteAuthorsDialog" type="button" aria-label="დახურვა">×</button>
+    <div class="eyebrow">პირადი არჩევანი</div>
+    <h2>საყვარელი ავტორები<span class="accent">.</span></h2>
+    <p class="muted">მონიშნე ავტორები, რომელთა წიგნების სიახლეებიც მთავარ გვერდზე გამოჩნდება.</p>
+    <div id="favoriteAuthorsList" class="favorite-authors-list"></div>
+    <div id="favoriteAuthorsNotice" class="notice hidden" role="status"></div>
+  </dialog>
+
+  <dialog id="reportBookDialog" class="dialog report-book-dialog">
+    <button class="close" data-close="reportBookDialog" type="button" aria-label="დახურვა">×</button>
+    <div class="eyebrow">შეტყობინება ბიბლიოთეკას</div>
+    <h2>შეატყობინე შეცდომის შესახებ<span class="accent">.</span></h2>
+    <p id="reportBookTitle" class="muted"></p>
+    <form id="reportBookForm" class="report-book-form">
+      <input id="reportBookId" type="hidden">
+      <label>რა პრობლემაა?
+        <select id="reportType" required>
+          <option value="file">PDF / EPUB არ იხსნება</option>
+          <option value="cover">არასწორი ან დაზიანებული ყდა</option>
+          <option value="metadata">სათაურში, ავტორში ან აღწერაში შეცდომაა</option>
+          <option value="other">სხვა პრობლემა</option>
+        </select>
+      </label>
+      <label>დეტალები<textarea id="reportDetails" rows="4" minlength="5" maxlength="1600" required placeholder="მოკლედ აღწერე, რა ხარვეზს წააწყდი..."></textarea></label>
+      <label>ელფოსტა (არასავალდებულო)<input id="reportEmail" type="email" maxlength="254" placeholder="საკონტაქტო ელფოსტა"></label>
+      <button class="primary-btn full" id="reportBookSubmit" type="submit">შეტყობინების გაგზავნა ↗</button>
+    </form>
+    <div id="reportBookNotice" class="notice hidden" role="status"></div>
+  </dialog>
+
+  <section id="adminDialog" class="admin-page admin-dialog hidden">
+    <div class="eyebrow">ადმინისტრატორის ხელსაწყო</div>
+    <h2>ბიბლიოთეკის მართვა<span class="accent">.</span></h2>
+
+    <p id="adminChecking" class="muted">მიმდინარე სესიის შემოწმება...</p>
+    <section id="adminLogin" class="hidden">
+      <p class="muted">შედი ადმინისტრატორის ანგარიშით წიგნების სამართავად.</p>
+      <form id="adminLoginForm">
+        <label>ელფოსტა<input id="adminEmail" name="email" type="email" autocomplete="username" required placeholder="ელფოსტა"></label>
+        <label>პაროლი<input id="adminPassword" name="password" type="password" autocomplete="current-password" required placeholder="პაროლი"></label>
+        <button class="primary-btn full" type="submit">შესვლა <span>↗</span></button>
+      </form>
+      <div id="adminAuthNotice" class="notice hidden" role="status"></div>
+    </section>
+
+    <section id="adminWorkspace" class="hidden">
+      <div class="setting-row">
+        <div><b>ადმინისტრატორის სესია</b><p class="muted" id="adminSignedInAs"></p></div>
+        <button class="secondary-btn" id="adminLogout" type="button">გასვლა</button>
+      </div>
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab active" data-tab="manage">წიგნების მართვა</button>
+        <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
+        <button type="button" class="admin-tab" data-tab="users">მომხმარებლები</button>
+        <button type="button" class="admin-tab" data-tab="stats">სტატისტიკა</button>
+        <button type="button" class="admin-tab" data-tab="reports">შეტყობინებები</button>
+        <button type="button" class="admin-tab" data-tab="collections">კოლექციები</button>
+        <button type="button" class="admin-tab" data-tab="physical">ფიზიკური წიგნის დამატება</button>
+        <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
+      </div>
+      <section id="adminManage" class="admin-pane">
+        <div id="adminBookListArea" class="admin-book-list-area">
+          <div class="admin-book-search">
+            <div class="admin-book-search-copy">
+              <label for="adminBookSearch">წიგნის ძებნა</label>
+              <span>მოძებნე სათაურით, ავტორით, ჟანრით ან სერიით</span>
+            </div>
+            <div class="admin-book-search-field">
+              <input id="adminBookSearch" type="search" autocomplete="off"
+                placeholder="ჩაწერე წიგნის ან ავტორის სახელი..." aria-label="წიგნის ძებნა">
+            </div>
+            <span id="adminBookSearchCount" class="admin-book-search-count" aria-live="polite"></span>
+          </div>
+          <div id="adminBookList" class="admin-book-list"></div>
+        </div>
+        <section id="adminBookEditPanel" class="admin-book-edit-panel hidden">
+          <div class="admin-edit-heading">
+            <div>
+              <div class="eyebrow">წიგნის მართვა</div>
+              <h3>წიგნის რედაქტირება</h3>
+            </div>
+            <button id="adminBookEditCancel" class="secondary-btn" type="button">← წიგნების სიაში დაბრუნება</button>
+          </div>
+          <form id="editBookForm">
+            <input name="id" type="hidden">
+            <div class="metadata-translate-field">
+              <label>წიგნის სათაური<input name="title" required></label>
+              <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="editBookForm" data-translate-field="title" data-translate-label="სათაური">ქართულად თარგმნა</button>
+            </div>
+            <div class="metadata-translate-field">
+              <label>ავტორი<input name="author" required></label>
+              <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="editBookForm" data-translate-field="author" data-translate-label="ავტორი">ქართულად თარგმნა</button>
+            </div>
+            <div id="editBookTranslationNotice" class="notice hidden" role="status"></div>
+            <label>ჟანრი
+              <select name="genre">
+                <optgroup label="მხატვრული ლიტერატურა">
+                  <option value="ფანტასტიკა">ფანტასტიკა</option>
+                  <option value="ფენტეზი">ფენტეზი</option>
+                  <option value="შემეცნებითი ფანტასტიკა">შემეცნებითი ფანტასტიკა</option>
+                  <option value="მისტიკა">მისტიკა</option>
+                  <option value="დეტექტივი">დეტექტივი</option>
+                  <option value="თრილერი">თრილერი</option>
+                  <option value="კრიმინალური">კრიმინალური</option>
+                  <option value="საშინელებათა">საშინელებათა</option>
+                  <option value="ფსიქოლოგიური">ფსიქოლოგიური</option>
+                  <option value="დრამა">დრამა</option>
+                  <option value="რომანტიკა">რომანტიკა</option>
+                  <option value="სათავგადასავლო">სათავგადასავლო</option>
+                  <option value="ისტორიული">ისტორიული</option>
+                  <option value="ისტორიული რომანი">ისტორიული რომანი</option>
+                  <option value="კლასიკა">კლასიკა</option>
+                  <option value="თანამედროვე პროზა">თანამედროვე პროზა</option>
+                  <option value="უტოპია">უტოპია</option>
+                  <option value="დისტოპია">დისტოპია</option>
+                  <option value="პოსტაპოკალიფსური">პოსტაპოკალიფსური</option>
+                  <option value="რომანი">რომანი</option>
+                  <option value="მოთხრობები">მოთხრობები</option>
+                  <option value="ნოველა">ნოველა</option>
+                  <option value="პოეზია">პოეზია</option>
+                  <option value="დრამატურგია">დრამატურგია</option>
+                  <option value="სატირა">სატირა</option>
+                  <option value="იუმორი">იუმორი</option>
+                  <option value="მითოლოგია">მითოლოგია</option>
+                  <option value="ფოლკლორი">ფოლკლორი</option>
+                  <option value="კომიქსი და გრაფიკული რომანი">კომიქსი და გრაფიკული რომანი</option>
+                </optgroup>
+                <optgroup label="საბავშვო და მოზარდებისთვის">
+                  <option value="საბავშვო ლიტერატურა">საბავშვო ლიტერატურა</option>
+                  <option value="მოზარდებისთვის">მოზარდებისთვის</option>
+                </optgroup>
+
+                <option value="სხვა">სხვა</option>
+              </select>
+            </label>
+            <div class="book-metadata-fields">
+              <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1"></label>
+              <input name="publishedDate" type="hidden">
+              <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1"></label>
+              <label>გამომცემლობა<input name="publisher" type="text"></label>
+              <input name="isbn" type="hidden">
+              <label>გამოცემის ენა<select name="language"><option value="">აირჩიე ენა</option><option value="ქართული">ქართული</option><option value="ინგლისური">ინგლისური</option></select></label>
+            </div>
+            <div class="book-series-fields">
+              <label>წიგნების სერია<input name="seriesName" type="text" placeholder="მაგ. ნარნიის ქრონიკები"></label>
+              <label>სერიაში რიგითი ნომერი<input name="seriesNumber" type="number" min="1" step="1" placeholder="მაგ. 2"></label>
+            </div>
+            <p id="editBookSeriesHelp" class="muted hidden"></p>
+            <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden">
+            <p id="editBookMetadataHelp" class="muted hidden">დამატებითი მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql.</p>
+            <div class="metadata-description-row edit-metadata-description-row">
+              <label>აღწერა<textarea name="description" rows="4"></textarea></label>
+              <div class="edit-description-actions">
+                <button id="editFindBookDescription" class="secondary-btn" type="button">აღწერის მოძებნა</button>
+                <button id="editTranslateBookDescription" class="secondary-btn" type="button">ქართულად თარგმნა</button>
+              </div>
+            </div>
+            <div id="editBookDescriptionSource" class="metadata-selected-source"></div>
+            <div id="editBookDescriptionNotice" class="notice hidden" role="status"></div>
+
+            <div class="edit-current-assets">
+              <div id="editCoverCurrent" class="edit-current-cover hidden">
+                <span class="muted">მიმდინარე ყდა</span>
+                <img id="editCoverPreview" alt="მიმდინარე წიგნის ყდა">
+              </div>
+              <div id="editCurrentFile" class="muted">მიმდინარე ფაილი</div>
+            </div>
+
+            <label>ახალი ყდის სურათი <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small>
+              <input name="cover" type="file" accept="image/*">
+            </label>
+            <label>პოსტერის ლინკი <small>(არასავალდებულო — ჩასვი სურათის პირდაპირი ბმული)</small>
+              <input name="coverUrl" type="url" inputmode="url" autocomplete="url" maxlength="2000" placeholder="https://example.com/poster.jpg">
+            </label>
+            <label>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
+              <input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip">
+            </label>
+            <label class="publish-label">
+              <input name="downloadEnabled" type="checkbox">
+              ჩვეულებრივი მომხმარებლებისთვის ამ წიგნის ჩამოტვირთვის დაშვება
+            </label>
+
+            <div id="editBookNotice" class="notice hidden" role="status"></div>
+            <div class="edit-actions">
+              <button id="adminBookEditCancelBottom" class="secondary-btn" type="button">გაუქმება</button>
+              <button class="primary-btn" type="submit">ცვლილებების შენახვა <span>↗</span></button>
+            </div>
+          </form>
+        </section>
+      </section>
+      <section id="adminUsers" class="admin-pane hidden">
+        <div class="admin-users-toolbar">
+          <p class="muted">თითოეულ ანგარიშს ცალ-ცალკე ჩაურთე ონლაინ კითხვა და ჩამოტვირთვა.</p>
+          <button class="secondary-btn" id="adminUsersRefresh" type="button">განახლება ↻</button>
+        </div>
+        <div id="adminUsersNotice" class="notice hidden" role="status"></div>
+        <div id="adminUserList" class="admin-user-list"></div>
+      </section>
+      <section id="adminStats" class="admin-pane hidden">
+        <div class="admin-stats-toolbar">
+          <div>
+            <b>ბიბლიოთეკის აქტივობა</b>
+            <p class="muted">მაჩვენებლები რეალური მომხმარებლის მოქმედებებიდან გროვდება.</p>
+            <small id="statsPeriodLabel" class="admin-stats-period">ბოლო 30 დღე</small>
+          </div>
+          <div class="admin-stats-controls">
+            <select id="adminStatsRange" aria-label="სტატისტიკის პერიოდი">
+              <option value="7">ბოლო 7 დღე</option>
+              <option value="30" selected>ბოლო 30 დღე</option>
+              <option value="90">ბოლო 90 დღე</option>
+              <option value="365">ბოლო 365 დღე</option>
+            </select>
+            <button class="secondary-btn" id="adminStatsRefresh" type="button">განახლება ↻</button>
+          </div>
+        </div>
+        <div id="adminStatsNotice" class="notice hidden" role="status"></div>
+        <div class="admin-stats-grid">
+          <article class="admin-stat-card">
+            <span>რეგისტრირებული ანგარიშები</span>
+            <strong id="statsRegisteredUsers">—</strong>
+            <small id="statsNewRegistrations">არჩეულ პერიოდში ახალი: —</small>
+          </article>
+          <article class="admin-stat-card">
+            <span>აქტიური მომხმარებლები</span>
+            <strong id="statsActiveUsers">—</strong>
+            <small>არჩეულ პერიოდში შესული ანგარიშები</small>
+          </article>
+          <article class="admin-stat-card">
+            <span>წიგნების ნახვები</span>
+            <strong id="statsBookViews">—</strong>
+            <small>წიგნის დეტალების გახსნა</small>
+          </article>
+          <article class="admin-stat-card">
+            <span>ჩამოტვირთვები</span>
+            <strong id="statsBookDownloads">—</strong>
+            <small>სერვერის მიერ გაცემული ფაილის ბმულები</small>
+          </article>
+          <article class="admin-stat-card">
+            <span>ონლაინ წაკითხვები</span>
+            <strong id="statsOnlineReads">—</strong>
+            <small>წიგნის წასაკითხად გახსნა</small>
+          </article>
+          <article class="admin-stat-card admin-stat-card-note">
+            <span>სულ დაგროვილი აქტივობა</span>
+            <small id="statsAllTimeSummary">სულ ნახვები: — · სულ ჩამოტვირთვები: —</small>
+          </article>
+        </div>
+        <div class="admin-stats-section">
+          <div class="admin-stats-section-heading">
+            <h3>ყველაზე პოპულარული წიგნები</h3>
+            <span>ნახვები · ჩამოტვირთვები · ონლაინ კითხვა</span>
+          </div>
+          <div id="adminTopBooks" class="admin-stats-book-list">
+            <div class="admin-stats-empty">სტატისტიკა ჯერ არ ჩატვირთულა.</div>
+          </div>
+        </div>
+        <p class="muted admin-stats-footnote">ნახვა ითვლება, როცა წიგნის დეტალები იხსნება (ერთი ანგარიშისთვის ან ბრაუზერისთვის 24 საათში ერთხელ). აქტიური მომხმარებელი ნიშნავს რეგისტრირებულ ანგარიშს, რომელიც საიტზე შესული იყო არჩეულ პერიოდში. ისტორია იწყება სტატისტიკის ფუნქციის ჩართვის დღიდან.</p>
+      </section>
+      <section id="adminAdd" class="admin-pane hidden">
+        <form id="uploadForm">
+          <div class="metadata-lookup-panel">
+            <div class="metadata-lookup-heading"><b>წიგნის მონაცემების ავტომატური მოძიება</b><small>Open Library · Google Books</small></div>
+            <div class="metadata-search-row">
+              <input id="bookMetadataSearch" type="search" placeholder="ISBN ან წიგნის სათაური / ავტორი">
+              <button id="bookMetadataSearchButton" class="secondary-btn" type="button">ინტერნეტში მოძებნა</button>
+            </div>
+            <p class="muted">მოძებნე ISBN-ით ან სათაურით. აირჩიე სწორი გამოცემა — მონაცემები შეივსება და შემდეგ შეგიძლია ჩაასწორო.</p>
+            <div id="bookMetadataLookupStatus" class="metadata-lookup-status hidden" role="status"></div>
+            <div id="bookMetadataResults" class="metadata-results"></div>
+            <div id="bookMetadataSelectedSource" class="metadata-selected-source"></div>
+          </div>
+          <div class="metadata-translate-field">
+            <label>წიგნის სათაური<input name="title" required placeholder="მაგ. დაკარგული დრო"></label>
+            <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="uploadForm" data-translate-field="title" data-translate-label="სათაური">ქართულად თარგმნა</button>
+          </div>
+          <div class="metadata-translate-field">
+            <label>ავტორი<input name="author" required placeholder="ავტორის სახელი"></label>
+            <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="uploadForm" data-translate-field="author" data-translate-label="ავტორი">ქართულად თარგმნა</button>
+          </div>
+          <label>ჟანრი<select name="genre">
+                <optgroup label="მხატვრული ლიტერატურა">
+                  <option value="ფანტასტიკა">ფანტასტიკა</option>
+                  <option value="ფენტეზი">ფენტეზი</option>
+                  <option value="შემეცნებითი ფანტასტიკა">შემეცნებითი ფანტასტიკა</option>
+                  <option value="მისტიკა">მისტიკა</option>
+                  <option value="დეტექტივი">დეტექტივი</option>
+                  <option value="თრილერი">თრილერი</option>
+                  <option value="კრიმინალური">კრიმინალური</option>
+                  <option value="საშინელებათა">საშინელებათა</option>
+                  <option value="ფსიქოლოგიური">ფსიქოლოგიური</option>
+                  <option value="დრამა">დრამა</option>
+                  <option value="რომანტიკა">რომანტიკა</option>
+                  <option value="სათავგადასავლო">სათავგადასავლო</option>
+                  <option value="ისტორიული">ისტორიული</option>
+                  <option value="ისტორიული რომანი">ისტორიული რომანი</option>
+                  <option value="კლასიკა">კლასიკა</option>
+                  <option value="თანამედროვე პროზა">თანამედროვე პროზა</option>
+                  <option value="უტოპია">უტოპია</option>
+                  <option value="დისტოპია">დისტოპია</option>
+                  <option value="პოსტაპოკალიფსური">პოსტაპოკალიფსური</option>
+                  <option value="რომანი">რომანი</option>
+                  <option value="მოთხრობები">მოთხრობები</option>
+                  <option value="ნოველა">ნოველა</option>
+                  <option value="პოეზია">პოეზია</option>
+                  <option value="დრამატურგია">დრამატურგია</option>
+                  <option value="სატირა">სატირა</option>
+                  <option value="იუმორი">იუმორი</option>
+                  <option value="მითოლოგია">მითოლოგია</option>
+                  <option value="ფოლკლორი">ფოლკლორი</option>
+                  <option value="კომიქსი და გრაფიკული რომანი">კომიქსი და გრაფიკული რომანი</option>
+                </optgroup>
+                <optgroup label="საბავშვო და მოზარდებისთვის">
+                  <option value="საბავშვო ლიტერატურა">საბავშვო ლიტერატურა</option>
+                  <option value="მოზარდებისთვის">მოზარდებისთვის</option>
+                </optgroup>
+
+                  <option value="სხვა">სხვა</option>
+              </select></label>
+          <div class="book-metadata-fields">
+            <label>გამოცემის წელი<input name="year" type="number" min="1" max="9999" step="1" placeholder="მაგ. 2024"></label>
+            <input name="publishedDate" type="hidden">
+            <label>გვერდების რაოდენობა<input name="pageCount" type="number" min="1" step="1" placeholder="მაგ. 320"></label>
+            <label>გამომცემლობა<input name="publisher" type="text" placeholder="გამომცემლობა"></label>
+            <input name="isbn" type="hidden">
+            <label>გამოცემის ენა<select name="language"><option value="">აირჩიე ენა</option><option value="ქართული">ქართული</option><option value="ინგლისური">ინგლისური</option></select></label>
+          </div>
+          <div class="book-series-fields">
+            <label>წიგნების სერია<input name="seriesName" type="text" placeholder="მაგ. ნარნიის ქრონიკები"></label>
+            <label>სერიაში რიგითი ნომერი<input name="seriesNumber" type="number" min="1" step="1" placeholder="მაგ. 2"></label>
+          </div>
+          <p id="addBookSeriesHelp" class="muted hidden"></p>
+          <input name="metadataSource" type="hidden"><input name="metadataSourceUrl" type="hidden">
+          <p id="addBookMetadataHelp" class="muted hidden">მეტამონაცემების შესანახად გაუშვი 20261204_add_book_metadata.sql მიგრაცია.</p>
+          <div class="metadata-description-row">
+            <label>მოკლე აღწერა<textarea name="description" rows="4" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
+            <button id="translateBookDescription" class="secondary-btn" type="button">აღწერის ქართულად თარგმნა</button>
+          </div>
+          <label>წიგნის ფაილი <small>(PDF ან EPUB)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
+          <label>ყდის სურათის ატვირთვა <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small><input name="cover" type="file" accept="image/*"></label>
+          <label>პოსტერის ლინკი <small>(არასავალდებულო — ჩასვი სურათის პირდაპირი ბმული)</small>
+            <input name="coverUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/poster.jpg">
+          </label>
+          <div id="addMetadataCoverPreviewWrap" class="metadata-cover-preview hidden">
+            <img id="addMetadataCoverPreview" alt="მოძიებული ყდის წინასწარი ხედი"><small>მოძიებული ყდა · ატვირთული ყდა უპირატესობას მიიღებს</small>
+          </div>
+          <div class="setting-row">
+            <div><b>ონლაინ წაკითხვის დაშვება</b><p class="muted" id="addOnlineReadingHelp">ამ წიგნის ონლაინ წაკითხვა შესაძლებელი იქნება.</p></div>
+            <label class="switch"><input id="addOnlineReadingToggle" name="onlineReadingEnabled" type="checkbox" checked aria-label="ონლაინ წაკითხვის დაშვება"><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>ჩამოტვირთვის დაშვება</b><p class="muted">ახალი წიგნისთვის ნაგულისხმევად გამორთულია. ჩართე მხოლოდ მაშინ, როცა ამ წიგნის ჩამოტვირთვის დაშვება გინდა. ეს პარამეტრი ჩვეულებრივ მომხმარებლებზე მოქმედებს.</p></div>
+            <label class="switch"><input name="downloadEnabled" type="checkbox" aria-label="ჩამოტვირთვის დაშვება"><span class="switch-slider"></span></label>
+          </div>
+          <label class="publish-label"><input name="isPublished" type="checkbox" checked> დაუყოვნებლივ გამოქვეყნება</label>
+          <button class="primary-btn full" type="submit">წიგნის დამატება <span>↗</span></button>
+        </form>
+      </section>
+      <section id="adminReports" class="admin-pane hidden">
+        <div class="admin-stats-section-heading">
+          <h3>წიგნებზე მიღებული შეტყობინებები</h3>
+          <span>აქ გამოჩნდება მკითხველების მიერ გამოგზავნილი შეცდომები და პრობლემები.</span>
+        </div>
+        <div class="admin-report-toolbar">
+          <button id="adminReportsRefresh" class="secondary-btn" type="button">განახლება ↻</button>
+          <span id="adminReportsCount" class="muted">0 შეტყობინება</span>
+        </div>
+        <div id="adminReportsNotice" class="notice hidden" role="status"></div>
+        <div id="adminReportsList" class="admin-reports-list"></div>
+      </section>
+      <section id="adminCollections" class="admin-pane hidden">
+        <div class="admin-stats-section-heading">
+          <h3>თემატური კოლექციების მართვა</h3>
+          <span>შექმენი კოლექცია და მიუთითე, რომელი წიგნები გამოჩნდეს მასში.</span>
+        </div>
+        <form id="collectionForm" class="collection-admin-form">
+          <input id="collectionId" type="hidden">
+          <label>კოლექციის სახელი<input id="collectionTitle" type="text" required maxlength="90" placeholder="მაგ. ფენტეზის სამყაროები"></label>
+          <label>მოკლე აღწერა<textarea id="collectionDescription" rows="3" maxlength="320" placeholder="რამდენიმე სიტყვა კოლექციის შესახებ"></textarea></label>
+          <div class="collection-admin-books-heading"><b>კოლექციაში შესატანი წიგნები</b><small>მონიშნე ერთი ან რამდენიმე გამოქვეყნებული წიგნი.</small></div>
+          <div id="collectionBookChoices" class="collection-book-choices"></div>
+          <label class="publish-label"><input id="collectionPublished" type="checkbox" checked> კოლექციის მთავარ გვერდზე გამოჩენა</label>
+          <div class="edit-actions">
+            <button id="collectionFormReset" class="secondary-btn" type="button">გასუფთავება</button>
+            <button class="primary-btn" type="submit">კოლექციის შენახვა ↗</button>
+          </div>
+        </form>
+        <div id="collectionNotice" class="notice hidden" role="status"></div>
+        <div class="admin-stats-section-heading"><h3>შექმნილი კოლექციები</h3></div>
+        <div id="collectionAdminList" class="collection-admin-list"></div>
+      </section>
+      <section id="adminPhysical" class="admin-pane hidden">
+        <div class="physical-books-heading">
+          <div>
+            <div class="eyebrow">ადმინისტრატორის მართვა</div>
+            <h3>ფიზიკური წიგნის დამატება</h3>
+            <p class="muted">აქ დაამატე ან შეცვალე წიგნის მონაცემები. სრული სია მთავარ გვერდზე არსებული ღილაკიდან იხსნება.</p>
+          </div>
+        </div>
+        <div id="physicalBookFormNotice" class="notice hidden" role="status"></div>
+        <form id="physicalBookForm" class="physical-book-form">
+          <input name="id" type="hidden">
+          <div class="physical-form-title">
+            <b id="physicalBookFormHeading">ფიზიკური წიგნის დამატება</b>
+            <span class="muted">სათაური და ავტორი სავალდებულოა. დანარჩენი მონაცემები სურვილისამებრ შეავსე.</span>
+          </div>
+          <div class="physical-form-grid">
+            <div class="physical-field-wide physical-book-title-lookup">
+              <label>წიგნის სათაური
+                <input name="title" type="text" required maxlength="240" placeholder="მაგ. ლომი, კუდიანი და გარდერობი">
+              </label>
+              <button id="physicalBookFindMetadata" class="secondary-btn" type="button">მოძებნა</button>
+            </div>
+            <div id="physicalBookMetadataNotice" class="metadata-lookup-status hidden physical-field-wide" role="status" aria-live="polite"></div>
+            <div id="physicalBookMetadataResults" class="metadata-results physical-book-metadata-results"></div>
+            <label>ავტორი
+              <input name="author" type="text" required maxlength="180" placeholder="ავტორის სახელი">
+            </label>
+            <label>ჟანრი
+              <select id="physicalBookGenre" name="genre" required>
+                <optgroup label="მხატვრული ლიტერატურა">
+                  <option value="ფანტასტიკა">ფანტასტიკა</option>
+                  <option value="ფენტეზი">ფენტეზი</option>
+                  <option value="შემეცნებითი ფანტასტიკა">შემეცნებითი ფანტასტიკა</option>
+                  <option value="მისტიკა">მისტიკა</option>
+                  <option value="დეტექტივი">დეტექტივი</option>
+                  <option value="თრილერი">თრილერი</option>
+                  <option value="კრიმინალური">კრიმინალური</option>
+                  <option value="საშინელებათა">საშინელებათა</option>
+                  <option value="ფსიქოლოგიური">ფსიქოლოგიური</option>
+                  <option value="დრამა">დრამა</option>
+                  <option value="რომანტიკა">რომანტიკა</option>
+                  <option value="სათავგადასავლო">სათავგადასავლო</option>
+                  <option value="ისტორიული">ისტორიული</option>
+                  <option value="ისტორიული რომანი">ისტორიული რომანი</option>
+                  <option value="კლასიკა">კლასიკა</option>
+                  <option value="თანამედროვე პროზა">თანამედროვე პროზა</option>
+                  <option value="უტოპია">უტოპია</option>
+                  <option value="დისტოპია">დისტოპია</option>
+                  <option value="პოსტაპოკალიფსური">პოსტაპოკალიფსური</option>
+                  <option value="რომანი">რომანი</option>
+                  <option value="მოთხრობები">მოთხრობები</option>
+                  <option value="ნოველა">ნოველა</option>
+                  <option value="პოეზია">პოეზია</option>
+                  <option value="დრამატურგია">დრამატურგია</option>
+                  <option value="სატირა">სატირა</option>
+                  <option value="იუმორი">იუმორი</option>
+                  <option value="მითოლოგია">მითოლოგია</option>
+                  <option value="ფოლკლორი">ფოლკლორი</option>
+                  <option value="კომიქსი და გრაფიკული რომანი">კომიქსი და გრაფიკული რომანი</option>
+                </optgroup>
+                <optgroup label="საბავშვო და მოზარდებისთვის">
+                  <option value="საბავშვო ლიტერატურა">საბავშვო ლიტერატურა</option>
+                  <option value="მოზარდებისთვის">მოზარდებისთვის</option>
+                </optgroup>
+
+                <option value="__other__">სხვა ჟანრი...</option>
+              </select>
+            </label>
+            <label id="physicalGenreCustomWrap" class="physical-custom-field hidden">ჟანრის სახელი
+              <input name="genreCustom" type="text" maxlength="80" placeholder="ჩაწერე საკუთარი ჟანრი">
+            </label>
+            <label>წიგნის სტატუსი
+              <select name="status">
+                <option value="owned">ჩემს თაროზეა</option>
+                <option value="to_read">წასაკითხია</option>
+                <option value="reading">ვკითხულობ</option>
+                <option value="read">წაკითხულია</option>
+                <option value="lent">სხვას ვათხოვე</option>
+                <option value="borrowed">ნათხოვარი მაქვს</option>
+              </select>
+            </label>
+            <label>ფიზიკური მდგომარეობა
+              <select name="condition">
+                <option value="new">ახალი</option>
+                <option value="like_new">თითქმის ახალი</option>
+                <option value="good" selected>კარგი</option>
+                <option value="worn">ნახმარი</option>
+                <option value="damaged">დაზიანებული</option>
+              </select>
+            </label>
+            <label>გამოცემის წელი
+              <input name="year" type="number" min="1" max="9999" step="1" placeholder="მაგ. 2024">
+            </label>
+            <label>გვერდების რაოდენობა
+              <input name="pageCount" type="number" min="1" step="1" placeholder="მაგ. 320">
+            </label>
+            <label>გამომცემლობა
+              <input name="publisher" type="text" maxlength="160" placeholder="გამომცემლობა">
+            </label>
+            <label>გამოცემის ენა
+              <select name="language" id="physicalBookLanguage">
+                <option value="ქართული">ქართული</option>
+                <option value="ინგლისური">ინგლისური</option>
+                <option value="რუსული">რუსული</option>
+                <option value="სხვა">სხვა ენა...</option>
+              </select>
+            </label>
+            <label id="physicalLanguageCustomWrap" class="physical-custom-field hidden">ენის დასახელება
+              <input name="languageCustom" type="text" maxlength="80" placeholder="ჩაწერე ენა">
+            </label>
+            <label>წიგნების სერია
+              <input name="seriesName" type="text" maxlength="160" placeholder="მაგ. ნარნიის ქრონიკები">
+            </label>
+            <label>სერიაში რიგითი ნომერი
+              <input name="seriesNumber" type="number" min="1" step="1" placeholder="მაგ. 2">
+            </label>
+            <label class="physical-field-wide">ყდის სურათის ბმული
+              <input name="coverUrl" type="url" maxlength="1000" placeholder="https://...">
+            </label>
+            <div class="physical-field-wide physical-book-description-lookup">
+              <div class="physical-description-lookup-heading">
+                <div>
+                  <b>წიგნის აღწერის მოძებნა</b>
+                  <small>მოძებნა მოხდება ზემოთ მითითებული სათაურით და ავტორით</small>
+                </div>
+                <button id="physicalBookFindDescription" class="secondary-btn" type="button">აღწერის მოძებნა</button>
+              </div>
+              <div id="physicalBookDescriptionNotice" class="metadata-lookup-status hidden" role="status" aria-live="polite"></div>
+              <div id="physicalBookDescriptionResults" class="metadata-results"></div>
+            </div>
+            <label class="physical-field-wide">აღწერა
+              <textarea name="description" rows="3" maxlength="3000" placeholder="წიგნის მოკლე აღწერა (არასავალდებულო)"></textarea>
+            </label>
+            <button id="physicalBookTranslateDescription" class="secondary-btn physical-field-wide physical-description-translate" type="button">აღწერის ქართულად თარგმნა</button>
+            <label class="physical-field-wide">პირადი შენიშვნები
+              <textarea name="notes" rows="3" maxlength="3000" placeholder="მაგ. როდის იყიდე, ვისგან, რა უნდა გახსოვდეს..."></textarea>
+            </label>
+          </div>
+          <div class="physical-form-actions">
+            <button id="physicalBookFormReset" class="secondary-btn" type="button">გასუფთავება</button>
+            <button id="physicalBookSubmit" class="primary-btn" type="submit">ფიზიკური წიგნის შენახვა ↗</button>
+          </div>
+        </form>
+      </section>
+      <section id="adminSettings" class="admin-pane hidden">
+        <p id="extendedSettingsHelp" class="muted hidden">ახალი კატეგორიების გასააქტიურებლად გაუშვი Supabase-ში <b>20261208_admin_controls_and_user_blocks.sql</b> მიგრაცია, შემდეგ ხელახლა გახსენი ადმინ პანელი.</p>
+        <div class="settings-category-tabs" role="tablist" aria-label="პარამეტრების კატეგორიები">
+          <button class="settings-category-tab active" type="button" data-settings-category="site" role="tab" aria-selected="true">საიტის ფუნქციები</button>
+          <button class="settings-category-tab" type="button" data-settings-category="home" role="tab" aria-selected="false">მთავარი გვერდი</button>
+          <button class="settings-category-tab" type="button" data-settings-category="users" role="tab" aria-selected="false">მომხმარებლები</button>
+          <button class="settings-category-tab" type="button" data-settings-category="books" role="tab" aria-selected="false">წიგნები</button>
+          <button class="settings-category-tab" type="button" data-settings-category="security" role="tab" aria-selected="false">უსაფრთხოება</button>
+        </div>
+
+        <section class="settings-category-panel active" data-settings-panel="site" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>საიტის ფუნქციები</h3>
+            <p>ჩართე ან გამორთე ბიბლიოთეკის ძირითადი შესაძლებლობები.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>ონლაინ წაკითხვის ფუნქცია</b><p class="muted" id="onlineReadingHelp">გამორთვისას წიგნებს საიტიდან ონლაინ ვეღარ წაიკითხავენ.</p></div>
+            <label class="switch"><input id="onlineReadingToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>5-გვერდიანი გადახედვის რეჟიმი</b><p class="muted" id="previewHelp">PDF-ზე გამოჩნდება პირველი 5 გვერდი, EPUB-ზე კი პირველი 5 ეკრანი.</p></div>
+            <label class="switch"><input id="previewToggle" type="checkbox"><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>ჩამოტვირთვის ფუნქცია</b><p class="muted">გამორთვისას მომხმარებლები ვეღარ ჩამოტვირთავენ წიგნებს.</p></div>
+            <label class="switch"><input id="downloadsToggle" type="checkbox" checked><span class="switch-slider"></span></label>
+          </div>
+          <p class="muted">ცვლილებები სერვერზე ინახება და ყველა ვიზიტორზე ვრცელდება.</p>
+        </section>
+
+        <section class="settings-category-panel hidden" data-settings-panel="home" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>მთავარი გვერდი</h3>
+            <p>მართე მთავარი გვერდის ყველა მონიშნული პანელი.</p>
+          </div>
+          <div id="homePanelsSettingsList" class="home-panels-settings-list"></div>
+          <p id="homePanelsSettingsHelp" class="muted" role="status">პანელების პარამეტრები იტვირთება...</p>
+          <p class="muted home-panels-settings-note">ახალი პანელის დამატებისას HTML ელემენტს მიანიჭე უნიკალური <code>data-home-panel</code> იდენტიფიკატორი. მისი ჩართვა-გამორთვის ღილაკი ამ სიაში ავტომატურად გამოჩნდება.</p>
+        </section>
+
+        <section class="settings-category-panel hidden" data-settings-panel="users" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>მომხმარებლები</h3>
+            <p>მართე რეგისტრაციის ხელმისაწვდომობა და არსებული ანგარიშები.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>ახალი მომხმარებლების რეგისტრაცია</b><p class="muted">გამორთვისას ახალი ანგარიშების შექმნა საიტზეც და Supabase-შიც აიკრძალება.</p></div>
+            <label class="switch"><input id="registrationToggle" type="checkbox" data-site-setting="registration_enabled" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="settings-category-action">
+            <p class="muted">არსებული მომხმარებლის დროებით დაბლოკვა ან ბლოკის მოხსნა შესაძლებელია მომხმარებლების მართვის ჩანართიდან.</p>
+            <button id="openUsersFromSettings" class="secondary-btn" type="button">მომხმარებლების მართვა ↗</button>
+          </div>
+        </section>
+
+        <section class="settings-category-panel hidden" data-settings-panel="books" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>წიგნის გვერდზე გამოსაჩენი ინფორმაცია</h3>
+            <p>აირჩიე, რომელი მონაცემი გამოჩნდეს თითოეული წიგნის დეტალებში. სათაური და ყდა ყოველთვის დარჩება.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>ავტორი</b><p class="muted">ავტორის სახელი და პროფილზე გადასვლის ბმული.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="author" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>ჟანრი</b><p class="muted">წიგნის ჟანრის ჩვენება.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="genre" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>აღწერა</b><p class="muted">წიგნის მოკლე აღწერის ჩვენება.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="description" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>წიგნების სერია და ნომერი</b><p class="muted">სერიის დასახელება და წიგნის რიგითი ნომერი.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="series" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>ფორმატი</b><p class="muted">PDF ან EPUB.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="format" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>გამოცემის თარიღი / წელი</b><p class="muted">წიგნის გამოცემის თარიღი ან წელი.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="publishedDate" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>გამომცემლობა</b><p class="muted">გამომცემლის სახელწოდება.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="publisher" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>გვერდების რაოდენობა</b><p class="muted">წიგნის გვერდების რაოდენობა.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="pageCount" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>გამოცემის ენა</b><p class="muted">წიგნის გამოცემის ენა.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="language" checked><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <div><b>მონაცემების წყარო</b><p class="muted">ინფორმაციის მომწოდებელი ვებსაიტის ბმული.</p></div>
+            <label class="switch"><input type="checkbox" data-book-detail-field="metadataSource" checked><span class="switch-slider"></span></label>
+          </div>
+        </section>
+
+        <section class="settings-category-panel hidden" data-settings-panel="security" role="tabpanel">
+          <div class="settings-category-heading">
+            <h3>უსაფრთხოება და ტექნიკური რეჟიმი</h3>
+            <p>დროებით შეზღუდე საიტზე წვდომა ტექნიკური სამუშაოების დროს.</p>
+          </div>
+          <div class="setting-row">
+            <div><b>Maintenance Mode — ტექნიკური რეჟიმი</b><p class="muted">ჩართვისას ჩვეულებრივი ვიზიტორები დაინახავენ ტექნიკური სამუშაოების გვერდს; ადმინისტრატორს მართვის პანელზე წვდომა შეუნარჩუნდება.</p></div>
+            <label class="switch"><input id="maintenanceToggle" type="checkbox" data-site-setting="maintenance_mode"><span class="switch-slider"></span></label>
+          </div>
+          <label class="maintenance-message-field">ტექნიკური შეტყობინება
+            <textarea id="maintenanceMessageInput" rows="3" maxlength="400">საიტი დროებით ტექნიკურ სამუშაოებს გადის. გთხოვ, მოგვიანებით დაბრუნდი.</textarea>
+          </label>
+          <div class="settings-category-action">
+            <p class="muted">შეტყობინება გამოჩნდება ყველა ვიზიტორს Maintenance Mode-ის ჩართვისას.</p>
+            <button id="maintenanceMessageSave" class="secondary-btn" type="button">შეტყობინების შენახვა</button>
+          </div>
+        </section>
+      </section>
+      <div id="uploadNotice" class="notice hidden" role="status"></div>
+    </section>
+  </section>
+
+
+  <script>
+    if (document.documentElement.classList.contains("reader-page")) {
+      const readerView = document.querySelector("#readerInlineView");
+      const readerDock = document.querySelector("#readerMinimizedDock");
+      if (readerView) document.body.appendChild(readerView);
+      if (readerDock) document.body.appendChild(readerDock);
+      document.body.classList.add("reader-standalone");
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+  <script src="app.js"></script>
+  <script src="community.js"></script>
+</body>
+</html>
