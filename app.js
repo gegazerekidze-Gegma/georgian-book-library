@@ -3954,8 +3954,8 @@ async function openReader(book, url) {
     if (readerFormat === "EPUB") {
       if (typeof window.ePub !== "function") throw new Error("EPUB მკითხველის ჩატვირთვა ვერ მოხერხდა.");
       const epubBook = window.ePub(url);
-      // Wait for the EPUB package, spine and navigation to load before rendering.
-      await epubBook.ready;
+      // epub.js loads the package as part of rendition.display(); awaiting book.ready
+      // here can remain pending on some EPUB archives and keep the loading message forever.
       const rendition = epubBook.renderTo("epubViewer", {
         width:"100%", height:"100%", spread:"none", flow:"paginated",
         allowScriptedContent:false
@@ -4007,31 +4007,48 @@ async function openReader(book, url) {
 
       epubReader.classList.remove("hidden");
       toolbar.classList.remove("hidden");
-      status.classList.add("hidden");
+      status.textContent = "EPUB იტვირთება...";
+      status.classList.remove("hidden", "error");
       updateReaderZoomControls();
       updateReaderFullscreenButton();
       const savedCfi=!previewEnabled?savedProgress?.reader_cfi:null;
+      const displayWithTimeout = async target => {
+        let timeoutId;
+        try {
+          await Promise.race([
+            rendition.display(target),
+            new Promise((_, reject) => {
+              timeoutId = window.setTimeout(() => {
+                reject(new Error("EPUB-ის გახსნა დროში გაიწელა. გადაამოწმე ფაილი ან სცადე თავიდან ატვირთვა."));
+              }, 25000);
+            })
+          ]);
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
+      };
       try {
-        await rendition.display(savedCfi||undefined);
+        await displayWithTimeout(savedCfi || undefined);
       } catch (resumeError) {
         if (!savedCfi) throw resumeError;
         console.warn("Saved EPUB position could not be restored; opening from the beginning:", resumeError);
-        await rendition.display();
+        await displayWithTimeout();
       }
-      // If a saved CFI points to a removed/mismatched section, retry from the start.
+      // If a saved CFI points to an empty/mismatched section, retry from the start.
       let visibleContents = rendition.getContents() || [];
       const hasVisibleContent = visibleContents.some(content => {
         const body = content?.document?.body;
         return Boolean(body && (body.textContent?.trim() || body.querySelector("img, svg, video, canvas")));
       });
       if (!hasVisibleContent && savedCfi) {
-        await rendition.display();
+        await displayWithTimeout();
         visibleContents = rendition.getContents() || [];
       }
       if (!visibleContents.length) {
         throw new Error("EPUB ფაილის შიდა თავები ვერ ჩაიტვირთა. გადაამოწმე, რომ ფაილი ვალიდური EPUB-ია.");
       }
       applyReaderPreferences(activeReader);
+      status.classList.add("hidden");
       controls.classList.remove("hidden");
       updateReaderControls();
       return;
@@ -4045,6 +4062,10 @@ async function openReader(book, url) {
     status.classList.add("error");
     toolbar.classList.add("hidden");
     controls.classList.add("hidden");
+    if (activeReader?.type === "epub") {
+      try { activeReader.book?.destroy(); } catch (_) {}
+      activeReader = null;
+    }
   }
 }
 
