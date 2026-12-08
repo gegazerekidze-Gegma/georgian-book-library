@@ -4053,6 +4053,29 @@ function handleReaderPreferenceChange(control) {
   updateReaderSettingsHint();
 }
 
+function waitForInitialEpubLocation(reader, rendition, timeoutMs = 3000) {
+  if (reader?.lastRelocatedLocation?.start?.cfi) {
+    return Promise.resolve(reader.lastRelocatedLocation);
+  }
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = location => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      rendition.off("relocated", onRelocated);
+      resolve(location || rendition.location || null);
+    };
+    const onRelocated = location => finish(location);
+    const timer = window.setTimeout(() => finish(rendition.location), timeoutMs);
+    rendition.on("relocated", onRelocated);
+    // The event may have arrived between the initial check and subscription.
+    if (reader?.lastRelocatedLocation?.start?.cfi) {
+      finish(reader.lastRelocatedLocation);
+    }
+  });
+}
+
 function waitForEpubLocationChange(rendition, fromCfi, action, timeoutMs = 8000) {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -4355,7 +4378,7 @@ async function openReader(book, url) {
         await displayWithTimeout(savedCfi || undefined);
 
         if (savedCfi) {
-          const restoredLocation = activeReader?.lastRelocatedLocation || rendition.location;
+          const restoredLocation = await waitForInitialEpubLocation(activeReader, rendition);
           const compareCfi = rendition.epubcfi?.compare?.bind(rendition.epubcfi);
           const visibleStartCfi = restoredLocation?.start?.cfi;
           const visibleEndCfi = restoredLocation?.end?.cfi;
