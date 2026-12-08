@@ -4445,6 +4445,11 @@ async function openReader(book, url) {
       updateReaderZoomControls();
       updateReaderFontControls();
       updateReaderFullscreenButton();
+      // Apply the reader's saved typography/theme before restoring the CFI.
+      // Line spacing and content width can repaginate an EPUB; applying them
+      // after display(savedCfi) shifts the visible location away from the
+      // checkpoint that was just restored.
+      applyReaderPreferences(activeReader);
       const databaseCfi=savedProgress?.reader_cfi||null;
       // On this browser the local checkpoint is the source of truth. The
       // database timestamp can be refreshed by unrelated shelf updates and
@@ -4523,7 +4528,6 @@ async function openReader(book, url) {
         activeReader.isRestoring = false;
         await saveReadingProgress(activeReader);
       }
-      applyReaderPreferences(activeReader);
       status.classList.add("hidden");
       controls.classList.remove("hidden");
       updateReaderControls();
