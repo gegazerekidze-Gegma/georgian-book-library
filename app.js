@@ -3882,12 +3882,14 @@ function applyReaderFontScale(reader = activeReader) {
         if (Math.abs(scale - 1) < 0.001) {
           element.style.removeProperty("transform");
           element.style.removeProperty("transform-origin");
+          element.style.removeProperty("position");
+          element.style.removeProperty("z-index");
           return;
         }
         element.style.setProperty("transform-origin", "left top", "important");
         element.style.setProperty("transform", "scale(" + scale + ")", "important");
-        element.style.setProperty("position", "relative", "important");
-        element.style.setProperty("z-index", "1", "important");
+        element.style.removeProperty("position");
+        element.style.removeProperty("z-index");
       });
     });
   } catch (error) {
