@@ -2,6 +2,12 @@ import { createClient } from "npm:@supabase/supabase-js@^2";
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import { corsHeaders } from "npm:@supabase/supabase-js@^2/cors";
 
+function isMissingDownloadPdfColumn(error: { code?: string; message?: string; details?: string }) {
+  const message = `${error?.message || ""} ${error?.details || ""}`.toLowerCase();
+  return (error?.code === "42703" || error?.code === "PGRST204") &&
+    message.includes("download_file_path");
+}
+
 function isMissingOnlineReadingColumn(error: { code?: string; message?: string; details?: string }) {
   const message = String(error?.message || "").toLowerCase();
   return error?.code === "42703" || error?.code === "PGRST204" ||
@@ -130,21 +136,27 @@ Deno.serve(async (req) => {
     if (adminRecordError) throw adminRecordError;
     const requesterIsAdmin = Boolean(adminRecord);
 
-    let { data: book, error: bookError } = await admin
-      .from("books")
-      .select("file_path, is_published, online_reading_enabled, download_enabled")
+    let includeDownloadPdfPath = true;
+    let includeBookOnlineReading = true;
+    const fetchBook = () => admin.from("books")
+      .select([
+        "file_path, is_published, download_enabled",
+        includeDownloadPdfPath ? "download_file_path" : null,
+        includeBookOnlineReading ? "online_reading_enabled" : null,
+      ].filter(Boolean).join(","))
       .eq("id", bookId)
       .maybeSingle();
+    let { data: book, error: bookError } = await fetchBook();
 
-    if (bookError && isMissingOnlineReadingColumn(bookError)) {
-      // Backward compatibility for databases before per-book online-reading controls.
-      const legacyBook = await admin.from("books")
-        .select("file_path, is_published, download_enabled")
-        .eq("id", bookId)
-        .maybeSingle();
-      if (legacyBook.error) throw legacyBook.error;
-      book = legacyBook.data;
-      bookError = null;
+    for (let attempt = 0; bookError && attempt < 2; attempt++) {
+      if (includeDownloadPdfPath && isMissingDownloadPdfColumn(bookError)) {
+        includeDownloadPdfPath = false;
+      } else if (includeBookOnlineReading && isMissingOnlineReadingColumn(bookError)) {
+        includeBookOnlineReading = false;
+      } else {
+        break;
+      }
+      ({ data: book, error: bookError } = await fetchBook());
     }
     if (bookError) throw bookError;
     if (!book || !book.is_published || !book.file_path) {
@@ -193,8 +205,7 @@ Deno.serve(async (req) => {
     }
 
     let approvedBookDownloadRequest = false;
-    if (action === "download" && !requesterIsAdmin &&
-        (requesterAccess?.download_enabled !== true || book.download_enabled !== true)) {
+    if (action === "download" && !requesterIsAdmin) {
       const { data: approvedRequest, error: requestError } = await admin.from("download_requests")
         .select("id")
         .eq("user_id", requesterId)
@@ -232,7 +243,18 @@ Deno.serve(async (req) => {
       });
     }
 
-    let accessPath = book.file_path;
+    const regularDownloadPermission = requesterAccess?.download_enabled === true &&
+      (requesterIsAdmin || book.download_enabled === true);
+    if (action === "download" && approvedBookDownloadRequest &&
+        !book.download_file_path && !regularDownloadPermission) {
+      return new Response(JSON.stringify({ error: "The approved PDF version has not been uploaded yet" }), {
+        status: 409, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
+
+    let accessPath = action === "download" && approvedBookDownloadRequest && book.download_file_path
+      ? book.download_file_path
+      : book.file_path;
     // When preview mode is on, create a real five-page PDF derivative on the server.
     // The visitor receives a signed URL to the derivative, never the original PDF.
     if (action === "read" && settings?.preview_enabled === true &&
