@@ -2643,12 +2643,38 @@ async function ensureBookOnReadingShelf(bookId){
   const key=String(bookId),existing=userBookShelves.get(key);
   if(!existing)await saveShelfStatus(key,"reading");else if(existing.shelf_status==="want_to_read")await saveShelfStatus(key,"reading");
 }
+function readerProgressStorageKey(bookId) {
+  return "gegaebooks.reader.progress.v1:" + String(currentUser?.id || "guest") + ":" + String(bookId);
+}
+function loadLocalReaderProgress(bookId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(readerProgressStorageKey(bookId)) || "null");
+    return saved && typeof saved.readerCfi === "string" ? saved : null;
+  } catch (_) {
+    return null;
+  }
+}
 function saveReadingProgress(reader){
   if(!currentUser||!db||!personalLibraryAvailable||!reader?.bookId||reader.preview)return Promise.resolve();
   const key=String(reader.bookId),existing=userBookShelves.get(key);
   const totalPages=reader.type==="pdf"?Number(reader.totalPages||0):null,page=Math.max(0,Number(reader.page||0));
   const percent=reader.type==="pdf"?(totalPages?Math.min(100,page/totalPages*100):0):Math.max(0,Math.min(100,Number(reader.progressPercent||0)));
-  const payload={user_id:currentUser.id,book_id:key,shelf_status:percent>=99.9?"read":(existing?.shelf_status||"reading"),progress_page:page,total_pages:totalPages,progress_percent:Number(percent.toFixed(2)),reader_cfi:reader.type==="epub"?(reader.readerCfi||existing?.reader_cfi||null):null,updated_at:new Date().toISOString()};
+  const updatedAt=new Date().toISOString();
+  const readerCfi=reader.type==="epub"?(reader.readerCfi||existing?.reader_cfi||null):null;
+  // Save the latest EPUB location synchronously in this browser as a fallback.
+  // Supabase remains the shared source of progress across the user's devices.
+  if(reader.type==="epub"&&reader.readerCfi){
+    try {
+      localStorage.setItem(readerProgressStorageKey(key),JSON.stringify({
+        readerCfi:reader.readerCfi,
+        progressPercent:percent,
+        updatedAt
+      }));
+    } catch(error) {
+      console.warn("Local EPUB reading position could not be saved:",error);
+    }
+  }
+  const payload={user_id:currentUser.id,book_id:key,shelf_status:percent>=99.9?"read":(existing?.shelf_status||"reading"),progress_page:page,total_pages:totalPages,progress_percent:Number(percent.toFixed(2)),reader_cfi:readerCfi,updated_at:updatedAt};
   reader.progressSaveQueue=(reader.progressSaveQueue||Promise.resolve()).catch(()=>{}).then(async()=>{
     const {data,error}=await db.from("user_book_shelves").upsert(payload,{onConflict:"user_id,book_id"}).select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").single();
     if(error){console.warn("Could not save reading progress:",error);return;}
@@ -3937,7 +3963,9 @@ async function openReader(book, url) {
   catalogBrowse.classList.add("hidden");
   readerView.classList.remove("hidden");
   readerView.scrollIntoView({behavior:"smooth", block:"start"});
+  if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   const savedProgress=currentUser?userBookShelves.get(String(book.id)):null;
+  const localProgress=currentUser?loadLocalReaderProgress(book.id):null;
   // Personal-shelf updates must never block the actual reader from opening.
   if(currentUser&&!book.demo&&personalLibraryAvailable) {
     void ensureBookOnReadingShelf(book.id).catch(error => {
@@ -4037,9 +4065,17 @@ async function openReader(book, url) {
       );
 
       const rendition = epubBook.renderTo("epubViewer", {
-        width:"100%", height:"100%", spread:"none", flow:"paginated",
-        allowScriptedContent:false
+        width:"100%", height:"100%", spread:"none", minSpreadWidth:100000,
+        flow:"paginated", allowScriptedContent:false
       });
+      // epub.js 0.3.x can replace the literal "none" with the package's
+      // "auto" spread value while resolving layout options. Force single-page
+      // layout explicitly so desktop monitors never show several columns.
+      await waitForEpubStage(
+        rendition.started,
+        "EPUB მკითხველის განლაგება ვერ მომზადდა."
+      );
+      rendition.spread("none",100000);
       activeReader={type:"epub",book:epubBook,rendition,page:1,preview:previewEnabled,
         allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
         atStart:true,atEnd:false,readerCfi:null,
@@ -4096,7 +4132,13 @@ async function openReader(book, url) {
       status.classList.remove("hidden", "error");
       updateReaderZoomControls();
       updateReaderFullscreenButton();
-      const savedCfi=!previewEnabled?savedProgress?.reader_cfi:null;
+      const dbPositionTime=Date.parse(savedProgress?.updated_at||"")||0;
+      const localPositionTime=Date.parse(localProgress?.updatedAt||"")||0;
+      const savedCfi=!previewEnabled
+        ? (localPositionTime>dbPositionTime
+          ? localProgress?.readerCfi
+          : (savedProgress?.reader_cfi||localProgress?.readerCfi||null))
+        : null;
       const displayWithTimeout = async target => {
         let timeoutId;
         try {
