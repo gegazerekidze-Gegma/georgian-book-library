@@ -413,8 +413,54 @@
               <button id="readerZoomReset" class="secondary-btn reader-zoom-value" type="button" title="საწყის მასშტაბზე დაბრუნება">100%</button>
               <button id="readerZoomIn" class="secondary-btn reader-tool-button" type="button" aria-label="მასშტაბის გაზრდა" title="გაზრდა">+</button>
             </div>
+            <button id="readerSettingsToggle" class="secondary-btn reader-settings-toggle" type="button"
+              aria-expanded="false" aria-controls="readerSettingsPanel">⚙ კითხვის პარამეტრები</button>
             <button id="readerFullscreen" class="secondary-btn reader-fullscreen-button" type="button">⛶ სრულ ეკრანზე</button>
           </div>
+          <section id="readerSettingsPanel" class="reader-settings hidden" aria-label="კითხვის რეჟიმის პარამეტრები">
+            <div class="reader-settings-grid">
+              <label>ფონის რეჟიმი
+                <select id="readerTheme" data-reader-preference="theme">
+                  <option value="dark">მუქი</option>
+                  <option value="light">ღია</option>
+                  <option value="sepia">სეპიისფერი</option>
+                </select>
+              </label>
+              <label data-reader-epub-only>შრიფტის ტიპი
+                <select id="readerFontFamily" data-reader-preference="fontFamily">
+                  <option value="georgia">Georgia — კლასიკური</option>
+                  <option value="palatino">Palatino — წიგნის სტილი</option>
+                  <option value="arial">Arial — მარტივი</option>
+                  <option value="system">სისტემური</option>
+                </select>
+              </label>
+              <label class="reader-range-setting" data-reader-epub-only>შრიფტის ზომა
+                <span class="reader-range-line">
+                  <input id="readerFontSize" type="range" min="80" max="180" step="10" value="110"
+                    data-reader-preference="fontSize">
+                  <output id="readerFontSizeValue" for="readerFontSize">110%</output>
+                </span>
+              </label>
+              <label data-reader-epub-only>სტრიქონებს შორის დაშორება
+                <select id="readerLineSpacing" data-reader-preference="lineSpacing">
+                  <option value="1.3">მჭიდრო</option>
+                  <option value="1.5">საშუალო</option>
+                  <option value="1.7">კომფორტული</option>
+                  <option value="1.9">ფართო</option>
+                  <option value="2.1">ძალიან ფართო</option>
+                </select>
+              </label>
+              <label data-reader-epub-only>ტექსტის სიგანე
+                <select id="readerContentWidth" data-reader-preference="contentWidth">
+                  <option value="620px">ვიწრო</option>
+                  <option value="760px">საშუალო</option>
+                  <option value="900px">ფართო</option>
+                  <option value="100%">მთელი სიგანე</option>
+                </select>
+              </label>
+            </div>
+            <p id="readerSettingsHint" class="reader-settings-hint" role="status"></p>
+          </section>
           <div id="readerStatus" class="notice" role="status">წიგნი იტვირთება...</div>
           <div id="pdfReader" class="reader-page-wrap hidden"><canvas id="readerCanvas"></canvas></div>
           <div id="epubReader" class="epub-reader hidden"><div id="epubViewer"></div></div>
