@@ -294,9 +294,58 @@ Deno.serve(async (req) => {
       accessPath = previewPath;
     }
 
-    const { data: signed, error: signError } = await admin.storage
+    let { data: signed, error: signError } = await admin.storage
       .from("book-files")
       .createSignedUrl(accessPath, 60, { download: action === "download" });
+
+    // Recover older/mismatched dedicated-PDF paths by searching only this
+    // book's private download folders. Never fall back to another book or
+    // make the file public.
+    if (signError && action === "download" && book.download_file_path) {
+      const candidateFolders = [
+        `books/${bookId}/downloads`,
+        `downloads/${bookId}`,
+      ];
+      for (const folder of candidateFolders) {
+        const { data: objects, error: listError } = await admin.storage
+          .from("book-files")
+          .list(folder, {
+            limit: 100,
+            offset: 0,
+            sortBy: { column: "created_at", order: "desc" },
+          });
+        if (listError) {
+          console.warn("Could not inspect dedicated PDF folder:", folder, listError.message);
+          continue;
+        }
+
+        const pdfObjects = (objects || []).filter((item) =>
+          item?.id && String(item.name || "").toLowerCase().endsWith(".pdf")
+        );
+        for (const item of pdfObjects) {
+          const candidatePath = `${folder}/${item.name}`;
+          const candidate = await admin.storage
+            .from("book-files")
+            .createSignedUrl(candidatePath, 60, { download: true });
+          if (candidate.error || !candidate.data?.signedUrl) continue;
+
+          accessPath = candidatePath;
+          signed = candidate.data;
+          signError = null;
+          const { error: repairError } = await admin.from("books")
+            .update({ download_file_path: candidatePath })
+            .eq("id", bookId);
+          if (repairError) {
+            console.warn("Could not repair the dedicated PDF path:", repairError.message);
+          } else {
+            console.info("Repaired dedicated PDF path for book:", bookId);
+          }
+          break;
+        }
+        if (!signError) break;
+      }
+    }
+
     if (signError || !signed?.signedUrl) {
       throw signError ?? new Error("Could not create signed URL");
     }
