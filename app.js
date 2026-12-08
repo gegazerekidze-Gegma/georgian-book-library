@@ -2665,7 +2665,7 @@ function saveReadingProgress(reader){
   const percent=reader.type==="pdf"?(totalPages?Math.min(100,page/totalPages*100):0):Math.max(0,Math.min(100,Number(reader.progressPercent||0)));
   const updatedAt=new Date().toISOString();
   const liveCfi=reader.type==="epub"
-    ? (reader.rendition?.location?.start?.cfi||reader.readerCfi||null)
+    ? (reader.readerCfi||null)
     : null;
   if(reader.type==="epub"&&liveCfi)reader.readerCfi=liveCfi;
 
@@ -4237,7 +4237,17 @@ async function openReader(book, url) {
       rendition.on("relocated", location => {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
-        const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
+        const cfi=location?.start?.cfi;
+        if(cfi){
+          reader.readerCfi=cfi;
+          reader.lastRelocatedCfi=cfi;
+          const pending=reader.pendingNavigation;
+          if(pending&&cfi!==pending.fromCfi){
+            window.clearTimeout(pending.timeoutId);
+            reader.pendingNavigation=null;
+            pending.resolve(location);
+          }
+        }
         // Keep visual magnification on each page without changing its layout.
         applyReaderFontScale(reader);
         // EPUB.js Themes reapplies the selected typography and width rules to each new chapter.
@@ -4549,8 +4559,10 @@ function updateReaderControls() {
 async function changeReaderPage(direction) {
   if (!activeReader) return;
   const reader = activeReader;
+  if (reader.isNavigating) return;
   if (direction > 0 && reader.preview && reader.page >= 5) return;
   if (reader.type === "pdf" && direction > 0 && reader.page >= reader.totalPages) return;
+  if (reader.type === "epub" && direction > 0 && reader.atEnd) return;
   if (direction < 0) {
     const isAtBookStart = reader.type === "epub" && !reader.preview
       ? Boolean(reader.atStart)
@@ -4560,33 +4572,76 @@ async function changeReaderPage(direction) {
 
   const previous = document.querySelector("#readerPrev");
   const next = document.querySelector("#readerNext");
+  reader.isNavigating = true;
   previous.disabled = true;
   next.disabled = true;
+
+  let pending = null;
   try {
-    const nextPage = reader.page + direction;
     if (reader.type === "pdf") {
+      const nextPage = reader.page + direction;
       await renderPdfPage(nextPage);
-    } else {
-      if (direction > 0) await reader.rendition.next();
-      else await reader.rendition.prev();
+      if (activeReader !== reader) return;
+      reader.page = nextPage;
+      updateReaderControls();
+      await saveReadingProgress(reader);
+      return;
     }
+
+    // epub.js resolves next()/prev() before its requestAnimationFrame-based
+    // relocated event is guaranteed to have updated the actual visible CFI.
+    // Register first, then wait for a different, confirmed CFI.
+    const fromCfi = reader.readerCfi || reader.lastRelocatedCfi || null;
+    const locationPromise = new Promise((resolve, reject) => {
+      pending = {
+        fromCfi,
+        resolve,
+        reject,
+        promise: null,
+        timeoutId: window.setTimeout(() => {
+          if (reader.pendingNavigation === pending) {
+            reader.pendingNavigation = null;
+            reject(new Error("გვერდის ახალი მდებარეობა ვერ დადასტურდა. სცადე ხელახლა."));
+          }
+        }, 8000)
+      };
+      reader.pendingNavigation = pending;
+      pending.promise = locationPromise;
+    });
+
+    if (direction > 0) await reader.rendition.next();
+    else await reader.rendition.prev();
+
+    const location = await locationPromise;
     if (activeReader !== reader) return;
-    // EPUB's relocated event supplies the current page within its spine section.
-    // Do not overwrite it with a book-wide counter (which breaks chapter navigation).
-    if (reader.type === "pdf") reader.page = nextPage;
-    else {
-      const currentCfi=reader.rendition?.location?.start?.cfi;
-      if(currentCfi)reader.readerCfi=currentCfi;
+    const confirmedCfi = location?.start?.cfi;
+    if (!confirmedCfi || confirmedCfi === fromCfi) {
+      throw new Error("კითხვის ახალი გვერდის მდებარეობა ვერ დადასტურდა.");
+    }
+
+    reader.readerCfi = confirmedCfi;
+    reader.lastRelocatedCfi = confirmedCfi;
+    reader.atStart = Boolean(location.atStart);
+    reader.atEnd = Boolean(location.atEnd);
+    const displayedPage = Number(location?.start?.displayed?.page || 0);
+    if (displayedPage > 0) reader.page = displayedPage;
+    const percentage = Number(location?.start?.percentage);
+    if (Number.isFinite(percentage)) {
+      reader.progressPercent = Math.max(0, Math.min(100, percentage * 100));
     }
     updateReaderControls();
-    // Persist every manual page turn immediately; EPUB also saves its exact CFI
-    // from the relocated event, while PDF stores the numeric page index.
-    void saveReadingProgress(reader);
+    await saveReadingProgress(reader);
   } catch (error) {
     console.error("Reader navigation error:", error);
-    document.querySelector("#readerStatus").textContent = "გვერდის გახსნა ვერ მოხერხდა.";
-    document.querySelector("#readerStatus").classList.remove("hidden");
+    const status = document.querySelector("#readerStatus");
+    status.textContent = error.message || "გვერდის გახსნა ვერ მოხერხდა.";
+    status.classList.remove("hidden");
   } finally {
+    if (pending && reader.pendingNavigation === pending) {
+      window.clearTimeout(pending.timeoutId);
+      reader.pendingNavigation = null;
+    }
+    reader.isNavigating = false;
     if (activeReader === reader) updateReaderControls();
   }
 }
@@ -4600,9 +4655,9 @@ async function closeReader() {
   if (document.fullscreenElement === readerView) {
     try { await document.exitFullscreen(); } catch (error) { console.warn("Fullscreen cleanup:", error); }
   }
-  if (reader?.type === "epub") {
-    const currentCfi=reader.rendition?.location?.start?.cfi;
-    if(currentCfi)reader.readerCfi=currentCfi;
+  if (reader?.pendingNavigation?.promise) {
+    try { await reader.pendingNavigation.promise; }
+    catch (_) {}
   }
   if (reader) await saveReadingProgress(reader);
   readerView.classList.remove("reader-fullscreen-fallback", "reader-window-minimized");
