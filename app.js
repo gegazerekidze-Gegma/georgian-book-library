@@ -2650,31 +2650,38 @@ function readerProgressStorageKey(bookId) {
 function loadLocalReaderProgress(bookId) {
   try {
     const saved = JSON.parse(localStorage.getItem(readerProgressStorageKey(bookId)) || "null");
-    return saved && typeof saved.readerCfi === "string" ? saved : null;
+    if (!saved || typeof saved !== "object") return null;
+    const hasEpubPosition = typeof saved.readerCfi === "string" && saved.readerCfi.length > 0;
+    const hasPdfPosition = Number.isFinite(Number(saved.progressPage)) && Number(saved.progressPage) >= 1;
+    return hasEpubPosition || hasPdfPosition ? saved : null;
   } catch (_) {
     return null;
   }
 }
 function saveReadingProgress(reader){
-  if(!currentUser||!db||!personalLibraryAvailable||!reader?.bookId||reader.preview)return Promise.resolve();
+  if(!reader?.bookId||reader.preview)return Promise.resolve();
   const key=String(reader.bookId),existing=userBookShelves.get(key);
   const totalPages=reader.type==="pdf"?Number(reader.totalPages||0):null,page=Math.max(0,Number(reader.page||0));
   const percent=reader.type==="pdf"?(totalPages?Math.min(100,page/totalPages*100):0):Math.max(0,Math.min(100,Number(reader.progressPercent||0)));
   const updatedAt=new Date().toISOString();
   const readerCfi=reader.type==="epub"?(reader.readerCfi||existing?.reader_cfi||null):null;
-  // Save the latest EPUB location synchronously in this browser as a fallback.
-  // Supabase remains the shared source of progress across the user's devices.
-  if(reader.type==="epub"&&reader.readerCfi){
-    try {
-      localStorage.setItem(readerProgressStorageKey(key),JSON.stringify({
-        readerCfi:reader.readerCfi,
-        progressPercent:percent,
-        updatedAt
-      }));
-    } catch(error) {
-      console.warn("Local EPUB reading position could not be saved:",error);
-    }
+
+  // Always save to this browser immediately, including guests and sessions
+  // where the personal-library database feature is unavailable.
+  try {
+    localStorage.setItem(readerProgressStorageKey(key),JSON.stringify({
+      readerType:reader.type,
+      readerCfi,
+      progressPage:reader.type==="pdf"?page:null,
+      progressPercent:Number(percent.toFixed(2)),
+      updatedAt
+    }));
+  } catch(error) {
+    console.warn("Local reading position could not be saved:",error);
   }
+
+  // When signed in, mirror the same position to Supabase for cross-device resume.
+  if(!currentUser||!db||!personalLibraryAvailable)return Promise.resolve();
   const payload={user_id:currentUser.id,book_id:key,shelf_status:percent>=99.9?"read":(existing?.shelf_status||"reading"),progress_page:page,total_pages:totalPages,progress_percent:Number(percent.toFixed(2)),reader_cfi:readerCfi,updated_at:updatedAt};
   reader.progressSaveQueue=(reader.progressSaveQueue||Promise.resolve()).catch(()=>{}).then(async()=>{
     const {data,error}=await db.from("user_book_shelves").upsert(payload,{onConflict:"user_id,book_id"}).select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").single();
@@ -4073,7 +4080,7 @@ async function openReader(book, url) {
   readerView.classList.remove("hidden");
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   const savedProgress=currentUser?userBookShelves.get(String(book.id)):null;
-  const localProgress=currentUser?loadLocalReaderProgress(book.id):null;
+  const localProgress=loadLocalReaderProgress(book.id);
   // Personal-shelf updates must never block the actual reader from opening.
   if(currentUser&&!book.demo&&personalLibraryAvailable) {
     void ensureBookOnReadingShelf(book.id).catch(error => {
@@ -4102,8 +4109,14 @@ async function openReader(book, url) {
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const pdf = await window.pdfjsLib.getDocument({url, disableRange:true, disableStream:true}).promise;
       const totalPages = previewEnabled ? Math.min(5, pdf.numPages) : pdf.numPages;
-      const resumePage=!previewEnabled&&savedProgress?.progress_page
-        ?Math.max(1,Math.min(totalPages,Number(savedProgress.progress_page))):1;
+      const dbPositionTime=Date.parse(savedProgress?.updated_at||"")||0;
+      const localPositionTime=Date.parse(localProgress?.updatedAt||"")||0;
+      const useLocalPosition=localPositionTime>dbPositionTime;
+      const savedPdfPage=useLocalPosition
+        ? Number(localProgress?.progressPage||0)
+        : Number(savedProgress?.progress_page||localProgress?.progressPage||0);
+      const resumePage=!previewEnabled&&savedPdfPage
+        ?Math.max(1,Math.min(totalPages,savedPdfPage)):1;
       activeReader={type:"pdf",pdf,page:resumePage,totalPages,preview:previewEnabled,zoom:1,bookId:String(book.id),progressSaveQueue:Promise.resolve()};
       pdfReader.classList.remove("hidden");
       toolbar.classList.remove("hidden");
