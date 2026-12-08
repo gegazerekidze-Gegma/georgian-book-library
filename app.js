@@ -4247,7 +4247,7 @@ function updateReaderControls() {
   if (activeReader.type === "pdf") {
     previous.disabled=activeReader.page<=1;
     next.disabled=activeReader.page>=activeReader.totalPages;
-    label.textContent=activeReader.preview?${"გვერდი " + activeReader.page + " / " + activeReader.totalPages + " · გადახედვა"} : "გვერდი " + activeReader.page + " / " + activeReader.totalPages;
+    label.textContent=activeReader.preview ? "გვერდი " + activeReader.page + " / " + activeReader.totalPages + " · გადახედვა" : "გვერდი " + activeReader.page + " / " + activeReader.totalPages;
   } else {
     // EPUB page/total values are scoped to the current spine section.
     // Only the book-wide atStart/atEnd flags determine navigation boundaries.
