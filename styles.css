@@ -1902,11 +1902,13 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
 }
 .book-inline-view .detail-layout .book-cover-actions {
   display: grid;
-  gap: 0;
+  gap: 8px;
   margin-top: 14px;
 }
-.book-inline-view .detail-layout .book-cover-actions .primary-btn {
+.book-inline-view .detail-layout .book-cover-actions .primary-btn,
+.book-inline-view .detail-layout .book-cover-actions .secondary-btn {
   width: 100%;
+  min-width: 0;
   justify-content: center;
   padding: 10px 7px;
   font-size: 10px;
