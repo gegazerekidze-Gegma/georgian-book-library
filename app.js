@@ -2230,7 +2230,7 @@ function updateSettingsHelpState() {
     previewHelp.textContent = !previewSettingAvailable
       ? "გადახედვის პარამეტრი Supabase-ში არ არსებობს. გაუშვი განახლებული SQL მიგრაცია."
       : previewEnabled
-        ? "გადახედვის რეჟიმი ჩართულია — PDF-ზე პირველი 5 გვერდი, EPUB-ზე პირველი 5 ეკრანი ჩანს."
+        ? "გადახედვის რეჟიმი ჩართულია — PDF-სა და EPUB-ზე პირველი 5 გვერდი ჩანს."
         : "გადახედვის რეჟიმი გამორთულია — წიგნი სრულად იხსნება.";
   }
 
