@@ -2661,13 +2661,41 @@ function loadLocalReaderProgress(bookId) {
 function saveReadingProgress(reader){
   if(!reader?.bookId||reader.preview)return Promise.resolve();
   const key=String(reader.bookId),existing=userBookShelves.get(key);
+
+  // Read the location directly from the currently visible EPUB viewport.
+  // The relocated event is scheduled through requestAnimationFrame and may
+  // still hold an older CFI when the reader is closed immediately after paging.
+  if(reader.type==="epub"){
+    try{
+      const rendition=reader.rendition;
+      const visibleRange=rendition?.manager?.currentLocation?.();
+      if(visibleRange && typeof visibleRange.then!=="function"){
+        const visibleLocation=rendition.located(visibleRange);
+        if(visibleLocation?.start?.cfi){
+          reader.lastRelocatedLocation=visibleLocation;
+          reader.readerCfi=visibleLocation.start.cfi;
+          reader.lastRelocatedCfi=visibleLocation.start.cfi;
+          reader.atStart=Boolean(visibleLocation.atStart);
+          reader.atEnd=Boolean(visibleLocation.atEnd);
+          const visiblePercent=Number(visibleLocation.start.percentage);
+          if(Number.isFinite(visiblePercent)){
+            reader.progressPercent=Math.max(0,Math.min(100,visiblePercent*100));
+          }
+          const visiblePage=Number(visibleLocation.start.displayed?.page||0);
+          if(visiblePage>0)reader.page=visiblePage;
+        }
+      }
+    }catch(error){
+      console.warn("Could not read the visible EPUB viewport; keeping the last relocated CFI:",error);
+    }
+  }
+
   const totalPages=reader.type==="pdf"?Number(reader.totalPages||0):null,page=Math.max(0,Number(reader.page||0));
   const percent=reader.type==="pdf"?(totalPages?Math.min(100,page/totalPages*100):0):Math.max(0,Math.min(100,Number(reader.progressPercent||0)));
   const updatedAt=new Date().toISOString();
   const liveCfi=reader.type==="epub"
     ? (reader.readerCfi||null)
     : null;
-  if(reader.type==="epub"&&liveCfi)reader.readerCfi=liveCfi;
 
   // Do not replace a valid saved EPUB location with an empty/stale CFI.
   const hasPosition=reader.type==="pdf"?page>=1:Boolean(liveCfi);
