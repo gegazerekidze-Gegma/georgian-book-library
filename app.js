@@ -2749,11 +2749,20 @@ async function loadBooks() {
     return;
   }
   books = (data || []).map(mapBook);
-  await loadBookRatingSummaries();
-  await loadCollections();
+
+  // The catalogue must be ready before optional ratings and collections.
+  // These secondary requests must never keep the standalone reader behind
+  // the initial "library is loading" screen.
   render();
   renderFavoriteAuthorsDialog();
   if (isAdmin) renderAdminBooks();
+
+  void loadBookRatingSummaries()
+    .then(() => render())
+    .catch(error => console.warn("Book rating summaries could not be loaded:", error));
+  void loadCollections().catch(error => {
+    console.warn("Book collections could not be loaded:", error);
+  });
   const sharedBookId = new URLSearchParams(window.location.search).get("book");
   if (sharedBookId && handledSharedBookId !== sharedBookId && !isStandaloneReaderPage) {
     handledSharedBookId = sharedBookId;
@@ -4060,7 +4069,15 @@ async function launchStandaloneReaderRoute() {
 
   try {
     if (!db) throw new Error("ბიბლიოთეკასთან კავშირი ვერ დამყარდა.");
-    await ensureCurrentUserContext();
+    // The Edge Function is the authoritative permission check for reading.
+    // Avoid blocking the reader on the separate admin/profile permission lookups.
+    const {data: sessionData, error: sessionError} = await db.auth.getSession();
+    if (sessionError) throw new Error("ანგარიშის სესიის შემოწმება ვერ მოხერხდა: " + sessionError.message);
+    const sessionUser = sessionData?.session?.user || null;
+    if (!sessionUser) {
+      throw new Error("წიგნის წასაკითხად ანგარიშში შესვლა არის საჭირო. დაბრუნდი ბიბლიოთეკაში და შედი ანგარიშში.");
+    }
+    if (currentUser?.id !== sessionUser.id) currentUser = sessionUser;
     if (!siteSettingsLoaded) await loadSettings();
 
     const book = books.find(item => String(item.id) === String(bookId));
@@ -4074,7 +4091,13 @@ async function launchStandaloneReaderRoute() {
       throw new Error("წიგნის წასაკითხად ანგარიშში შესვლა არის საჭირო. დაბრუნდი ბიბლიოთეკაში და შედი ანგარიშში.");
     }
 
-    if (!personalLibraryReady) await loadPersonalLibrary();
+    // Reading itself must not wait for optional shelf/progress queries.
+    // The local checkpoint remains available while the account library loads.
+    if (!personalLibraryReady) {
+      void loadPersonalLibrary().catch(error => {
+        console.warn("Personal library could not be loaded before reading:", error);
+      });
+    }
     const fileUrl = await getBookAccess(book.id, "read");
     await openReader(book, fileUrl);
   } catch (error) {
@@ -7721,8 +7744,10 @@ if (!configured) {
   ]);
   const initialBookRoute = new URLSearchParams(window.location.search).has("book");
   if (initialBookRoute) {
-    // A deep-linked book must be rendered before the catalog is uncovered.
-    initialSiteReady.then(revealInitialSite);
+    // A standalone reader needs the book list and site settings, but it must
+    // not wait for the separate auth/profile refresh. The reader checks the
+    // live session itself and book-access enforces the actual permission.
+    Promise.allSettled([initialBooksReady, initialSettingsReady]).then(revealInitialSite);
   } else {
     const initialSiteFallback = new Promise(resolve => {
       window.setTimeout(() => {
