@@ -3907,6 +3907,7 @@ async function openBook(id) {
     }
   }
   const details = document.querySelector("#bookDetails");
+  const approvedBookDownloadRequest = latestDownloadRequest?.status === "approved";
   const accessActions = [
     currentUser && currentUserAccess.onlineReadingEnabled &&
     onlineReadingEnabled && book.onlineReadingEnabled !== false
@@ -3920,7 +3921,6 @@ async function openBook(id) {
   ].filter(Boolean);
   const readAction = accessActions.find(action => action.includes('data-book-action="read"')) || "";
   const downloadAction = accessActions.find(action => action.includes('data-book-action="download"')) || "";
-  const approvedBookDownloadRequest = latestDownloadRequest?.status === "approved";
   const downloadRequestMarkup = !book.demo && currentUser && !isAdmin &&
       currentUserAccess.onlineReadingEnabled && readAction &&
       !approvedBookDownloadRequest &&
@@ -3938,12 +3938,12 @@ async function openBook(id) {
     : "";
   const downloadStatus = !currentUser || downloadAction || downloadRequestMarkup
     ? ""
-    : !currentUserAccess.downloadEnabled
-      ? '<p class="muted download-status">ამ ანგარიშზე ჩამოტვირთვის უფლება გამორთულია. ადმინმა მომხმარებლების მართვაში უნდა ჩაგირთოს.</p>'
-      : !downloadsEnabled
-        ? '<p class="muted download-status">საიტის საერთო ჩამოტვირთვის ფუნქცია გამორთულია. ჩართე ადმინ პანელი → პარამეტრები → ჩამოტვირთვის ფუნქცია.</p>'
-        : !isAdmin && !book.downloadEnabled
-          ? '<p class="muted download-status">ამ კონკრეტული წიგნის ჩამოტვირთვა გამორთულია ჩვეულებრივი მომხმარებლებისთვის.</p>'
+    : !downloadsEnabled
+      ? '<p class="muted download-status">საიტის საერთო ჩამოტვირთვის ფუნქცია გამორთულია. ჩართე ადმინ პანელი → პარამეტრები → ჩამოტვირთვის ფუნქცია.</p>'
+      : approvedBookDownloadRequest
+        ? ""
+        : !currentUserAccess.downloadEnabled || !book.downloadEnabled
+          ? ""
           : "";
 
   const actions = book.demo
