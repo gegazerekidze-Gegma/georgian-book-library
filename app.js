@@ -2158,17 +2158,10 @@ async function reviewAdminDownloadRequest(requestId, decision, button) {
       throw new Error("მოთხოვნის ახალი სტატუსი ვერ დადასტურდა.");
     }
 
-    if (decision === "approved") {
-      const user = adminUsers.find(item => item.id === request.user_id);
-      if (user) {
-        user.download_enabled = true;
-        renderAdminUsers();
-      }
-    }
     setNotice(
       document.querySelector("#adminDownloadRequestsNotice"),
       decision === "approved"
-        ? request.requester_email + "-ს ჩამოტვირთვის უფლება ჩაერთო."
+        ? request.requester_email + "-ს ამ წიგნის ჩამოტვირთვა ჩაერთო."
         : request.requester_email + "-ის მოთხოვნა უარყოფილია."
     );
     await loadAdminDownloadRequests();
@@ -3906,7 +3899,7 @@ async function openBook(id) {
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   if(!book.demo)await loadBookRatingSummary(book.id);
   let latestDownloadRequest = null;
-  if (db && currentUser && !isAdmin && currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled) {
+  if (db && currentUser && !isAdmin) {
     try {
       latestDownloadRequest = await loadMyDownloadRequest(book.id);
     } catch (error) {
@@ -3920,15 +3913,18 @@ async function openBook(id) {
       ? '<button class="primary-btn" type="button" data-book-action="read" data-id="' + escapeHtml(book.id) + '">' +
           (previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗") + '</button>'
       : "",
-    currentUser && currentUserAccess.downloadEnabled &&
-    downloadsEnabled && (isAdmin || book.downloadEnabled)
+    currentUser && (currentUserAccess.downloadEnabled || approvedBookDownloadRequest) &&
+    downloadsEnabled && (isAdmin || book.downloadEnabled || approvedBookDownloadRequest)
       ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">ჩამოტვირთვა ↓</button>'
       : ""
   ].filter(Boolean);
   const readAction = accessActions.find(action => action.includes('data-book-action="read"')) || "";
   const downloadAction = accessActions.find(action => action.includes('data-book-action="download"')) || "";
+  const approvedBookDownloadRequest = latestDownloadRequest?.status === "approved";
   const downloadRequestMarkup = !book.demo && currentUser && !isAdmin &&
-      currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled && readAction
+      currentUserAccess.onlineReadingEnabled && readAction &&
+      !approvedBookDownloadRequest &&
+      !(currentUserAccess.downloadEnabled && book.downloadEnabled)
     ? '<div class="book-download-request">' +
         (latestDownloadRequest?.status === "pending"
           ? '<p class="book-download-request-status" role="status">მოთხოვნა გაგზავნილია. ადმინისტრატორის გადაწყვეტილებას ელოდები.</p>'
@@ -3940,7 +3936,7 @@ async function openBook(id) {
           '<small>დამტკიცების შემდეგ ჩამოტვირთვა ხელმისაწვდომი იქნება ატვირთული ფორმატით: ' + escapeHtml(book.format || "PDF / EPUB") + '.</small>') +
       '</div>'
     : "";
-  const downloadStatus = !currentUser || accessActions.some(action => action.includes('data-book-action="download"'))
+  const downloadStatus = !currentUser || downloadAction || downloadRequestMarkup
     ? ""
     : !currentUserAccess.downloadEnabled
       ? '<p class="muted download-status">ამ ანგარიშზე ჩამოტვირთვის უფლება გამორთულია. ადმინმა მომხმარებლების მართვაში უნდა ჩაგირთოს.</p>'
