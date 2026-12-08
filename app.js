@@ -7301,8 +7301,9 @@ document.querySelector("#adminUsersRefresh").addEventListener("click", loadAdmin
 document.querySelector("#adminStatsRefresh").addEventListener("click", loadAdminStats);
 document.querySelector("#adminStatsRange").addEventListener("change", loadAdminStats);
 document.querySelector("#adminReportsRefresh").addEventListener("click", loadAdminReports);
-document.querySelector("#adminDownloadRequestsRefresh").addEventListener("click", loadAdminDownloadRequests);
-document.querySelector("#adminDownloadRequestsList").addEventListener("click", event => {
+// The standalone reader page does not render the admin-only download inbox.
+document.querySelector("#adminDownloadRequestsRefresh")?.addEventListener("click", loadAdminDownloadRequests);
+document.querySelector("#adminDownloadRequestsList")?.addEventListener("click", event => {
   const button = event.target.closest("[data-review-download-request]");
   if (button) {
     void reviewAdminDownloadRequest(button.dataset.requestId, button.dataset.reviewDownloadRequest, button);
