@@ -7181,3 +7181,273 @@ html.site-maintenance-active body > #maintenanceScreen {
     font-size:8px;
   }
 }
+
+
+/* Standalone online reader window with a compact title bar. */
+body.reader-window-active {
+  overflow: hidden !important;
+}
+
+.reader-inline-view:not(.hidden) {
+  position: fixed !important;
+  inset: 12px !important;
+  z-index: 10000 !important;
+  display: flex !important;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 1px solid #424653;
+  border-radius: 13px;
+  background: #15171d;
+  color: #f0f0f0;
+  box-shadow: 0 24px 80px rgba(0,0,0,.72);
+}
+
+.reader-inline-view.reader-window-minimized {
+  display: none !important;
+}
+
+.reader-window-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+  padding: 8px 13px 8px 18px;
+  border-bottom: 1px solid #343844;
+  background: linear-gradient(180deg, #232630, #1b1e26);
+  user-select: none;
+}
+
+.reader-window-heading {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reader-window-heading .eyebrow {
+  margin: 0;
+  color: #a4a7b0;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.reader-window-heading h2 {
+  overflow: hidden;
+  max-width: min(65vw, 850px);
+  margin: 0;
+  color: #f4f1e9;
+  font-size: clamp(13px, 1.4vw, 18px);
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-window-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.reader-window-button {
+  display: inline-flex;
+  width: 36px;
+  height: 34px;
+  min-width: 36px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #454a56;
+  border-radius: 7px;
+  background: #292d37;
+  color: #f2f0e9;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.reader-window-button:hover {
+  border-color: #9aa0ad;
+  background: #363b47;
+}
+
+.reader-window-close:hover {
+  border-color: #b85d64;
+  background: #713940;
+  color: #fff;
+}
+
+.reader-fullscreen-stage {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 12px;
+  overflow: hidden;
+  gap: 10px;
+}
+
+.reader-fullscreen-stage > #readerToolbar,
+.reader-fullscreen-stage > #readerSettingsPanel {
+  display: none !important;
+}
+
+.reader-inline-view .reader-page-wrap,
+.reader-inline-view .epub-reader {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  max-height: none;
+}
+
+.reader-inline-view .reader-controls {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 4px 6px 0;
+}
+
+.reader-inline-view .reader-controls button {
+  min-width: 90px;
+}
+
+.reader-inline-view:fullscreen {
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 0;
+  background: #15171d;
+}
+
+.reader-inline-view:fullscreen .reader-fullscreen-stage {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 14px;
+}
+
+.reader-inline-view.reader-fullscreen-fallback {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10000 !important;
+  display: flex !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 0;
+}
+
+.reader-inline-view.reader-fullscreen-fallback .reader-fullscreen-stage {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 14px;
+}
+
+.reader-minimized-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 10001;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 15px;
+  border: 1px solid #555d6d;
+  border-radius: 11px;
+  background: #20242d;
+  color: #f3f0e8;
+  box-shadow: 0 10px 34px rgba(0,0,0,.5);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.reader-minimized-dock:hover {
+  border-color: #c6d69a;
+  background: #292e39;
+}
+
+.reader-minimized-dock strong {
+  color: #d7e8a4;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.reader-minimized-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #c6d69a;
+  box-shadow: 0 0 10px rgba(198,214,154,.55);
+}
+
+@media (max-width: 600px) {
+  .reader-inline-view:not(.hidden) {
+    inset: 0 !important;
+    border-radius: 0;
+  }
+
+  .reader-window-bar {
+    min-height: 50px;
+    gap: 8px;
+    padding: 6px 9px 6px 12px;
+  }
+
+  .reader-window-actions {
+    gap: 5px;
+  }
+
+  .reader-window-button {
+    width: 33px;
+    height: 32px;
+    min-width: 33px;
+    min-height: 32px;
+  }
+
+  .reader-fullscreen-stage,
+  .reader-inline-view:fullscreen .reader-fullscreen-stage {
+    padding: 7px;
+    gap: 7px;
+  }
+
+  .reader-inline-view .reader-controls {
+    gap: 7px;
+  }
+
+  .reader-inline-view .reader-controls button {
+    min-width: 0;
+    padding: 9px 10px;
+  }
+
+  .reader-minimized-dock {
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    justify-content: center;
+  }
+}
