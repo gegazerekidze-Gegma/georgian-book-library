@@ -2664,14 +2664,21 @@ function saveReadingProgress(reader){
   const totalPages=reader.type==="pdf"?Number(reader.totalPages||0):null,page=Math.max(0,Number(reader.page||0));
   const percent=reader.type==="pdf"?(totalPages?Math.min(100,page/totalPages*100):0):Math.max(0,Math.min(100,Number(reader.progressPercent||0)));
   const updatedAt=new Date().toISOString();
-  const readerCfi=reader.type==="epub"?(reader.readerCfi||existing?.reader_cfi||null):null;
+  const liveCfi=reader.type==="epub"
+    ? (reader.readerCfi||reader.rendition?.location?.start?.cfi||null)
+    : null;
+  if(reader.type==="epub"&&liveCfi)reader.readerCfi=liveCfi;
+
+  // Do not replace a valid saved EPUB location with an empty/stale CFI.
+  const hasPosition=reader.type==="pdf"?page>=1:Boolean(liveCfi);
+  if(!hasPosition)return Promise.resolve();
 
   // Always save to this browser immediately, including guests and sessions
   // where the personal-library database feature is unavailable.
   try {
     localStorage.setItem(readerProgressStorageKey(key),JSON.stringify({
       readerType:reader.type,
-      readerCfi,
+      readerCfi:liveCfi,
       progressPage:reader.type==="pdf"?page:null,
       progressPercent:Number(percent.toFixed(2)),
       updatedAt
@@ -2682,7 +2689,8 @@ function saveReadingProgress(reader){
 
   // When signed in, mirror the same position to Supabase for cross-device resume.
   if(!currentUser||!db||!personalLibraryAvailable)return Promise.resolve();
-  const payload={user_id:currentUser.id,book_id:key,shelf_status:percent>=99.9?"read":(existing?.shelf_status||"reading"),progress_page:page,total_pages:totalPages,progress_percent:Number(percent.toFixed(2)),reader_cfi:readerCfi,updated_at:updatedAt};
+  const databaseCfi=liveCfi||existing?.reader_cfi||null;
+  const payload={user_id:currentUser.id,book_id:key,shelf_status:percent>=99.9?"read":(existing?.shelf_status||"reading"),progress_page:page,total_pages:totalPages,progress_percent:Number(percent.toFixed(2)),reader_cfi:databaseCfi,updated_at:updatedAt};
   reader.progressSaveQueue=(reader.progressSaveQueue||Promise.resolve()).catch(()=>{}).then(async()=>{
     const {data,error}=await db.from("user_book_shelves").upsert(payload,{onConflict:"user_id,book_id"}).select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").single();
     if(error){console.warn("Could not save reading progress:",error);return;}
@@ -4560,6 +4568,10 @@ async function changeReaderPage(direction) {
     // EPUB's relocated event supplies the current page within its spine section.
     // Do not overwrite it with a book-wide counter (which breaks chapter navigation).
     if (reader.type === "pdf") reader.page = nextPage;
+    else {
+      const currentCfi=reader.rendition?.location?.start?.cfi;
+      if(currentCfi)reader.readerCfi=currentCfi;
+    }
     updateReaderControls();
     // Persist every manual page turn immediately; EPUB also saves its exact CFI
     // from the relocated event, while PDF stores the numeric page index.
@@ -4581,6 +4593,10 @@ async function closeReader() {
 
   if (document.fullscreenElement === readerView) {
     try { await document.exitFullscreen(); } catch (error) { console.warn("Fullscreen cleanup:", error); }
+  }
+  if (reader?.type === "epub") {
+    const currentCfi=reader.rendition?.location?.start?.cfi;
+    if(currentCfi)reader.readerCfi=currentCfi;
   }
   if (reader) await saveReadingProgress(reader);
   readerView.classList.remove("reader-fullscreen-fallback", "reader-window-minimized");
