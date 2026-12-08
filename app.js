@@ -2665,7 +2665,7 @@ function saveReadingProgress(reader){
   const percent=reader.type==="pdf"?(totalPages?Math.min(100,page/totalPages*100):0):Math.max(0,Math.min(100,Number(reader.progressPercent||0)));
   const updatedAt=new Date().toISOString();
   const liveCfi=reader.type==="epub"
-    ? (reader.readerCfi||reader.rendition?.location?.start?.cfi||null)
+    ? (reader.rendition?.location?.start?.cfi||reader.readerCfi||null)
     : null;
   if(reader.type==="epub"&&liveCfi)reader.readerCfi=liveCfi;
 
@@ -4119,7 +4119,10 @@ async function openReader(book, url) {
       const totalPages = previewEnabled ? Math.min(5, pdf.numPages) : pdf.numPages;
       const dbPositionTime=Date.parse(savedProgress?.updated_at||"")||0;
       const localPositionTime=Date.parse(localProgress?.updatedAt||"")||0;
-      const useLocalPosition=localPositionTime>dbPositionTime;
+      // On the same browser, a local checkpoint is written synchronously
+      // before the matching database request. Prefer it on equal timestamps;
+      // otherwise a stale database row can move the reader backwards.
+      const useLocalPosition=Boolean(localProgress)&&localPositionTime>=dbPositionTime;
       const savedPdfPage=useLocalPosition
         ? Number(localProgress?.progressPage||0)
         : Number(savedProgress?.progress_page||localProgress?.progressPage||0);
@@ -4287,9 +4290,12 @@ async function openReader(book, url) {
       updateReaderFullscreenButton();
       const dbPositionTime=Date.parse(savedProgress?.updated_at||"")||0;
       const localPositionTime=Date.parse(localProgress?.updatedAt||"")||0;
+      // Prefer the browser's latest exact CFI when timestamps match. The
+      // database remains the fallback when it has a genuinely newer position.
+      const useLocalCfi=Boolean(localProgress?.readerCfi)&&localPositionTime>=dbPositionTime;
       const savedCfi=!previewEnabled
-        ? (localPositionTime>dbPositionTime
-          ? localProgress?.readerCfi
+        ? (useLocalCfi
+          ? localProgress.readerCfi
           : (savedProgress?.reader_cfi||localProgress?.readerCfi||null))
         : null;
       const displayWithTimeout = async target => {
