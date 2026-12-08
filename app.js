@@ -4561,6 +4561,9 @@ async function changeReaderPage(direction) {
     // Do not overwrite it with a book-wide counter (which breaks chapter navigation).
     if (reader.type === "pdf") reader.page = nextPage;
     updateReaderControls();
+    // Persist every manual page turn immediately; EPUB also saves its exact CFI
+    // from the relocated event, while PDF stores the numeric page index.
+    void saveReadingProgress(reader);
   } catch (error) {
     console.error("Reader navigation error:", error);
     document.querySelector("#readerStatus").textContent = "გვერდის გახსნა ვერ მოხერხდა.";
