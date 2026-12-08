@@ -400,12 +400,21 @@
         <div id="bookDetails"></div>
       </section>
       <section id="readerInlineView" class="reader-inline-view hidden" aria-live="polite">
-        <div id="readerFullscreenStage" class="reader-fullscreen-stage">
-          <button id="readerBack" class="close reader-back-button" type="button" aria-label="წიგნის დეტალებზე დაბრუნება">← უკან</button>
-          <div class="reader-heading">
+        <header id="readerWindowBar" class="reader-window-bar">
+          <div class="reader-window-heading">
             <div class="eyebrow" id="readerMode">ონლაინ მკითხველი</div>
             <h2 id="readerTitle">წიგნი</h2>
           </div>
+          <div class="reader-window-actions">
+            <button id="readerFullscreen" class="secondary-btn reader-window-button" type="button"
+              aria-label="სრულ ეკრანზე გადასვლა" title="სრულ ეკრანზე">⛶</button>
+            <button id="readerMinimize" class="secondary-btn reader-window-button" type="button"
+              aria-label="კითხვის ფანჯრის ჩაკეცვა" title="ჩაკეცვა">−</button>
+            <button id="readerBack" class="secondary-btn reader-window-button reader-window-close" type="button"
+              aria-label="კითხვის ფანჯრის დახურვა" title="დახურვა">×</button>
+          </div>
+        </header>
+        <div id="readerFullscreenStage" class="reader-fullscreen-stage">
           <div id="readerToolbar" class="reader-toolbar hidden">
             <div class="reader-zoom">
               <span class="reader-toolbar-label">მასშტაბი</span>
@@ -415,7 +424,6 @@
             </div>
             <button id="readerSettingsToggle" class="secondary-btn reader-settings-toggle" type="button"
               aria-expanded="false" aria-controls="readerSettingsPanel">⚙ კითხვის პარამეტრები</button>
-            <button id="readerFullscreen" class="secondary-btn reader-fullscreen-button" type="button">⛶ სრულ ეკრანზე</button>
           </div>
           <section id="readerSettingsPanel" class="reader-settings hidden" aria-label="კითხვის რეჟიმის პარამეტრები">
             <div class="reader-settings-grid">
@@ -471,6 +479,11 @@
           </div>
         </div>
       </section>
+      <button id="readerMinimizedDock" class="reader-minimized-dock hidden" type="button">
+        <span class="reader-minimized-dot" aria-hidden="true"></span>
+        <span>კითხვის ფანჯარა ჩაკეცილია</span>
+        <strong>აღდგენა ↗</strong>
+      </button>
     </section>
 
     <section class="quote-band" id="about">
