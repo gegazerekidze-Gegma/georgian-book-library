@@ -3983,7 +3983,10 @@ async function openBook(id) {
           (previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗") + '</button>'
       : "",
     currentUser && canDownloadBook && (downloadsEnabled || approvedBookDownloadRequest)
-      ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">' +
+      ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '"' +
+          (approvedBookDownloadRequest && latestDownloadRequest?.id
+            ? ' data-request-id="' + escapeHtml(latestDownloadRequest.id) + '"'
+            : "") + '>' +
           (dedicatedPdfDownloadAvailable ? "PDF ვერსიის ჩამოტვირთვა ↓" : "ჩამოტვირთვა ↓") + '</button>'
       : ""
   ].filter(Boolean);
@@ -4079,14 +4082,14 @@ async function openBook(id) {
   document.querySelector("#catalog").scrollIntoView({behavior:"smooth", block:"start"});
 }
 
-async function getBookAccess(bookId, action) {
+async function getBookAccess(bookId, action, downloadRequestId = "") {
   const {data:sessionData, error:sessionError} = await db.auth.getSession();
   if (sessionError) throw new Error("ანგარიშის სესიის შემოწმება ვერ მოხერხდა: " + sessionError.message);
   const accessToken = sessionData?.session?.access_token;
   if (!accessToken) throw new Error("წიგნის გასახსნელად ანგარიშში ხელახლა შესვლა არის საჭირო.");
 
   const {data, error} = await db.functions.invoke("book-access", {
-    body:{bookId, action},
+    body:{bookId, action, requestId:downloadRequestId || null},
     headers:{Authorization:"Bearer " + accessToken}
   });
   if (error) {
@@ -5488,7 +5491,7 @@ async function closeReader() {
   }
 }
 async function handleBookAction(button) {
-  const {id, bookAction} = button.dataset;
+  const {id, bookAction, requestId} = button.dataset;
   const book = books.find(item => String(item.id) === String(id));
   if (!book || !db) return;
   button.disabled = true;
@@ -5499,7 +5502,7 @@ async function handleBookAction(button) {
       window.location.assign("/reader.html?book=" + encodeURIComponent(id));
       return;
     }
-    const url = await getBookAccess(id, bookAction);
+    const url = await getBookAccess(id, bookAction, requestId || "");
     window.location.href = url;
   } catch (error) {
     alert(error.message || "ფაილის გახსნა ვერ მოხერხდა.");
