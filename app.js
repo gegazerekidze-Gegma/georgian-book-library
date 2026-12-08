@@ -3989,27 +3989,23 @@ async function openReader(book, url) {
       const epubBook = window.ePub();
       // Open the bytes directly so archive/OPF errors are caught here, not hidden
       // inside epub.js's background URL loader.
-      let epubOpenTimer;
-      try {
-        await Promise.race([
-          epubBook.open(epubBytes),
+      const waitForEpubStage = (promise, errorMessage) => {
+        let timer;
+        return Promise.race([
+          promise,
           new Promise((_, reject) => {
-            epubOpenTimer = window.setTimeout(() => reject(
-              new Error("EPUB არქივის დამუშავებას ძალიან დიდი დრო დასჭირდა. ფაილის სტრუქტურა გადაამოწმე.")
-            ), 30000);
+            timer = window.setTimeout(() => reject(new Error(errorMessage)), 30000);
           })
-        ]);
-        await Promise.race([
-          epubBook.opened,
-          new Promise((_, reject) => {
-            epubOpenTimer = window.setTimeout(() => reject(
-              new Error("EPUB-ის შიდა რესურსები ვერ მომზადდა. შეიძლება წიგნის CSS ან სურათების ბმული აკლდეს.")
-            ), 30000);
-          })
-        ]);
-      } finally {
-        window.clearTimeout(epubOpenTimer);
-      }
+        ]).finally(() => window.clearTimeout(timer));
+      };
+      await waitForEpubStage(
+        epubBook.open(epubBytes),
+        "EPUB არქივის დამუშავებას ძალიან დიდი დრო დასჭირდა. ფაილის სტრუქტურა გადაამოწმე."
+      );
+      await waitForEpubStage(
+        epubBook.opened,
+        "EPUB-ის შიდა რესურსები ვერ მომზადდა. შეიძლება წიგნის CSS ან სურათების ბმული აკლდეს."
+      );
 
       const rendition = epubBook.renderTo("epubViewer", {
         width:"100%", height:"100%", spread:"none", flow:"paginated",
