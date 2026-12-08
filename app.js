@@ -4013,7 +4013,8 @@ async function openReader(book, url) {
       });
       activeReader={type:"epub",book:epubBook,rendition,page:1,preview:previewEnabled,
         allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
-        readerCfi:null,progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
+        atStart:true,atEnd:false,readerCfi:null,
+        progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
       const epubReaderState = activeReader;
 
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
@@ -4022,9 +4023,13 @@ async function openReader(book, url) {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
         const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
+        // EPUB.js reports displayed.total per spine section, not for the whole book.
+        // Use its book-wide boundary flags so navigation does not stop after chapter one.
+        reader.atStart=Boolean(location?.atStart);
+        reader.atEnd=Boolean(location?.atEnd);
         if(!reader.preview){
-          const displayed=location?.start?.displayed,page=Number(displayed?.page||0),total=Number(displayed?.total||0);
-          if(page>0)reader.page=page;if(total>0)reader.totalPages=total;
+          const displayed=location?.start?.displayed,page=Number(displayed?.page||0);
+          if(page>0)reader.page=page;
           const percentage=Number(location?.start?.percentage);
           if(Number.isFinite(percentage))reader.progressPercent=Math.max(0,Math.min(100,percentage*100));
           updateReaderControls();saveReadingProgress(reader);return;
@@ -4239,13 +4244,20 @@ function updateReaderControls() {
   const previous = document.querySelector("#readerPrev");
   const next = document.querySelector("#readerNext");
   const label = document.querySelector("#readerPageLabel");
-  previous.disabled = activeReader.page <= 1;
   if (activeReader.type === "pdf") {
+    previous.disabled=activeReader.page<=1;
     next.disabled=activeReader.page>=activeReader.totalPages;
-    label.textContent=activeReader.preview?`გვერდი ${activeReader.page} / ${activeReader.totalPages} · გადახედვა`:`გვერდი ${activeReader.page} / ${activeReader.totalPages}`;
+    label.textContent=activeReader.preview?${"გვერდი " + activeReader.page + " / " + activeReader.totalPages + " · გადახედვა"} : "გვერდი " + activeReader.page + " / " + activeReader.totalPages;
   } else {
-    next.disabled=activeReader.preview?activeReader.page>=5:Boolean(activeReader.totalPages&&activeReader.page>=activeReader.totalPages);
-    label.textContent=activeReader.preview?`ეკრანი ${activeReader.page} / 5 · გადახედვა`:activeReader.progressPercent>0?`წაკითხულია ${Math.round(activeReader.progressPercent)}%`:`ეკრანი ${activeReader.page} · სრული წაკითხვა`;
+    // EPUB page/total values are scoped to the current spine section.
+    // Only the book-wide atStart/atEnd flags determine navigation boundaries.
+    previous.disabled=activeReader.preview?activeReader.page<=1:Boolean(activeReader.atStart);
+    next.disabled=activeReader.preview?activeReader.page>=5:Boolean(activeReader.atEnd);
+    label.textContent=activeReader.preview
+      ? "ეკრანი " + activeReader.page + " / 5 · გადახედვა"
+      : activeReader.progressPercent>0
+        ? "წაკითხულია " + Math.round(activeReader.progressPercent) + "%"
+        : "ეკრანი " + activeReader.page + " · სრული წაკითხვა";
   }
   updateReaderZoomControls();
 }
@@ -4255,7 +4267,12 @@ async function changeReaderPage(direction) {
   const reader = activeReader;
   if (direction > 0 && reader.preview && reader.page >= 5) return;
   if (reader.type === "pdf" && direction > 0 && reader.page >= reader.totalPages) return;
-  if (direction < 0 && reader.page <= 1) return;
+  if (direction < 0) {
+    const isAtBookStart = reader.type === "epub" && !reader.preview
+      ? Boolean(reader.atStart)
+      : reader.page <= 1;
+    if (isAtBookStart) return;
+  }
 
   const previous = document.querySelector("#readerPrev");
   const next = document.querySelector("#readerNext");
@@ -4270,7 +4287,9 @@ async function changeReaderPage(direction) {
       else await reader.rendition.prev();
     }
     if (activeReader !== reader) return;
-    reader.page = nextPage;
+    // EPUB's relocated event supplies the current page within its spine section.
+    // Do not overwrite it with a book-wide counter (which breaks chapter navigation).
+    if (reader.type === "pdf") reader.page = nextPage;
     updateReaderControls();
   } catch (error) {
     console.error("Reader navigation error:", error);
