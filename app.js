@@ -5064,7 +5064,25 @@ async function closeReader() {
 
   if (isStandaloneReaderPage) {
     const bookId = reader?.bookId || new URLSearchParams(window.location.search).get("book");
-    window.location.assign(bookId ? "/?book=" + encodeURIComponent(bookId) : "/");
+
+    // The reader is opened from the live library page using same-tab navigation.
+    // Returning through browser history restores the already-open book details
+    // without reloading the homepage and briefly flashing the catalogue.
+    try {
+      const previousUrl = document.referrer ? new URL(document.referrer) : null;
+      const cameFromLibraryPage = previousUrl &&
+        previousUrl.origin === window.location.origin &&
+        previousUrl.pathname !== window.location.pathname;
+      if (cameFromLibraryPage && window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+    } catch (error) {
+      console.warn("Could not restore the previous library page:", error);
+    }
+
+    // Direct links or newly opened tabs have no usable in-site history.
+    window.location.replace(bookId ? "/?book=" + encodeURIComponent(bookId) : "/");
     return;
   }
 
