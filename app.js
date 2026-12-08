@@ -2154,7 +2154,8 @@ async function reviewAdminDownloadRequest(requestId, decision, button) {
       p_decision:decision
     });
     if (error) throw error;
-    if (!data || data.status !== decision) {
+    const reviewedRequest = Array.isArray(data) ? data[0] : data;
+    if (!reviewedRequest || reviewedRequest.status !== decision) {
       throw new Error("მოთხოვნის ახალი სტატუსი ვერ დადასტურდა.");
     }
 
@@ -3922,7 +3923,7 @@ async function openBook(id) {
   const readAction = accessActions.find(action => action.includes('data-book-action="read"')) || "";
   const downloadAction = accessActions.find(action => action.includes('data-book-action="download"')) || "";
   const downloadRequestMarkup = !book.demo && currentUser && !isAdmin &&
-      currentUserAccess.onlineReadingEnabled && readAction &&
+      currentUserAccess.onlineReadingEnabled && downloadsEnabled && readAction &&
       !approvedBookDownloadRequest &&
       !(currentUserAccess.downloadEnabled && book.downloadEnabled)
     ? '<div class="book-download-request">' +
