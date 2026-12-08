@@ -4133,6 +4133,44 @@ function syncEpubReaderLocation(reader, location) {
   return true;
 }
 
+function syncEpubDisplayPageNumber(reader, location) {
+  const start = location?.start;
+  if (!reader || !start) return 0;
+
+  const sectionIndex = Number(start.index);
+  const sectionPage = Math.max(1, Number(start.displayed?.page || 1));
+  const sectionTotal = Math.max(sectionPage, Number(start.displayed?.total || 0));
+  if (!Number.isFinite(sectionIndex) || sectionIndex < 0) return sectionPage;
+
+  // epub.js reports displayed.page relative to the current spine section.
+  // Add the page totals of earlier sections for a continuous whole-book count.
+  reader.epubSectionPageTotals ||= {};
+  reader.epubSectionPageOffsets ||= {};
+
+  const previousIndex = Number(reader.lastEpubSectionIndex);
+  const previousTotal = Number(reader.lastEpubSectionTotal || 0);
+  if (Number.isFinite(previousIndex) && previousIndex >= 0 && previousTotal > 0) {
+    reader.epubSectionPageTotals[previousIndex] = previousTotal;
+  }
+  if (sectionTotal > 0) {
+    reader.epubSectionPageTotals[sectionIndex] = sectionTotal;
+  }
+
+  if (!Number.isFinite(Number(reader.epubSectionPageOffsets[sectionIndex]))) {
+    let offset = 0;
+    for (let index = 0; index < sectionIndex; index += 1) {
+      offset += Math.max(0, Number(reader.epubSectionPageTotals[index] || 0));
+    }
+    reader.epubSectionPageOffsets[sectionIndex] = offset;
+  }
+
+  const offset = Math.max(0, Number(reader.epubSectionPageOffsets[sectionIndex] || 0));
+  reader.globalPageNumber = offset + sectionPage;
+  reader.lastEpubSectionIndex = sectionIndex;
+  reader.lastEpubSectionTotal = sectionTotal;
+  return reader.globalPageNumber;
+}
+
 function waitForStableEpubLocation(reader, rendition, timeoutMs = 4500, quietMs = 320) {
   return new Promise(resolve => {
     let latestLocation = null;
@@ -4410,6 +4448,7 @@ async function openReader(book, url) {
             // including events emitted during a button/page-turn navigation.
             // Saving must not be suppressed by reader.isNavigating.
             syncEpubReaderLocation(reader, location);
+            syncEpubDisplayPageNumber(reader, location);
             void saveReadingProgress(reader);
           }
           return;
@@ -4528,6 +4567,7 @@ async function openReader(book, url) {
       if (activeReader?.rendition === rendition) {
         const settledLocation = restoredLocation || activeReader.lastRelocatedLocation || rendition.location;
         syncEpubReaderLocation(activeReader, settledLocation);
+        syncEpubDisplayPageNumber(activeReader, settledLocation);
         activeReader.isRestoring = false;
         await saveReadingProgress(activeReader);
       }
@@ -4733,17 +4773,10 @@ function updateReaderControls() {
   if (activeReader.type === "pdf") {
     previous.disabled=activeReader.page<=1;
     next.disabled=activeReader.page>=activeReader.totalPages;
-    label.textContent=activeReader.preview ? "გვერდი " + activeReader.page + " / " + activeReader.totalPages + " · გადახედვა" : "გვერდი " + activeReader.page + " / " + activeReader.totalPages;
-  } else {
-    // EPUB page/total values are scoped to the current spine section.
-    // Only the book-wide atStart/atEnd flags determine navigation boundaries.
-    previous.disabled=activeReader.preview?activeReader.page<=1:Boolean(activeReader.atStart);
-    next.disabled=activeReader.preview?activeReader.page>=5:Boolean(activeReader.atEnd);
     label.textContent=activeReader.preview
       ? "ეკრანი " + activeReader.page + " / 5 · გადახედვა"
-      : activeReader.progressPercent>0
-        ? "წაკითხულია " + Math.round(activeReader.progressPercent) + "%"
-        : "ეკრანი " + activeReader.page + " · სრული წაკითხვა";
+      : "გვერდი " + (activeReader.globalPageNumber || activeReader.page || 1) +
+        (activeReader.progressPercent > 0 ? " · " + Math.round(activeReader.progressPercent) + "%" : "");
   }
   updateReaderZoomControls();
 }
@@ -4793,6 +4826,7 @@ async function changeReaderPage(direction) {
     if (activeReader !== reader) return;
     const currentCfi = location?.start?.cfi;
     if (syncEpubReaderLocation(reader, location)) {
+      syncEpubDisplayPageNumber(reader, location);
       // Persist the settled page even if epub.js reuses the same CFI anchor
       // for an intra-page movement or a repagination event.
       await saveReadingProgress(reader);
