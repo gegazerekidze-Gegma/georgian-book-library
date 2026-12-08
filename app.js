@@ -4501,6 +4501,10 @@ async function minimizeReaderWindow() {
     try { await document.exitFullscreen(); }
     catch (error) { console.warn("Could not leave fullscreen before minimizing:", error); }
   }
+  if (activeReader.pendingNavigation?.promise) {
+    try { await activeReader.pendingNavigation.promise; }
+    catch (_) {}
+  }
   await saveReadingProgress(activeReader);
   readerView.classList.remove("reader-fullscreen-fallback");
   readerView.classList.add("reader-window-minimized");
@@ -4592,22 +4596,24 @@ async function changeReaderPage(direction) {
     // relocated event is guaranteed to have updated the actual visible CFI.
     // Register first, then wait for a different, confirmed CFI.
     const fromCfi = reader.readerCfi || reader.lastRelocatedCfi || null;
+    let resolveLocation, rejectLocation;
     const locationPromise = new Promise((resolve, reject) => {
-      pending = {
-        fromCfi,
-        resolve,
-        reject,
-        promise: null,
-        timeoutId: window.setTimeout(() => {
-          if (reader.pendingNavigation === pending) {
-            reader.pendingNavigation = null;
-            reject(new Error("გვერდის ახალი მდებარეობა ვერ დადასტურდა. სცადე ხელახლა."));
-          }
-        }, 8000)
-      };
-      reader.pendingNavigation = pending;
-      pending.promise = locationPromise;
+      resolveLocation = resolve;
+      rejectLocation = reject;
     });
+    pending = {
+      fromCfi,
+      resolve: resolveLocation,
+      reject: rejectLocation,
+      promise: locationPromise,
+      timeoutId: window.setTimeout(() => {
+        if (reader.pendingNavigation === pending) {
+          reader.pendingNavigation = null;
+          rejectLocation(new Error("გვერდის ახალი მდებარეობა ვერ დადასტურდა. სცადე ხელახლა."));
+        }
+      }, 8000)
+    };
+    reader.pendingNavigation = pending;
 
     if (direction > 0) await reader.rendition.next();
     else await reader.rendition.prev();
