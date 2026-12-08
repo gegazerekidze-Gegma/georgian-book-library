@@ -3972,6 +3972,7 @@ async function openBook(id) {
   const approvedDownloadPdfAvailable = approvedBookDownloadRequest && Boolean(book.downloadFilePath);
   const normalBookDownloadAllowed = currentUserAccess.downloadEnabled && (isAdmin || book.downloadEnabled);
   const canDownloadBook = normalBookDownloadAllowed || approvedDownloadPdfAvailable;
+  const dedicatedPdfDownloadAvailable = canDownloadBook && Boolean(book.downloadFilePath);
   const accessActions = [
     currentUser && currentUserAccess.onlineReadingEnabled &&
     onlineReadingEnabled && book.onlineReadingEnabled !== false
@@ -3980,7 +3981,7 @@ async function openBook(id) {
       : "",
     currentUser && canDownloadBook && downloadsEnabled
       ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">' +
-          (approvedDownloadPdfAvailable ? "PDF ვერსიის ჩამოტვირთვა ↓" : "ჩამოტვირთვა ↓") + '</button>'
+          (dedicatedPdfDownloadAvailable ? "PDF ვერსიის ჩამოტვირთვა ↓" : "ჩამოტვირთვა ↓") + '</button>'
       : ""
   ].filter(Boolean);
   const readAction = accessActions.find(action => action.includes('data-book-action="read"')) || "";
