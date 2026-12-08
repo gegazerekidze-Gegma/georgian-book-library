@@ -405,14 +405,39 @@ Deno.serve(async (req) => {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error || "Unknown error");
-    console.error("book-access error:", detail);
+    // Supabase SDK/PostgREST errors are sometimes plain objects rather than
+    // Error instances. String(error) would become "[object Object]" and was
+    // incorrectly interpreted below as a missing Storage object.
+    const errorRecord = error && typeof error === "object"
+      ? error as Record<string, unknown>
+      : null;
+    const detailParts = [
+      error instanceof Error ? error.message : null,
+      errorRecord?.message,
+      errorRecord?.error,
+      errorRecord?.details,
+      errorRecord?.hint,
+    ].filter((value) => typeof value === "string" && value.trim()) as string[];
+    const detail = detailParts.length
+      ? [...new Set(detailParts)].join(" | ")
+      : typeof error === "string" ? error : "Unknown non-Error exception";
+    const diagnostic = {
+      name: error instanceof Error ? error.name : errorRecord?.name ?? null,
+      message: detail,
+      code: errorRecord?.code ?? null,
+      status: errorRecord?.status ?? errorRecord?.statusCode ?? null,
+      details: errorRecord?.details ?? null,
+      hint: errorRecord?.hint ?? null,
+    };
+    console.error("book-access error:", JSON.stringify(diagnostic));
     const lower = detail.toLowerCase();
-    const safeMessage = lower.includes("not found") || lower.includes("object")
-      ? "წიგნის ფაილი ვერ მოიძებნა. შეამოწმე Supabase Storage-ის book-files bucket."
+    const safeMessage = lower.includes("not found") ||
+        lower.includes("object not found") ||
+        lower.includes("no such object")
+      ? "წიგნის ფაილი ვერ მოიძებნა. Supabase Storage-ის book-files bucket-ში მითითებული ფაილი გადაამოწმე."
       : lower.includes("server configuration")
         ? "წიგნის სერვისის კონფიგურაცია ვერ მოიძებნა. შეამოწმე Supabase Edge Function-ის secrets."
-        : "წიგნის გახსნა ვერ მოხერხდა. Supabase-ის book-access ფუნქციის ჟურნალში გადაამოწმე შეცდომა.";
+        : "წიგნის გახსნა ვერ მოხერხდა. Supabase-ის book-access Logs-ში ახლა გამოჩნდება რეალური შეცდომის მიზეზი.";
     return new Response(JSON.stringify({ error: safeMessage }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
