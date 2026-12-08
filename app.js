@@ -3726,7 +3726,9 @@ async function openBook(id) {
       ? `<div class="book-detail-meta-item"><span>გამოცემის თარიღი</span><b>${escapeHtml(book.publishedDate)}</b></div>`
       : (bookDetailVisibility.publishedDate && book.year ? `<div class="book-detail-meta-item"><span>გამოცემის წელი</span><b>${escapeHtml(book.year)}</b></div>` : ""),
     bookDetailVisibility.publisher && book.publisher ? `<div class="book-detail-meta-item"><span>გამომცემლობა</span><b>${escapeHtml(book.publisher)}</b></div>` : "",
-    bookDetailVisibility.pageCount && book.pageCount ? `<div class="book-detail-meta-item"><span>გვერდების რაოდენობა</span><b>${escapeHtml(book.pageCount)}</b></div>` : "",
+    bookDetailVisibility.pageCount
+      ? `<div class="book-detail-meta-item"><span>${book.format === "EPUB" ? "გვერდების რაოდენობა (დაახლ.)" : "გვერდების რაოდენობა"}</span><b>${book.pageCount ? escapeHtml(book.pageCount) : "არ არის მითითებული"}</b></div>`
+      : "",
     bookDetailVisibility.language && book.language ? `<div class="book-detail-meta-item"><span>გამოცემის ენა</span><b>${escapeHtml(book.language)}</b></div>` : "",
     bookDetailVisibility.metadataSource && book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
@@ -4936,19 +4938,19 @@ function updateReaderControls() {
     previous.disabled=activeReader.preview?activeReader.page<=1:Boolean(activeReader.atStart);
     next.disabled=activeReader.preview?activeReader.page>=5:Boolean(activeReader.atEnd);
     label.textContent=activeReader.preview
-      ? "ეკრანი " + activeReader.page + " / 5 · გადახედვა"
-      : "ეკრანი " + Math.max(1,Number(activeReader.page||1))
+      ? "გვერდი " + activeReader.page + " / 5 · გადახედვა"
+      : "გვერდი " + Math.max(1,Number(activeReader.page||1))
         + (activeReader.totalScreens>0 ? " / " + activeReader.totalScreens : "")
         + (activeReader.progressPercent>0 ? " · " + Math.round(activeReader.progressPercent) + "%" : "");
     if (totalBadge) {
       if (activeReader.preview) {
-        totalBadge.textContent = "5 ეკრანი\nგადახედვა";
+        totalBadge.textContent = "5 გვერდი\nგადახედვა";
       } else if (activeReader.totalScreens>0) {
-        totalBadge.textContent = "სულ " + activeReader.totalScreens + " ეკრანი\n" + Math.max(0,activeReader.totalScreens-1) + " გადაფურცვლა";
+        totalBadge.textContent = "სულ " + activeReader.totalScreens + " გვერდი\n" + Math.max(0,activeReader.totalScreens-1) + " გადაფურცვლა";
       } else if (activeReader.totalScreensError) {
         totalBadge.textContent = "სრული რაოდენობა\nვერ დაითვალა";
       } else if (activeReader.totalScreensRunning) {
-        totalBadge.textContent = "სულ ეკრანები ითვლება…\n" + (activeReader.totalScreensProgress || "მზადდება");
+        totalBadge.textContent = "სულ გვერდები ითვლება…\n" + (activeReader.totalScreensProgress || "მზადდება");
       } else {
         totalBadge.textContent = "სრული რაოდენობა\nითვლება…";
       }
@@ -6231,6 +6233,148 @@ async function editBook(id) {
   editPanel.scrollIntoView({behavior:"smooth", block:"start"});
 }
 
+async function detectUploadedBookPageCount(file, extension) {
+  const ext = String(extension || file?.name?.split(".").pop() || "").toLowerCase();
+  if (!(file instanceof File) || !file.size) return null;
+
+  if (ext === "pdf") {
+    if (!window.pdfjsLib) throw new Error("PDF გვერდების დამთვლელი ვერ ჩაიტვირთა.");
+    let pdf = null;
+    try {
+      const data = new Uint8Array(await file.arrayBuffer());
+      pdf = await window.pdfjsLib.getDocument({data}).promise;
+      const pageCount = Number(pdf.numPages || 0);
+      return Number.isSafeInteger(pageCount) && pageCount > 0 ? pageCount : null;
+    } finally {
+      if (pdf) await pdf.destroy().catch(() => {});
+    }
+  }
+
+  if (ext === "epub") {
+    if (typeof window.ePub !== "function") throw new Error("EPUB გვერდების დამთვლელი ვერ ჩაიტვირთა.");
+    let book = null;
+    let host = null;
+    try {
+      const bytes = await file.arrayBuffer();
+      book = window.ePub();
+      let timer;
+      try {
+        await Promise.race([
+          book.open(bytes),
+          new Promise((_, reject) => {
+            timer = window.setTimeout(() => reject(new Error("EPUB-ის მომზადებას ძალიან დიდი დრო დასჭირდა.")), 30000);
+          })
+        ]);
+      } finally {
+        window.clearTimeout(timer);
+      }
+      let openedTimer;
+      try {
+        await Promise.race([
+          book.opened,
+          new Promise((_, reject) => {
+            openedTimer = window.setTimeout(() => reject(new Error("EPUB-ის სტრუქტურის წაკითხვა დროში გაიწელა.")), 30000);
+          })
+        ]);
+      } finally {
+        window.clearTimeout(openedTimer);
+      }
+
+      // EPUB page count is an estimate because reflowable text changes with
+      // screen dimensions and reader preferences. Use a consistent reference viewport.
+      const width = 900;
+      const height = 1000;
+      host = document.createElement("div");
+      host.setAttribute("aria-hidden", "true");
+      Object.assign(host.style, {
+        position:"fixed", left:"-12000px", top:"0",
+        width:width + "px", height:height + "px",
+        overflow:"hidden", visibility:"visible", opacity:"0",
+        pointerEvents:"none", zIndex:"-1"
+      });
+      document.body.appendChild(host);
+      const rendition = book.renderTo(host, {
+        width, height, layout:"reflowable", spread:"none",
+        minSpreadWidth:100000, direction:"ltr", flow:"paginated",
+        resizeOnOrientationChange:false, allowScriptedContent:false
+      });
+      let startedTimer;
+      try {
+        await Promise.race([
+          rendition.started,
+          new Promise((_, reject) => {
+            startedTimer = window.setTimeout(() => reject(new Error("EPUB-ის გვერდების დასათვლელი ფანჯარა ვერ მომზადდა.")), 30000);
+          })
+        ]);
+      } finally {
+        window.clearTimeout(startedTimer);
+      }
+      rendition.spread("none",100000);
+      rendition.settings.spread = "none";
+      rendition.settings.layout = "reflowable";
+      applyReaderPreferences({type:"epub",rendition,zoom:1});
+
+      const sections = (book.spine?.spineItems || [])
+        .filter(section => section?.linear === true && section?.href);
+      if (!sections.length) return null;
+
+      let total = 0;
+      for (const section of sections) {
+        let sectionTimer;
+        try {
+          await Promise.race([
+            rendition.display(section.href),
+            new Promise((_, reject) => {
+              sectionTimer = window.setTimeout(() => reject(new Error("EPUB-ის ერთ-ერთი თავის გვერდები ვერ დაითვალა.")), 20000);
+            })
+          ]);
+        } finally {
+          window.clearTimeout(sectionTimer);
+        }
+        await new Promise(resolve => window.requestAnimationFrame(() =>
+          window.requestAnimationFrame(resolve)
+        ));
+        const location = rendition.currentLocation() || rendition.location;
+        const count = Number(location?.start?.displayed?.total || location?.end?.displayed?.total || 0);
+        if (!Number.isFinite(count) || count < 1) {
+          throw new Error("EPUB-ის ერთ-ერთი თავის გვერდების რაოდენობა ვერ განისაზღვრა.");
+        }
+        total += Math.ceil(count);
+      }
+      return Number.isSafeInteger(total) && total > 0 ? total : null;
+    } finally {
+      try { book?.destroy(); } catch (error) { console.warn("EPUB count cleanup:",error); }
+      host?.remove();
+    }
+  }
+
+  return null;
+}
+
+async function persistDetectedBookPageCount(bookId, count) {
+  const key = String(bookId || "");
+  const pageCount = Number(count);
+  const book = books.find(item => String(item.id) === key);
+  if (!isAdmin || !db || !pageCountColumnAvailable || !book || book.pageCount ||
+      !Number.isSafeInteger(pageCount) || pageCount < 1) return false;
+  try {
+    const {data,error} = await db.from("books")
+      .update({page_count:pageCount})
+      .eq("id",key)
+      .is("page_count",null)
+      .select("id,page_count")
+      .maybeSingle();
+    if (error) throw error;
+    if (data?.page_count) {
+      book.pageCount = data.page_count;
+      return true;
+    }
+  } catch (error) {
+    console.warn("Detected book page count could not be saved:",error);
+  }
+  return false;
+}
+
 async function saveBookEdits(event) {
   event.preventDefault();
   if (!isAdmin || !adminUser || !db) {
@@ -6249,7 +6393,7 @@ async function saveBookEdits(event) {
   const genre = String(fd.get("genre") || "სხვა");
   const year = String(fd.get("year") || "").trim();
   const pageCountInput = String(fd.get("pageCount") || "").trim();
-  const pageCount = pageCountInput ? Number(pageCountInput) : null;
+  let detectedPageCount = pageCountInput ? Number(pageCountInput) : null;
   const seriesName = String(fd.get("seriesName") || "").trim();
   const seriesNumberInput = String(fd.get("seriesNumber") || "").trim();
   const seriesNumber = seriesNumberInput ? Number(seriesNumberInput) : null;
@@ -6317,6 +6461,14 @@ async function saveBookEdits(event) {
   let databaseSaved = false;
 
   try {
+    if (newFile instanceof File && newFile.size && !pageCountInput && pageCountColumnAvailable) {
+      submit.textContent = "გვერდები ითვლება...";
+      try {
+        detectedPageCount = await detectUploadedBookPageCount(newFile,fileExt);
+      } catch (countError) {
+        console.warn("Could not detect replacement book page count:",countError);
+      }
+    }
     if (newFile instanceof File && newFile.size) {
       newFilePath = `books/${id}/${Date.now()}-${crypto.randomUUID()}.${fileExt}`;
       const {error} = await db.storage.from("book-files").upload(newFilePath, newFile, {
@@ -6346,7 +6498,7 @@ async function saveBookEdits(event) {
       download_enabled: allowDownload,
       updated_at: new Date().toISOString()
     };
-    if (pageCountColumnAvailable) changes.page_count = pageCount;
+    if (pageCountColumnAvailable) changes.page_count = detectedPageCount;
     if (bookSeriesColumnsAvailable) {
       changes.series_name = seriesName || null;
       changes.series_number = seriesNumber;
@@ -6456,7 +6608,7 @@ async function uploadBook(event) {
   const author = String(fd.get("author") || "").trim();
   const year = String(fd.get("year") || "").trim();
   const pageCountInput = String(fd.get("pageCount") || "").trim();
-  const pageCount = pageCountInput ? Number(pageCountInput) : null;
+  let pageCount = pageCountInput ? Number(pageCountInput) : null;
   const seriesName = String(fd.get("seriesName") || "").trim();
   const seriesNumberInput = String(fd.get("seriesNumber") || "").trim();
   const seriesNumber = seriesNumberInput ? Number(seriesNumberInput) : null;
@@ -6503,6 +6655,15 @@ async function uploadBook(event) {
   let coverPath = null;
 
   try {
+    if (!pageCountInput && pageCountColumnAvailable) {
+      submit.textContent = "გვერდები ითვლება...";
+      try {
+        pageCount = await detectUploadedBookPageCount(file,ext);
+      } catch (countError) {
+        console.warn("Could not detect uploaded book page count:",countError);
+      }
+    }
+    submit.textContent = "იტვირთება...";
     const uploadFile = await db.storage.from("book-files").upload(filePath, file, {
       contentType: ext === "pdf" ? "application/pdf" : "application/epub+zip",
       upsert:false
@@ -6553,7 +6714,10 @@ async function uploadBook(event) {
     if (metadataResults) metadataResults.innerHTML = "";
     setMetadataLookupStatus("");
     await loadBooks();
-    setNotice(document.querySelector("#uploadNotice"), "წიგნი წარმატებით შეინახა ბიბლიოთეკაში.");
+    setNotice(document.querySelector("#uploadNotice"),
+      pageCount
+        ? `წიგნი წარმატებით დაემატა. გვერდების რაოდენობა: ${pageCount}${ext === "epub" ? " (დაახლოებით, სტანდარტული ეკრანისთვის)" : ""}.`
+        : "წიგნი წარმატებით დაემატა. გვერდების რაოდენობა ავტომატურად ვერ განისაზღვრა; შეგიძლია მიუთითო ადმინისტრირებიდან.");
     showAdminTab("manage");
   } catch (error) {
     console.error(error);
