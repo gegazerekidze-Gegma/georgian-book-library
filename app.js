@@ -4353,14 +4353,15 @@ async function openReader(book, url) {
           if(Number.isFinite(percentage))reader.progressPercent=Math.max(0,Math.min(100,percentage*100));
           updateReaderControls();
           if (!reader.isRestoring && !reader.isNavigating) {
-            void waitForReaderAnimationFrames(2).then(() => {
+            window.clearTimeout(reader.epubSaveTimer);
+            reader.epubSaveTimer = window.setTimeout(() => {
               if (activeReader !== reader || reader.isRestoring || reader.isNavigating) return;
               const settledLocation = getVisibleEpubLocation(rendition) || reader.lastRelocatedLocation;
               if (syncEpubReaderLocation(reader, settledLocation)) {
                 updateReaderControls();
                 void saveReadingProgress(reader);
               }
-            });
+            }, 380);
           }
           return;
         }
@@ -4631,10 +4632,15 @@ async function minimizeReaderWindow() {
     catch (error) { console.warn("Could not leave fullscreen before minimizing:", error); }
   }
   if (activeReader.type === "epub") {
-    const pendingLocation = activeReader.pendingLocationPromise
-      ? await activeReader.pendingLocationPromise
-      : await waitForStableEpubLocation(activeReader, activeReader.rendition, 1800, 320);
-    syncEpubReaderLocation(activeReader, pendingLocation);
+    if (activeReader.pendingLocationPromise) {
+      syncEpubReaderLocation(activeReader, await activeReader.pendingLocationPromise);
+    } else {
+      if (activeReader.epubSaveTimer) {
+        window.clearTimeout(activeReader.epubSaveTimer);
+        await new Promise(resolve => window.setTimeout(resolve, 400));
+      }
+      syncEpubReaderLocation(activeReader, getVisibleEpubLocation(activeReader.rendition));
+    }
   }
   await saveReadingProgress(activeReader);
   readerView.classList.remove("reader-fullscreen-fallback");
@@ -4762,10 +4768,15 @@ async function closeReader() {
     try { await document.exitFullscreen(); } catch (error) { console.warn("Fullscreen cleanup:", error); }
   }
   if (reader?.type === "epub") {
-    const pendingLocation = reader.pendingLocationPromise
-      ? await reader.pendingLocationPromise
-      : await waitForStableEpubLocation(reader, reader.rendition, 1800, 320);
-    syncEpubReaderLocation(reader, pendingLocation);
+    if (reader.pendingLocationPromise) {
+      syncEpubReaderLocation(reader, await reader.pendingLocationPromise);
+    } else {
+      if (reader.epubSaveTimer) {
+        window.clearTimeout(reader.epubSaveTimer);
+        await new Promise(resolve => window.setTimeout(resolve, 400));
+      }
+      syncEpubReaderLocation(reader, getVisibleEpubLocation(reader.rendition));
+    }
   }
   if (reader) await saveReadingProgress(reader);
   readerView.classList.remove("reader-fullscreen-fallback", "reader-window-minimized");
