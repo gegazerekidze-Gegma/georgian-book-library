@@ -52,7 +52,12 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { bookId, action } = await req.json();
+    const { bookId, action, requestId } = await req.json();
+    if (requestId != null && (typeof requestId !== "string" || !/^[0-9a-f-]{36}$/i.test(requestId))) {
+      return new Response(JSON.stringify({ error: "Invalid download request ID" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
+    }
     if (typeof bookId !== "string" || !/^[0-9a-f-]{36}$/i.test(bookId)) {
       return new Response(JSON.stringify({ error: "Invalid book ID" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -206,16 +211,31 @@ Deno.serve(async (req) => {
 
     let approvedBookDownloadRequest = false;
     if (action === "download" && !requesterIsAdmin) {
-      const { data: approvedRequest, error: requestError } = await admin.from("download_requests")
-        .select("id")
+      // Match the exact request ID sent by the signed-in user's book page,
+      // while still checking ownership, book ID and approved status server-side.
+      // When no ID is supplied (e.g. a normal download entitlement), inspect
+      // the user's latest request for this book.
+      let requestQuery = admin.from("download_requests")
+        .select("id,status")
         .eq("user_id", requesterId)
-        .eq("book_id", bookId)
-        .eq("status", "approved")
-        .order("reviewed_at", { ascending: false })
+        .eq("book_id", bookId);
+      if (requestId) {
+        requestQuery = requestQuery.eq("id", requestId);
+      } else {
+        requestQuery = requestQuery.order("created_at", { ascending: false });
+      }
+      const { data: matchingRequest, error: requestError } = await requestQuery
         .limit(1)
         .maybeSingle();
       if (requestError && !isMissingDownloadRequestsTable(requestError)) throw requestError;
-      approvedBookDownloadRequest = Boolean(approvedRequest);
+      approvedBookDownloadRequest = matchingRequest?.status === "approved";
+      if (requestId && !approvedBookDownloadRequest) {
+        return new Response(JSON.stringify({
+          error: "ამ წიგნის ჩამოტვირთვის მოთხოვნა დამტკიცებულად ვერ დადასტურდა. განაახლე წიგნის გვერდი და გადაამოწმე მოთხოვნის სტატუსი.",
+        }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+        });
+      }
     }
 
     if (action === "read" && requesterAccess?.online_reading_enabled !== true) {
