@@ -58,7 +58,7 @@ let previewSettingAvailable = true;
 let siteSettingsLoaded = false;
 let activeReader = null;
 const DEFAULT_READER_PREFERENCES = Object.freeze({
-  theme: "light",
+  theme: "dark",
   fontFamily: "georgia",
   fontSize: 110,
   lineSpacing: "1.7",
@@ -3790,7 +3790,7 @@ function updateReaderSettingsHint(format = activeReader?.type?.toUpperCase()) {
     : "პარამეტრები ავტომატურად ინახება ამ ანგარიშისთვის ამ ბრაუზერში.";
 }
 
-function applyReaderPreferences(reader = activeReader) {
+function applyReaderPreferences(reader = activeReader, options = {}) {
   const pdfReader = document.querySelector("#pdfReader");
   const epubReader = document.querySelector("#epubReader");
   const epubViewer = document.querySelector("#epubViewer");
@@ -3799,35 +3799,74 @@ function applyReaderPreferences(reader = activeReader) {
     light: {page:"#ffffff", text:"#252525", link:"#365f91", frame:"#e9ebef"},
     sepia: {page:"#f3ead7", text:"#44372a", link:"#805c35", frame:"#e5d7bd"}
   };
-  const palette = palettes[readerPreferences.theme] || palettes.light;
-
-  if (pdfReader) pdfReader.style.backgroundColor = palette.frame;
-  if (epubReader) epubReader.style.backgroundColor = palette.page;
-  if (epubViewer) epubViewer.style.backgroundColor = palette.page;
-
-  if (!reader || reader.type !== "epub" || !reader.rendition?.themes) return;
-
+  const palette = palettes[readerPreferences.theme] || palettes.dark;
   const fonts = {
     georgia: "Georgia, 'Times New Roman', serif",
     arial: "Arial, Helvetica, sans-serif",
     palatino: "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
     system: "system-ui, -apple-system, 'Segoe UI', sans-serif"
   };
-  const themes = reader.rendition.themes;
-  const scaledFontSize = Math.round(readerPreferences.fontSize * (reader.zoom || 1));
+  const fontFamily = fonts[readerPreferences.fontFamily] || fonts.georgia;
+  const scaledFontSize = Math.round(readerPreferences.fontSize * (reader?.zoom || 1));
+  const spacing = readerPreferences.lineSpacing;
+  const width = readerPreferences.contentWidth;
+
+  if (pdfReader) pdfReader.style.backgroundColor = palette.frame;
+  if (epubReader) {
+    epubReader.style.backgroundColor = palette.page;
+    epubReader.style.color = palette.text;
+  }
+  if (epubViewer) epubViewer.style.backgroundColor = palette.page;
+
+  if (!reader || reader.type !== "epub" || !reader.rendition?.themes) return;
 
   try {
-    themes.fontSize(scaledFontSize + "%");
-    themes.override("background-color", palette.page, "html, body", true);
-    themes.override("color", palette.text, "*", true);
-    themes.override("font-family", fonts[readerPreferences.fontFamily] || fonts.georgia, "*", true);
-    themes.override("line-height", readerPreferences.lineSpacing, "*", true);
-    themes.override("max-width", readerPreferences.contentWidth, "body", true);
-    themes.override("margin-left", "auto", "body", true);
-    themes.override("margin-right", "auto", "body", true);
-    themes.override("box-sizing", "border-box", "body", true);
-    themes.override("color", palette.link, "a", true);
-    reader.rendition.resize();
+    const themes = reader.rendition.themes;
+    // Inject a real EPUB stylesheet so the book's own CSS cannot keep a white page.
+    // The rules are also applied to every newly rendered chapter by epub.js.
+    themes.register("gega-reader-preferences", {
+      "html, body": {
+        "background-color": palette.page + " !important",
+        "color": palette.text + " !important"
+      },
+      "body, body *": {
+        "background-color": "transparent !important",
+        "color": palette.text + " !important",
+        "font-family": fontFamily + " !important",
+        "line-height": spacing + " !important"
+      },
+      "body a, body a *": {
+        "color": palette.link + " !important"
+      },
+      "body": {
+        "max-width": width + " !important",
+        "margin-left": "auto !important",
+        "margin-right": "auto !important",
+        "box-sizing": "border-box !important"
+      }
+    });
+    themes.select("gega-reader-preferences");
+
+    // Set the iframe's root and body inline as a fallback for EPUB styles with
+    // unusually specific selectors or their own explicit page backgrounds.
+    const contents = reader.rendition.getContents() || [];
+    contents.forEach(content => {
+      const doc = content?.document;
+      [doc?.documentElement, doc?.body].filter(Boolean).forEach(element => {
+        element.style.setProperty("background-color", palette.page, "important");
+        element.style.setProperty("color", palette.text, "important");
+      });
+    });
+
+    themes.override("font-size", scaledFontSize + "%", true);
+    themes.override("font-family", fontFamily, true);
+    themes.override("line-height", spacing, true);
+    themes.override("max-width", width, true);
+    themes.override("margin-left", "auto", true);
+    themes.override("margin-right", "auto", true);
+    themes.override("box-sizing", "border-box", true);
+
+    if (options.resize !== false) reader.rendition.resize();
   } catch (error) {
     console.warn("Could not apply EPUB reading preferences:", error);
   }
@@ -3951,6 +3990,11 @@ async function openReader(book, url) {
       activeReader={type:"epub",book:epubBook,rendition,page:1,preview:previewEnabled,
         allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
         readerCfi:null,progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
+
+      // Reapply reader appearance whenever epub.js renders another chapter/page.
+      rendition.on("rendered", () => {
+        if (activeReader === reader) applyReaderPreferences(reader, {resize:false});
+      });
 
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
       // including keyboard/swipe navigation, and stop after the first five views.
