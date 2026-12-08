@@ -3816,12 +3816,34 @@ function updateReaderSettingsHint(format = activeReader?.type?.toUpperCase()) {
     : "პარამეტრები ავტომატურად ინახება ამ ანგარიშისთვის ამ ბრაუზერში.";
 }
 
+function applyReaderTextContrast(reader = activeReader) {
+  if (!reader || reader.type !== "epub" || !reader.rendition) return;
+  const textColor = readerPreferences.theme === "dark"
+    ? "#ffffff"
+    : readerPreferences.theme === "sepia" ? "#44372a" : "#252525";
+  try {
+    const contents = reader.rendition.getContents() || [];
+    contents.forEach(content => {
+      const body = content?.document?.body;
+      if (!body) return;
+      // Apply color inline with !important to override EPUB files that hard-code
+      // black text on individual paragraphs, headings, spans or list items.
+      body.style.setProperty("color", textColor, "important");
+      body.querySelectorAll("*:not(style):not(script)").forEach(element => {
+        element.style.setProperty("color", textColor, "important");
+      });
+    });
+  } catch (error) {
+    console.warn("Could not enforce EPUB text contrast:", error);
+  }
+}
+
 function applyReaderPreferences(reader = activeReader) {
   const pdfReader = document.querySelector("#pdfReader");
   const epubReader = document.querySelector("#epubReader");
   const epubViewer = document.querySelector("#epubViewer");
   const palettes = {
-    dark: {page:"#20232a", text:"#e9e5dc", link:"#c6d69a", frame:"#292c34"},
+    dark: {page:"#20232a", text:"#ffffff", link:"#ffffff", frame:"#292c34"},
     light: {page:"#ffffff", text:"#252525", link:"#365f91", frame:"#e9ebef"},
     sepia: {page:"#f3ead7", text:"#44372a", link:"#805c35", frame:"#e5d7bd"}
   };
@@ -3893,6 +3915,7 @@ function applyReaderPreferences(reader = activeReader) {
       body.style.setProperty("margin-left", "auto", "important");
       body.style.setProperty("margin-right", "auto", "important");
     });
+    applyReaderTextContrast(reader);
   } catch (error) {
     console.warn("Could not apply EPUB reader preferences:", error);
   }
@@ -4088,6 +4111,8 @@ async function openReader(book, url) {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
         const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
+        // Reapply text contrast whenever EPUB.js replaces the visible chapter.
+        applyReaderTextContrast(reader);
         // EPUB.js reports displayed.total per spine section, not for the whole book.
         // Use its book-wide boundary flags so navigation does not stop after chapter one.
         reader.atStart=Boolean(location?.atStart);
