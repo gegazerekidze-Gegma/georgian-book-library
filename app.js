@@ -4120,8 +4120,9 @@ async function openReader(book, url) {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
         const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
-        // Reapply text and layout preferences whenever EPUB.js replaces the visible chapter.
-        applyReaderPreferences(reader);
+        // EPUB.js Themes reapplies the selected typography and width rules to each new chapter.
+        // Re-enforce the chosen text color without changing the pagination layout here.
+        applyReaderTextContrast(reader);
         // EPUB.js reports displayed.total per spine section, not for the whole book.
         // Use its book-wide boundary flags so navigation does not stop after chapter one.
         reader.atStart=Boolean(location?.atStart);
