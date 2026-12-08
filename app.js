@@ -4084,39 +4084,39 @@ function syncEpubReaderLocation(reader, location) {
   return true;
 }
 
-function waitForReaderAnimationFrames(count = 2) {
+function waitForStableEpubLocation(reader, rendition, timeoutMs = 4500, quietMs = 320) {
   return new Promise(resolve => {
-    const step = remaining => {
-      if (remaining <= 0) {
-        resolve();
-        return;
-      }
-      window.requestAnimationFrame(() => step(remaining - 1));
-    };
-    step(Math.max(1, count));
-  });
-}
+    let latestLocation = null;
+    let quietTimer = null;
+    let finished = false;
 
-function waitForInitialEpubLocation(reader, rendition, timeoutMs = 3000) {
-  if (reader?.lastRelocatedLocation?.start?.cfi) {
-    return Promise.resolve(reader.lastRelocatedLocation);
-  }
-  return new Promise(resolve => {
-    let settled = false;
-    const finish = location => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
+    const cleanup = () => {
+      window.clearTimeout(quietTimer);
+      window.clearTimeout(timeoutTimer);
       rendition.off("relocated", onRelocated);
-      resolve(location || rendition.location || null);
     };
-    const onRelocated = location => finish(location);
-    const timer = window.setTimeout(() => finish(rendition.location), timeoutMs);
+
+    const finish = location => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      const fallback = getVisibleEpubLocation(rendition) ||
+        rendition?.location || reader?.lastRelocatedLocation || null;
+      resolve(location || latestLocation || fallback);
+    };
+
+    const onRelocated = location => {
+      if (!location?.start?.cfi) return;
+      latestLocation = location;
+      window.clearTimeout(quietTimer);
+      quietTimer = window.setTimeout(() => finish(latestLocation), quietMs);
+    };
+
+    const timeoutTimer = window.setTimeout(
+      () => finish(latestLocation),
+      timeoutMs
+    );
     rendition.on("relocated", onRelocated);
-    // The event may have arrived between the initial check and subscription.
-    if (reader?.lastRelocatedLocation?.start?.cfi) {
-      finish(reader.lastRelocatedLocation);
-    }
   });
 }
 
@@ -4425,10 +4425,11 @@ async function openReader(book, url) {
         }
       };
       try {
+        const restoreLocationPromise = waitForStableEpubLocation(activeReader, rendition, 5000, 380);
         await displayWithTimeout(savedCfi || undefined);
+        let restoredLocation = await restoreLocationPromise;
 
         if (savedCfi) {
-          const restoredLocation = await waitForInitialEpubLocation(activeReader, rendition);
           // Restore exactly to the selected CFI. Do not issue an extra
           // next()/prev() based on percentages: EPUB percentage rounding and
           // chapter-local pagination can otherwise move several pages away.
@@ -4447,7 +4448,10 @@ async function openReader(book, url) {
       } catch (resumeError) {
         if (!savedCfi) throw resumeError;
         console.warn("Saved EPUB position could not be restored; opening from the beginning:", resumeError);
+        const firstLocationPromise = waitForStableEpubLocation(activeReader, rendition, 5000, 380);
         await displayWithTimeout();
+        const firstLocation = await firstLocationPromise;
+        syncEpubReaderLocation(activeReader, firstLocation);
       }
       // If a saved CFI points to an empty/mismatched section, retry from the start.
       let visibleContents = rendition.getContents() || [];
@@ -4463,7 +4467,6 @@ async function openReader(book, url) {
         throw new Error("EPUB ფაილის შიდა თავები ვერ ჩაიტვირთა. გადაამოწმე, რომ ფაილი ვალიდური EPUB-ია.");
       }
       if (activeReader?.rendition === rendition) {
-        await waitForReaderAnimationFrames(2);
         const settledLocation = getVisibleEpubLocation(rendition) || activeReader.lastRelocatedLocation;
         syncEpubReaderLocation(activeReader, settledLocation);
         activeReader.isRestoring = false;
@@ -4628,8 +4631,10 @@ async function minimizeReaderWindow() {
     catch (error) { console.warn("Could not leave fullscreen before minimizing:", error); }
   }
   if (activeReader.type === "epub") {
-    await waitForReaderAnimationFrames(2);
-    syncEpubReaderLocation(activeReader, getVisibleEpubLocation(activeReader.rendition));
+    const pendingLocation = activeReader.pendingLocationPromise
+      ? await activeReader.pendingLocationPromise
+      : await waitForStableEpubLocation(activeReader, activeReader.rendition, 1800, 320);
+    syncEpubReaderLocation(activeReader, pendingLocation);
   }
   await saveReadingProgress(activeReader);
   readerView.classList.remove("reader-fullscreen-fallback");
@@ -4720,23 +4725,18 @@ async function changeReaderPage(direction) {
     // Let epub.js perform the turn normally. Do not block navigation waiting
     // for a CFI event: some valid page turns do not emit a distinct start CFI.
     const previousCfi = reader.readerCfi || reader.lastRelocatedCfi || null;
+    const stableLocationPromise = waitForStableEpubLocation(reader, reader.rendition, 3000, 320);
+    reader.pendingLocationPromise = stableLocationPromise;
     if (direction > 0) await reader.rendition.next();
     else await reader.rendition.prev();
 
     if (activeReader !== reader) return;
 
-    // epub.js publishes its relocated position on the following animation
-    // frame. Read the latest location after two frames, without turning a
-    // missing/unchanged event into a user-facing navigation error.
-    await new Promise(resolve => window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(resolve)
-    ));
+    const location = await stableLocationPromise;
     if (activeReader !== reader) return;
-
-    const location = getVisibleEpubLocation(reader.rendition) || reader.lastRelocatedLocation || null;
     const currentCfi = location?.start?.cfi;
     if (syncEpubReaderLocation(reader, location)) {
-      // Persist only the final viewport after epub.js has completed the turn.
+      // Persist only after epub.js has stopped emitting location changes.
       if (currentCfi !== previousCfi) await saveReadingProgress(reader);
     }
     updateReaderControls();
@@ -4747,6 +4747,7 @@ async function changeReaderPage(direction) {
     status.classList.remove("hidden");
   } finally {
     reader.isNavigating = false;
+    reader.pendingLocationPromise = null;
     if (activeReader === reader) updateReaderControls();
   }
 }
@@ -4761,8 +4762,10 @@ async function closeReader() {
     try { await document.exitFullscreen(); } catch (error) { console.warn("Fullscreen cleanup:", error); }
   }
   if (reader?.type === "epub") {
-    await waitForReaderAnimationFrames(2);
-    syncEpubReaderLocation(reader, getVisibleEpubLocation(reader.rendition));
+    const pendingLocation = reader.pendingLocationPromise
+      ? await reader.pendingLocationPromise
+      : await waitForStableEpubLocation(reader, reader.rendition, 1800, 320);
+    syncEpubReaderLocation(reader, pendingLocation);
   }
   if (reader) await saveReadingProgress(reader);
   readerView.classList.remove("reader-fullscreen-fallback", "reader-window-minimized");
