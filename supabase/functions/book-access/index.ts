@@ -23,6 +23,12 @@ function isMissingMaintenanceColumn(error: { code?: string; message?: string; de
       (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
 }
 
+function isMissingDownloadRequestsTable(error: { code?: string; message?: string; details?: string }) {
+  const message = String(error?.message || "").toLowerCase();
+  return (error?.code === "42P01" || error?.code === "PGRST205") &&
+    (message.includes("download_requests") || message.includes("relation"));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -154,6 +160,21 @@ Deno.serve(async (req) => {
       });
     }
 
+    let approvedBookDownloadRequest = false;
+    if (action === "download" && !requesterIsAdmin &&
+        (requesterAccess?.download_enabled !== true || book.download_enabled !== true)) {
+      const { data: approvedRequest, error: requestError } = await admin.from("download_requests")
+        .select("id")
+        .eq("user_id", requesterId)
+        .eq("book_id", bookId)
+        .eq("status", "approved")
+        .order("reviewed_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (requestError && !isMissingDownloadRequestsTable(requestError)) throw requestError;
+      approvedBookDownloadRequest = Boolean(approvedRequest);
+    }
+
     if (action === "read" && requesterAccess?.online_reading_enabled !== true) {
       return new Response(JSON.stringify({ error: "Your account does not have online reading permission" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -165,13 +186,15 @@ Deno.serve(async (req) => {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
-    if (action === "download" && requesterAccess?.download_enabled !== true) {
+    if (action === "download" &&
+        requesterAccess?.download_enabled !== true && !approvedBookDownloadRequest) {
       return new Response(JSON.stringify({ error: "Your account does not have download permission" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
     if (action === "download" &&
-        (!settings?.downloads_enabled || (!requesterIsAdmin && !book.download_enabled))) {
+        (!settings?.downloads_enabled ||
+          (!requesterIsAdmin && !book.download_enabled && !approvedBookDownloadRequest))) {
       return new Response(JSON.stringify({ error: "Downloads are disabled" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
