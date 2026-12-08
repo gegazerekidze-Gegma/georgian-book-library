@@ -252,7 +252,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    let accessPath = action === "download" && approvedBookDownloadRequest && book.download_file_path
+    // Once the requester's permission checks above have passed, prefer the
+    // dedicated downloadable PDF whenever the book has one. This applies to
+    // both per-book approved requests and regular user-level download access.
+    let accessPath = action === "download" && book.download_file_path
       ? book.download_file_path
       : book.file_path;
     // When preview mode is on, create a real five-page PDF derivative on the server.
