@@ -3860,23 +3860,38 @@ function applyReaderFontScale(reader = activeReader) {
   const selectedSize = Number(readerPreferences.fontSize) || baseSize;
   const toolbarZoom = Number(reader.zoom) || 1;
   const scale = Math.max(0.6, Math.min(2.4, (selectedSize / baseSize) * toolbarZoom));
+  const textBlockSelector = "p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th,dt,dd,pre,figcaption";
 
   try {
     const contents = reader.rendition.getContents() || [];
     contents.forEach(content => {
       const body = content?.document?.body;
       if (!body) return;
-      // Magnify the already-laid-out page as one fixed surface. Transform does not
-      // change font metrics, column widths, line wrapping or EPUB page boundaries.
-      if (typeof content.scaler === "function") {
-        content.scaler(scale, 0, 0);
-      } else {
-        body.style.setProperty("transform-origin", "top left", "important");
-        body.style.setProperty("transform", "scale(" + scale + ")", "important");
-      }
+
+      // Remove the old whole-page transform. Only text-bearing blocks are
+      // visually magnified; their original layout boxes stay the same size.
+      body.style.removeProperty("transform");
+      body.style.removeProperty("transform-origin");
+      const blocks = Array.from(body.querySelectorAll(textBlockSelector)).filter(element => {
+        if (!element.textContent?.trim()) return false;
+        // Avoid scaling both an item and its nested paragraph/heading twice.
+        return !element.querySelector(textBlockSelector);
+      });
+
+      blocks.forEach(element => {
+        if (Math.abs(scale - 1) < 0.001) {
+          element.style.removeProperty("transform");
+          element.style.removeProperty("transform-origin");
+          return;
+        }
+        element.style.setProperty("transform-origin", "left top", "important");
+        element.style.setProperty("transform", "scale(" + scale + ")", "important");
+        element.style.setProperty("position", "relative", "important");
+        element.style.setProperty("z-index", "1", "important");
+      });
     });
   } catch (error) {
-    console.warn("Could not scale the current EPUB page:", error);
+    console.warn("Could not magnify EPUB text blocks:", error);
   }
 }
 
@@ -4169,6 +4184,7 @@ async function openReader(book, url) {
       const rendition = epubBook.renderTo("epubViewer", {
         width:epubViewportWidth,
         height:epubViewportHeight,
+        layout:"reflowable",
         spread:"none",
         minSpreadWidth:100000,
         flow:"paginated",
@@ -4183,6 +4199,8 @@ async function openReader(book, url) {
         "EPUB მკითხველის განლაგება ვერ მომზადდა."
       );
       rendition.spread("none",100000);
+      rendition.settings.spread="none";
+      rendition.settings.layout="reflowable";
       activeReader={type:"epub",book:epubBook,rendition,page:1,preview:previewEnabled,
         allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
         atStart:true,atEnd:false,readerCfi:null,
