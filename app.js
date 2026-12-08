@@ -4053,54 +4053,85 @@ function handleReaderPreferenceChange(control) {
   updateReaderSettingsHint();
 }
 
-function waitForInitialEpubLocation(reader, rendition, timeoutMs = 3000) {
-  if (reader?.lastRelocatedLocation?.start?.cfi) {
-    return Promise.resolve(reader.lastRelocatedLocation);
-  }
+function waitForStableEpubLocation(reader, rendition, afterCfi = null, timeoutMs = 3500, quietMs = 180) {
   return new Promise(resolve => {
-    let settled = false;
-    const finish = location => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
+    let latest = null;
+    let quietTimer = null;
+    let finished = false;
+    const cleanup = () => {
+      window.clearTimeout(quietTimer);
+      window.clearTimeout(timeoutTimer);
       rendition.off("relocated", onRelocated);
-      resolve(location || rendition.location || null);
     };
-    const onRelocated = location => finish(location);
-    const timer = window.setTimeout(() => finish(rendition.location), timeoutMs);
+    const finish = location => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      resolve(location || rendition.location || reader?.lastRelocatedLocation || null);
+    };
+    const onRelocated = location => {
+      const cfi = location?.start?.cfi;
+      if (!cfi || (afterCfi && cfi === afterCfi)) return;
+      latest = location;
+      window.clearTimeout(quietTimer);
+      quietTimer = window.setTimeout(() => finish(latest), quietMs);
+    };
+    const timeoutTimer = window.setTimeout(
+      () => finish(latest || rendition.location || reader?.lastRelocatedLocation),
+      timeoutMs
+    );
     rendition.on("relocated", onRelocated);
-    // The event may have arrived between the initial check and subscription.
-    if (reader?.lastRelocatedLocation?.start?.cfi) {
-      finish(reader.lastRelocatedLocation);
+    if (!afterCfi && reader?.lastRelocatedLocation?.start?.cfi) {
+      latest = reader.lastRelocatedLocation;
+      quietTimer = window.setTimeout(() => finish(latest), quietMs);
     }
   });
 }
 
-function waitForEpubLocationChange(rendition, fromCfi, action, timeoutMs = 8000) {
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      rendition.off("relocated", onRelocated);
-    };
-    const finish = (error, location) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      if (error) reject(error);
-      else resolve(location);
-    };
-    const onRelocated = location => {
-      const cfi = location?.start?.cfi;
-      if (cfi && cfi !== fromCfi) finish(null, location);
-    };
-    const timer = window.setTimeout(() => {
-      finish(new Error("კითხვის მდებარეობის განახლება ვერ დადასტურდა.")); 
-    }, timeoutMs);
+function compareEpubLocationToCfi(location, targetCfi, compareCfi) {
+  const startCfi = location?.start?.cfi;
+  const endCfi = location?.end?.cfi;
+  if (!startCfi || !endCfi || !targetCfi || typeof compareCfi !== "function") return null;
+  const startVsTarget = compareCfi(startCfi, targetCfi);
+  const endVsTarget = compareCfi(endCfi, targetCfi);
+  // The end of an EPUB page is an exclusive boundary: a target exactly at
+  // that position belongs to the following page.
+  if (startVsTarget <= 0 && endVsTarget > 0) return 0;
+  if (endVsTarget <= 0) return 1;
+  if (startVsTarget > 0) return -1;
+  return 0;
+}
 
-    rendition.on("relocated", onRelocated);
-    Promise.resolve().then(action).catch(error => finish(error));
-  });
+async function alignEpubLocationToCfi(reader, rendition, targetCfi, location) {
+  const compareCfi = rendition.epubcfi?.compare?.bind(rendition.epubcfi);
+  if (!targetCfi || !compareCfi || !location) return location;
+  let current = location;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    let direction = 0;
+    try {
+      direction = compareEpubLocationToCfi(current, targetCfi, compareCfi);
+    } catch (error) {
+      console.warn("Could not compare saved EPUB location:", error);
+      return current;
+    }
+    if (direction === null || direction === 0) return current;
+
+    const fromCfi = current?.start?.cfi;
+    const stableLocationPromise = waitForStableEpubLocation(
+      reader, rendition, fromCfi, 3500, 180
+    );
+    try {
+      if (direction > 0) await rendition.next();
+      else await rendition.prev();
+      const nextLocation = await stableLocationPromise;
+      if (!nextLocation?.start?.cfi || nextLocation.start.cfi === fromCfi) return current;
+      current = nextLocation;
+    } catch (error) {
+      console.warn("Could not align EPUB to the saved page:", error);
+      return current;
+    }
+  }
+  return current;
 }
 
 async function openReader(book, url) {
@@ -4278,7 +4309,7 @@ async function openReader(book, url) {
       rendition.settings.layout="reflowable";
       activeReader={type:"epub",book:epubBook,rendition,page:1,preview:previewEnabled,
         allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
-        atStart:true,atEnd:false,readerCfi:null,
+        atStart:true,atEnd:false,readerCfi:null,isRestoring:true,
         progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
       const epubReaderState = activeReader;
 
@@ -4313,7 +4344,11 @@ async function openReader(book, url) {
           if(page>0)reader.page=page;
           const percentage=Number(location?.start?.percentage);
           if(Number.isFinite(percentage))reader.progressPercent=Math.max(0,Math.min(100,percentage*100));
-          updateReaderControls();saveReadingProgress(reader);return;
+          updateReaderControls();
+          // epub.js may emit transient locations while restoring a saved CFI.
+          // Never persist those intermediate positions.
+          if(!reader.isRestoring) saveReadingProgress(reader);
+          return;
         }
         if(!cfi)return;
         if (reader.allowedCfis.includes(cfi)) {
@@ -4358,12 +4393,6 @@ async function openReader(book, url) {
       const savedCfi=!previewEnabled
         ? (useLocalCfi ? localProgress.readerCfi : (databaseCfi||localProgress?.readerCfi||null))
         : null;
-      // Save the percentage from the same checkpoint as the CFI. EPUB.js can
-      // resolve a boundary CFI onto the immediately preceding page, so this
-      // percentage is used to detect and correct that one-page offset.
-      const savedProgressPercent=useLocalCfi || !databaseCfi
-        ? Number(localProgress?.progressPercent ?? savedProgress?.progress_percent ?? 0)
-        : Number(savedProgress?.progress_percent || 0);
       const displayWithTimeout = async target => {
         let timeoutId;
         try {
@@ -4379,61 +4408,49 @@ async function openReader(book, url) {
           window.clearTimeout(timeoutId);
         }
       };
+      let resumePositionConfirmed = !savedCfi;
       try {
         await displayWithTimeout(savedCfi || undefined);
+        let restoredLocation = await waitForStableEpubLocation(activeReader, rendition, null, 4500, 220);
 
         if (savedCfi) {
-          const restoredLocation = await waitForInitialEpubLocation(activeReader, rendition);
+          restoredLocation = await alignEpubLocationToCfi(
+            activeReader, rendition, savedCfi, restoredLocation
+          );
           const compareCfi = rendition.epubcfi?.compare?.bind(rendition.epubcfi);
-          const visibleStartCfi = restoredLocation?.start?.cfi;
-          const visiblePercent = Number(restoredLocation?.start?.percentage);
-          let correctionDirection = 0;
-
-          // Percentage is recorded from the visible page's start at save time.
-          // Comparing it after display catches EPUB.js's boundary case where
-          // display(savedCfi) lands exactly one page earlier.
-          if (Number.isFinite(savedProgressPercent) && savedProgressPercent > 0 &&
-              Number.isFinite(visiblePercent)) {
-            const percentDifference = savedProgressPercent - visiblePercent * 100;
-            if (percentDifference > 0.02) correctionDirection = 1;
-            else if (percentDifference < -0.02) correctionDirection = -1;
-          } else if (compareCfi && visibleStartCfi && restoredLocation?.end?.cfi) {
-            // Fall back to CFI ordering when this book has no saved percentage.
-            const endVsSaved = compareCfi(restoredLocation.end.cfi, savedCfi);
-            const startVsSaved = compareCfi(visibleStartCfi, savedCfi);
-            if (endVsSaved <= 0) correctionDirection = 1;
-            else if (startVsSaved > 0) correctionDirection = -1;
+          try {
+            resumePositionConfirmed =
+              compareEpubLocationToCfi(restoredLocation, savedCfi, compareCfi) === 0;
+          } catch (compareError) {
+            console.warn("Could not verify restored EPUB position:", compareError);
           }
+          if (!resumePositionConfirmed) {
+            console.warn("EPUB restored to a nearby page; keeping the saved checkpoint unchanged.");
+          }
+        }
 
-          if (correctionDirection && visibleStartCfi) {
-            try {
-              const correctedLocation = await waitForEpubLocationChange(
-                rendition,
-                visibleStartCfi,
-                () => correctionDirection > 0 ? rendition.next() : rendition.prev()
-              );
-              if (activeReader?.rendition === rendition) {
-                activeReader.lastRelocatedLocation = correctedLocation;
-                activeReader.readerCfi = correctedLocation.start.cfi;
-                activeReader.lastRelocatedCfi = correctedLocation.start.cfi;
-                activeReader.atStart = Boolean(correctedLocation.atStart);
-                activeReader.atEnd = Boolean(correctedLocation.atEnd);
-                const correctedPercent = Number(correctedLocation?.start?.percentage);
-                if (Number.isFinite(correctedPercent)) {
-                  activeReader.progressPercent = Math.max(0, Math.min(100, correctedPercent * 100));
-                }
-              }
-            } catch (correctionError) {
-              // Keep the page opened from the saved CFI; a failed boundary
-              // correction must never reset the book to its beginning.
-              console.warn("Could not correct saved EPUB page boundary:", correctionError);
-            }
+        if (restoredLocation?.start?.cfi && activeReader?.rendition === rendition) {
+          activeReader.lastRelocatedLocation = restoredLocation;
+          activeReader.readerCfi = restoredLocation.start.cfi;
+          activeReader.lastRelocatedCfi = restoredLocation.start.cfi;
+          activeReader.atStart = Boolean(restoredLocation.atStart);
+          activeReader.atEnd = Boolean(restoredLocation.atEnd);
+          const restoredPercent = Number(restoredLocation?.start?.percentage);
+          if (Number.isFinite(restoredPercent)) {
+            activeReader.progressPercent = Math.max(0, Math.min(100, restoredPercent * 100));
           }
         }
       } catch (resumeError) {
         if (!savedCfi) throw resumeError;
+        resumePositionConfirmed = false;
         console.warn("Saved EPUB position could not be restored; opening from the beginning:", resumeError);
         await displayWithTimeout();
+        const firstLocation = await waitForStableEpubLocation(activeReader, rendition, null, 4500, 220);
+        if (firstLocation?.start?.cfi && activeReader?.rendition === rendition) {
+          activeReader.lastRelocatedLocation = firstLocation;
+          activeReader.readerCfi = firstLocation.start.cfi;
+          activeReader.lastRelocatedCfi = firstLocation.start.cfi;
+        }
       }
       // If a saved CFI points to an empty/mismatched section, retry from the start.
       let visibleContents = rendition.getContents() || [];
@@ -4442,14 +4459,24 @@ async function openReader(book, url) {
         return Boolean(body && (body.textContent?.trim() || body.querySelector("img, svg, video, canvas")));
       });
       if (!hasVisibleContent && savedCfi) {
+        resumePositionConfirmed = false;
         await displayWithTimeout();
+        const firstLocation = await waitForStableEpubLocation(activeReader, rendition, null, 4500, 220);
+        if (firstLocation?.start?.cfi && activeReader?.rendition === rendition) {
+          activeReader.lastRelocatedLocation = firstLocation;
+          activeReader.readerCfi = firstLocation.start.cfi;
+          activeReader.lastRelocatedCfi = firstLocation.start.cfi;
+        }
         visibleContents = rendition.getContents() || [];
       }
       if (!visibleContents.length) {
         throw new Error("EPUB ფაილის შიდა თავები ვერ ჩაიტვირთა. გადაამოწმე, რომ ფაილი ვალიდური EPUB-ია.");
       }
-      if (savedCfi && activeReader?.rendition === rendition) {
-        await saveReadingProgress(activeReader);
+      if (activeReader?.rendition === rendition) {
+        activeReader.isRestoring = false;
+        // Only commit a checkpoint after the saved CFI has been positively
+        // matched to the visible page. A failed restore must not overwrite it.
+        if (resumePositionConfirmed || !savedCfi) await saveReadingProgress(activeReader);
       }
       applyReaderPreferences(activeReader);
       status.classList.add("hidden");
