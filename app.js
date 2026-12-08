@@ -4356,6 +4356,9 @@ async function openReader(book, url) {
         layout:"reflowable",
         spread:"none",
         minSpreadWidth:100000,
+        // The library's Georgian/English catalogue is read left-to-right.
+        // Do not let inconsistent EPUB spine metadata reverse page navigation.
+        direction:"ltr",
         flow:"paginated",
         resizeOnOrientationChange:false,
         allowScriptedContent:false
