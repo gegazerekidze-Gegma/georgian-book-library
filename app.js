@@ -3818,53 +3818,43 @@ function applyReaderPreferences(reader = activeReader, options = {}) {
   }
   if (epubViewer) epubViewer.style.backgroundColor = palette.page;
 
-  if (!reader || reader.type !== "epub" || !reader.rendition?.themes) return;
+  if (!reader || reader.type !== "epub" || !reader.rendition) return;
 
   try {
-    const themes = reader.rendition.themes;
-    // Inject a real EPUB stylesheet so the book's own CSS cannot keep a white page.
-    // The rules are also applied to every newly rendered chapter by epub.js.
-    themes.register("gega-reader-preferences", {
-      "html, body": {
-        "background-color": palette.page + " !important",
-        "color": palette.text + " !important"
-      },
-      "body, body *": {
-        "background-color": "transparent !important",
-        "color": palette.text + " !important",
-        "font-family": fontFamily + " !important",
-        "line-height": spacing + " !important"
-      },
-      "body a, body a *": {
-        "color": palette.link + " !important"
-      },
-      "body": {
-        "max-width": width + " !important",
-        "margin-left": "auto !important",
-        "margin-right": "auto !important",
-        "box-sizing": "border-box !important"
-      }
-    });
-    themes.select("gega-reader-preferences");
-
-    // Set the iframe's root and body inline as a fallback for EPUB styles with
-    // unusually specific selectors or their own explicit page backgrounds.
+    // Apply preferences directly to each currently rendered EPUB document.
+    // Avoid modifying epub.js theme registration so the book's loading and
+    // pagination pipeline stays untouched.
     const contents = reader.rendition.getContents() || [];
     contents.forEach(content => {
       const doc = content?.document;
-      [doc?.documentElement, doc?.body].filter(Boolean).forEach(element => {
-        element.style.setProperty("background-color", palette.page, "important");
+      const root = doc?.documentElement;
+      const body = doc?.body;
+      if (!doc || !root || !body) return;
+
+      root.style.setProperty("background-color", palette.page, "important");
+      root.style.setProperty("color", palette.text, "important");
+      body.style.setProperty("background-color", palette.page, "important");
+      body.style.setProperty("color", palette.text, "important");
+      body.style.setProperty("font-family", fontFamily, "important");
+      body.style.setProperty("font-size", scaledFontSize + "%", "important");
+      body.style.setProperty("line-height", spacing, "important");
+      body.style.setProperty("max-width", width, "important");
+      body.style.setProperty("margin-left", "auto", "important");
+      body.style.setProperty("margin-right", "auto", "important");
+      body.style.setProperty("box-sizing", "border-box", "important");
+
+      // EPUB files may carry their own paper/background and text colors.
+      // Normalize descendants so the chosen reading theme remains visible.
+      doc.querySelectorAll("body *").forEach(element => {
+        element.style.setProperty("background-color", "transparent", "important");
         element.style.setProperty("color", palette.text, "important");
+        element.style.setProperty("font-family", fontFamily, "important");
+        element.style.setProperty("line-height", spacing, "important");
+      });
+      doc.querySelectorAll("body a, body a *").forEach(element => {
+        element.style.setProperty("color", palette.link, "important");
       });
     });
-
-    themes.override("font-size", scaledFontSize + "%", true);
-    themes.override("font-family", fontFamily, true);
-    themes.override("line-height", spacing, true);
-    themes.override("max-width", width, true);
-    themes.override("margin-left", "auto", true);
-    themes.override("margin-right", "auto", true);
-    themes.override("box-sizing", "border-box", true);
 
     if (options.resize !== false) reader.rendition.resize();
   } catch (error) {
@@ -3992,16 +3982,12 @@ async function openReader(book, url) {
         readerCfi:null,progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
       const epubReaderState = activeReader;
 
-      // Reapply reader appearance whenever epub.js renders another chapter/page.
-      rendition.on("rendered", () => {
-        if (activeReader === epubReaderState) applyReaderPreferences(epubReaderState, {resize:false});
-      });
-
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
       // including keyboard/swipe navigation, and stop after the first five views.
       rendition.on("relocated", location => {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
+        applyReaderPreferences(reader, {resize:false});
         const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
         if(!reader.preview){
           const displayed=location?.start?.displayed,page=Number(displayed?.page||0),total=Number(displayed?.total||0);
