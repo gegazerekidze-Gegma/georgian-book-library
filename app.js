@@ -4402,9 +4402,10 @@ async function openReader(book, url) {
           const percentage=Number(location?.start?.percentage);
           if(Number.isFinite(percentage))reader.progressPercent=Math.max(0,Math.min(100,percentage*100));
           updateReaderControls();
-          if (!reader.isRestoring && !reader.isNavigating) {
-            // Save the exact CFI carried by the completed relocated event.
-            // Do not re-read the manager: it may still expose the previous page.
+          if (!reader.isRestoring) {
+            // Every completed relocated event is the actual visible EPUB position,
+            // including events emitted during a button/page-turn navigation.
+            // Saving must not be suppressed by reader.isNavigating.
             syncEpubReaderLocation(reader, location);
             void saveReadingProgress(reader);
           }
@@ -4785,8 +4786,9 @@ async function changeReaderPage(direction) {
     if (activeReader !== reader) return;
     const currentCfi = location?.start?.cfi;
     if (syncEpubReaderLocation(reader, location)) {
-      // Persist only after epub.js has stopped emitting location changes.
-      if (currentCfi !== previousCfi) await saveReadingProgress(reader);
+      // Persist the settled page even if epub.js reuses the same CFI anchor
+      // for an intra-page movement or a repagination event.
+      await saveReadingProgress(reader);
     }
     updateReaderControls();
   } catch (error) {
