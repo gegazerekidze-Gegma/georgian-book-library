@@ -3773,8 +3773,7 @@ function loadReaderPreferences() {
     return {
       theme: allowedThemes.includes(stored.theme) ? stored.theme : DEFAULT_READER_PREFERENCES.theme,
       fontFamily: allowedFonts.includes(stored.fontFamily) ? stored.fontFamily : DEFAULT_READER_PREFERENCES.fontFamily,
-      fontSize: [80,90,100,110,120,130,140,150,160,170,180].includes(Number(stored.fontSize))
-        ? Number(stored.fontSize) : DEFAULT_READER_PREFERENCES.fontSize,
+      fontSize: Math.max(80, Math.min(110, Number(stored.fontSize) || DEFAULT_READER_PREFERENCES.fontSize)),
       lineSpacing: allowedSpacings.includes(String(stored.lineSpacing))
         ? String(stored.lineSpacing) : DEFAULT_READER_PREFERENCES.lineSpacing,
       // Previous reader versions saved a narrow 620/760/900px text width.
@@ -3851,7 +3850,7 @@ function updateReaderFontControls() {
   const size = Number(readerPreferences.fontSize) || DEFAULT_READER_PREFERENCES.fontSize;
   if (display) display.textContent = size + "%";
   if (decrease) decrease.disabled = size <= 80;
-  if (increase) increase.disabled = size >= 180;
+  if (increase) increase.disabled = size >= 110;
 }
 
 function applyReaderFontScale(reader = activeReader) {
@@ -3899,7 +3898,7 @@ function applyReaderFontScale(reader = activeReader) {
 
 function changeReaderFontSize(delta) {
   const current = Number(readerPreferences.fontSize) || DEFAULT_READER_PREFERENCES.fontSize;
-  readerPreferences.fontSize = Math.max(80, Math.min(180, current + delta));
+  readerPreferences.fontSize = Math.max(80, Math.min(110, current + delta));
   saveReaderPreferences();
   updateReaderFontControls();
   const slider = document.querySelector("#readerFontSize");
