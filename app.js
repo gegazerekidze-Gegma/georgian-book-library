@@ -3844,33 +3844,6 @@ function applyReaderTextContrast(reader = activeReader) {
   }
 }
 
-function applyReaderFontScale(reader = activeReader) {
-  if (!reader || reader.type !== "epub" || !reader.rendition) return;
-  const baseFontSize = Number(DEFAULT_READER_PREFERENCES.fontSize) || 110;
-  const selectedFontSize = Number(readerPreferences.fontSize) || baseFontSize;
-  const zoom = Number(reader.zoom) || 1;
-  const scale = Math.max(0.5, Math.min(4, (selectedFontSize / baseFontSize) * zoom));
-
-  try {
-    const contents = reader.rendition.getContents() || [];
-    contents.forEach(content => {
-      // epub.js Content.scaler applies transform to the already-paginated body.
-      // A transform changes only its visual size; it does not reflow text into
-      // neighboring EPUB pages or recalculate the page's CFI boundaries.
-      if (typeof content?.scaler === "function") {
-        content.scaler(scale, 0, 0);
-      } else {
-        const body = content?.document?.body;
-        if (!body) return;
-        body.style.setProperty("transform-origin", "top left", "important");
-        body.style.setProperty("transform", "scale(" + scale + ")", "important");
-      }
-    });
-  } catch (error) {
-    console.warn("Could not scale EPUB text without repagination:", error);
-  }
-}
-
 function applyReaderPreferences(reader = activeReader) {
   const pdfReader = document.querySelector("#pdfReader");
   const epubReader = document.querySelector("#epubReader");
@@ -3888,8 +3861,7 @@ function applyReaderPreferences(reader = activeReader) {
     system: "system-ui, -apple-system, 'Segoe UI', sans-serif"
   };
   const fontFamily = fonts[readerPreferences.fontFamily] || fonts.georgia;
-  // Keep the EPUB layout font size fixed; the font-size control uses a visual transform.
-  const baseFontSize = Number(DEFAULT_READER_PREFERENCES.fontSize) || 110;
+  const scaledFontSize = Math.round(readerPreferences.fontSize * (reader?.zoom || 1));
 
   if (pdfReader) pdfReader.style.backgroundColor = palette.frame;
   if (epubReader) {
@@ -3919,7 +3891,7 @@ function applyReaderPreferences(reader = activeReader) {
         color: ${palette.link} !important;
       }
       body {
-        font-size: ${baseFontSize}% !important;
+        font-size: ${scaledFontSize}% !important;
         line-height: ${readerPreferences.lineSpacing} !important;
         max-width: none !important;
       }
@@ -3947,7 +3919,7 @@ function applyReaderPreferences(reader = activeReader) {
       body.style.setProperty("background-color", palette.page, "important");
       body.style.setProperty("color", palette.text, "important");
       body.style.setProperty("font-family", fontFamily, "important");
-      body.style.setProperty("font-size", baseFontSize + "%", "important");
+      body.style.setProperty("font-size", scaledFontSize + "%", "important");
       body.style.setProperty("line-height", readerPreferences.lineSpacing, "important");
       // Do not set body width or margins here: EPUB.js uses them to calculate
       // paginated columns. Constrain paragraph/headline blocks instead.
@@ -3959,7 +3931,6 @@ function applyReaderPreferences(reader = activeReader) {
       });
     });
     applyReaderTextContrast(reader);
-    applyReaderFontScale(reader);
   } catch (error) {
     console.warn("Could not apply EPUB reader preferences:", error);
   }
@@ -3994,11 +3965,7 @@ function handleReaderPreferenceChange(control) {
     readerPreferences[key] = control.value;
   }
   saveReaderPreferences();
-  if (key === "fontSize") {
-    applyReaderFontScale();
-  } else {
-    applyReaderPreferences();
-  }
+  applyReaderPreferences();
   updateReaderSettingsHint();
 }
 
@@ -4178,7 +4145,6 @@ async function openReader(book, url) {
         // EPUB.js Themes reapplies the selected typography and width rules to each new chapter.
         // Re-enforce the chosen text color without changing the pagination layout here.
         applyReaderTextContrast(reader);
-        applyReaderFontScale(reader);
         // EPUB.js reports displayed.total per spine section, not for the whole book.
         // Use its book-wide boundary flags so navigation does not stop after chapter one.
         reader.atStart=Boolean(location?.atStart);
@@ -4338,7 +4304,7 @@ async function setReaderZoom(nextZoom) {
     if (reader.type === "pdf") {
       await renderPdfPage(reader.page);
     } else if (reader.type === "epub") {
-      applyReaderFontScale(reader);
+      applyReaderPreferences(reader);
     }
   } catch (error) {
     console.error("Reader zoom error:", error);
