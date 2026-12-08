@@ -6105,7 +6105,7 @@ async function savePhysicalBook(event) {
     setNotice(notice,"გამოცემის წელი მიუთითე 1-დან 9999-მდე.",true);
     return;
   }
-  if (pageCountInput && (!Number.isSafeInteger(detectedPageCount) || detectedPageCount < 1)) {
+  if (pageCountInput && (!Number.isSafeInteger(pageCount) || pageCount < 1)) {
     setNotice(notice,"გვერდების რაოდენობა დადებითი მთელი რიცხვი უნდა იყოს.",true);
     return;
   }
@@ -6412,7 +6412,7 @@ async function saveBookEdits(event) {
   if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1 || Number(year) > 9999)) {
     return setNotice(notice, "გამოცემის წელი მიუთითე 1-დან 9999-მდე.", true);
   }
-  if (pageCountInput && (!Number.isSafeInteger(pageCount) || pageCount < 1)) {
+  if (pageCountInput && (!Number.isSafeInteger(detectedPageCount) || detectedPageCount < 1)) {
     return setNotice(notice, "გვერდების რაოდენობა დადებითი მთელი რიცხვი უნდა იყოს.", true);
   }
   if (seriesNumberInput && (!Number.isSafeInteger(seriesNumber) || seriesNumber < 1)) {
