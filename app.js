@@ -78,6 +78,8 @@ let adminUsers = [];
 let adminReports = [];
 let adminDownloadRequests = [];
 let adminDownloadRequestChannel = null;
+let userDownloadRequestChannel = null;
+let activeBookDetailsId = "";
 let physicalBooks = [];
 let pendingDeleteBookId = null;
 let loadingBooks = false;
@@ -2102,6 +2104,35 @@ function startAdminDownloadRequestRealtime() {
     .subscribe();
 }
 
+function startUserDownloadRequestRealtime(user) {
+  if (userDownloadRequestChannel) {
+    void db?.removeChannel(userDownloadRequestChannel);
+    userDownloadRequestChannel = null;
+  }
+  if (!db || !user || isAdmin) return;
+
+  const userId = String(user.id);
+  userDownloadRequestChannel = db.channel("gega-user-download-requests-" + userId)
+    .on("postgres_changes", {
+      event:"UPDATE",
+      schema:"public",
+      table:"download_requests",
+      filter:"user_id=eq." + userId
+    }, payload => {
+      const request = payload?.new;
+      if (!request || !["approved", "declined"].includes(request.status)) return;
+      if (String(request.book_id) !== String(activeBookDetailsId)) return;
+
+      const bookView = document.querySelector("#bookInlineView");
+      if (!bookView || bookView.classList.contains("hidden")) return;
+
+      // Re-read the user's own request so the UI follows the persisted status.
+      void openBook(String(request.book_id));
+    })
+    .subscribe();
+}
+
+
 function renderAdminDownloadRequests() {
   const list = document.querySelector("#adminDownloadRequestsList");
   const count = document.querySelector("#adminDownloadRequestsCount");
@@ -3010,6 +3041,7 @@ async function refreshCurrentUser(user) {
     isAdmin = nextIsAdmin;
     adminUser = nextIsAdmin ? nextUser : null;
     currentUserAccess = nextAccess;
+    startUserDownloadRequestRealtime(nextUser);
     userAccessReady = true;
 
     try {
@@ -3038,6 +3070,7 @@ async function refreshCurrentUser(user) {
     return;
   }
 
+  startUserDownloadRequestRealtime(null);
   try { localStorage.removeItem("gegaebooks.account-ui.v1"); } catch (_) {}
   userBookShelves = new Map();
   userBookRatings = new Map();
@@ -3862,6 +3895,7 @@ function closeInlineBook(options = {}) {
   favoriteAuthorsPageOpen = false;
   authorDirectoryOpen = false;
   authorProfileReturnToDirectory = false;
+  activeBookDetailsId = "";
   const browse = document.querySelector("#catalogBrowse");
   const view = document.querySelector("#bookInlineView");
   const details = document.querySelector("#bookDetails");
@@ -3896,6 +3930,7 @@ async function openBook(id) {
   }
   const book = books.find(item => String(item.id) === String(id));
   if (!book) return;
+  activeBookDetailsId = String(book.id);
   if (!book.demo) void recordBookView(book.id);
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   if(!book.demo)await loadBookRatingSummary(book.id);
@@ -3952,10 +3987,8 @@ async function openBook(id) {
     : !currentUser
       ? '<p class="muted">წიგნის წასაკითხად ან ჩამოსატვირთად შედი ანგარიშში ან გაიარე რეგისტრაცია.</p>' +
         '<div class="detail-actions"><button class="primary-btn" type="button" data-open-account>შესვლა / რეგისტრაცია ↗</button></div>'
-      : downloadAction
-        ? '<div class="detail-actions">' + downloadAction + '</div>'
-        : readAction
-          ? ""
+      : (readAction || downloadAction)
+        ? ""
           : (!currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled)
             ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
             : '<p class="muted">ამ წიგნის ონლაინ კითხვა ან ჩამოტვირთვა ამჟამად გამორთულია.</p>';
@@ -3977,7 +4010,7 @@ async function openBook(id) {
     bookDetailVisibility.metadataSource && book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
-    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction ? `<div class="detail-actions book-cover-actions">${readAction}</div>${downloadRequestMarkup}` : ""}</div><div>
+    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction || downloadAction ? `<div class="detail-actions book-cover-actions">${readAction}${downloadAction}</div>` : ""}${downloadRequestMarkup}</div><div>
       ${bookDetailVisibility.genre ? `<div class="eyebrow">${escapeHtml(book.genre)}</div>` : ""}
       <h2>${escapeHtml(book.title)}</h2>
       ${bookDetailVisibility.author ? `<div class="book-author-line"><button class="book-author-page-link" type="button" data-open-author="${escapeHtml(book.author)}">${escapeHtml(book.author)}</button>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>` : ""}
