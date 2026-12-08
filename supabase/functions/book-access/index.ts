@@ -252,12 +252,14 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Once the requester's permission checks above have passed, prefer the
-    // dedicated downloadable PDF whenever the book has one. This applies to
-    // both per-book approved requests and regular user-level download access.
+    // A per-book approved request must always deliver its dedicated PDF,
+    // even when global downloads are disabled. Never substitute the original
+    // EPUB/PDF for an approved per-book PDF request.
+    const approvedPdfRequired = action === "download" && approvedBookDownloadRequest;
     let accessPath = action === "download" && book.download_file_path
       ? book.download_file_path
-      : book.file_path;
+      : approvedPdfRequired ? "" : book.file_path;
+
     // When preview mode is on, create a real five-page PDF derivative on the server.
     // The visitor receives a signed URL to the derivative, never the original PDF.
     if (action === "read" && settings?.preview_enabled === true &&
@@ -294,14 +296,19 @@ Deno.serve(async (req) => {
       accessPath = previewPath;
     }
 
-    let { data: signed, error: signError } = await admin.storage
-      .from("book-files")
-      .createSignedUrl(accessPath, 60, { download: action === "download" });
+    let signResult = accessPath
+      ? await admin.storage.from("book-files")
+          .createSignedUrl(accessPath, 60, { download: action === "download" })
+      : { data: null, error: new Error("No dedicated PDF path is configured") };
+    let signed = signResult.data;
+    let signError = signResult.error;
 
-    // Recover older/mismatched dedicated-PDF paths by searching only this
-    // book's private download folders. Never fall back to another book or
-    // make the file public.
-    if (signError && action === "download" && book.download_file_path) {
+    // Recover a missing or stale dedicated-PDF database path by searching only
+    // folders belonging to this exact book. This also works when the DB column
+    // is empty but an approved request exists. Never search other books.
+    if (action === "download" &&
+        (approvedBookDownloadRequest || Boolean(book.download_file_path)) &&
+        (signError || !signed?.signedUrl)) {
       const candidateFolders = [
         `books/${bookId}/downloads`,
         `downloads/${bookId}`,
@@ -338,12 +345,27 @@ Deno.serve(async (req) => {
           if (repairError) {
             console.warn("Could not repair the dedicated PDF path:", repairError.message);
           } else {
-            console.info("Repaired dedicated PDF path for book:", bookId);
+            console.info("Repaired the dedicated PDF path for book:", bookId);
           }
           break;
         }
-        if (!signError) break;
+        if (!signError && signed?.signedUrl) break;
       }
+    }
+
+    if (approvedPdfRequired && (!signed?.signedUrl || signError)) {
+      console.error("Approved per-book PDF was not found in Storage", {
+        bookId,
+        requesterId,
+        configuredDownloadPath: book.download_file_path || null,
+        searchedFolders: [`books/${bookId}/downloads`, `downloads/${bookId}`],
+        storageError: signError?.message || null,
+      });
+      return new Response(JSON.stringify({
+        error: "მოთხოვნა დამტკიცებულია, მაგრამ ამ წიგნის ცალკე PDF ფაილი Supabase Storage-ში ვერ მოიძებნა. ადმინისტრატორმა ამ წიგნში PDF ხელახლა უნდა ატვირთოს.",
+      }), {
+        status: 404, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+      });
     }
 
     if (signError || !signed?.signedUrl) {
