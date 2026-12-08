@@ -6463,7 +6463,7 @@ async function saveBookEdits(event) {
   let databaseSaved = false;
 
   try {
-    if (newFile instanceof File && newFile.size && !pageCountInput && pageCountColumnAvailable) {
+    if (newFile instanceof File && newFile.size && (!pageCountInput || fileExt === "pdf") && pageCountColumnAvailable) {
       submit.textContent = "გვერდები ითვლება...";
       try {
         detectedPageCount = await detectUploadedBookPageCount(newFile,fileExt);
@@ -6660,7 +6660,7 @@ async function uploadBook(event) {
   let coverPath = null;
 
   try {
-    if (!pageCountInput && pageCountColumnAvailable) {
+    if ((!pageCountInput || ext === "pdf") && pageCountColumnAvailable) {
       submit.textContent = "გვერდები ითვლება...";
       try {
         pageCount = await detectUploadedBookPageCount(file,ext);
