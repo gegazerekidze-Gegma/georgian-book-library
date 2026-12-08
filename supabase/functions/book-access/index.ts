@@ -29,6 +29,14 @@ function isMissingDownloadRequestsTable(error: { code?: string; message?: string
     (message.includes("download_requests") || message.includes("relation"));
 }
 
+function isMissingUserBlockColumns(error: { code?: string; message?: string; details?: string }) {
+  const message = String(error?.message || "").toLowerCase();
+  const details = String(error?.details || "").toLowerCase();
+  return (error?.code === "42703" || error?.code === "PGRST204") &&
+    (message.includes("is_blocked") || message.includes("blocked_until") ||
+      details.includes("is_blocked") || details.includes("blocked_until"));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -79,10 +87,34 @@ Deno.serve(async (req) => {
     const requesterId = authData.user.id;
     // Book-reading entitlements apply to administrators too. Website administration
     // remains governed separately by admin_users and the manage-users function.
-    const { data: requesterAccess, error: accessError } = await admin.from("user_access")
+    type RequesterAccess = {
+      online_reading_enabled?: boolean | null;
+      download_enabled?: boolean | null;
+      is_blocked?: boolean | null;
+      blocked_until?: string | null;
+    };
+    let requesterAccess: RequesterAccess | null = null;
+    const fullAccessResult = await admin.from("user_access")
       .select("online_reading_enabled, download_enabled, is_blocked, blocked_until")
       .eq("user_id", requesterId).maybeSingle();
-    if (accessError) throw accessError;
+
+    requesterAccess = fullAccessResult.data as RequesterAccess | null;
+    if (fullAccessResult.error && isMissingUserBlockColumns(fullAccessResult.error)) {
+      // Older databases may not yet have the optional blocking columns.
+      // Keep book reading/download permissions working while treating the
+      // missing block fields as "not blocked". Once the migration is applied,
+      // the full block check above is used automatically.
+      const legacyAccessResult = await admin.from("user_access")
+        .select("online_reading_enabled, download_enabled")
+        .eq("user_id", requesterId).maybeSingle();
+      if (legacyAccessResult.error) throw legacyAccessResult.error;
+      requesterAccess = legacyAccessResult.data
+        ? { ...legacyAccessResult.data, is_blocked: false, blocked_until: null }
+        : null;
+    } else if (fullAccessResult.error) {
+      throw fullAccessResult.error;
+    }
+
     const activeBlock = requesterAccess?.is_blocked === true &&
       (!requesterAccess.blocked_until || Date.parse(requesterAccess.blocked_until) > Date.now());
     if (activeBlock) {
