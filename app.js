@@ -3809,6 +3809,7 @@ async function launchStandaloneReaderRoute() {
       throw new Error("ეს წიგნი ბიბლიოთეკაში ვერ მოიძებნა. დაბრუნდი საიტზე და სცადე თავიდან.");
     }
     title.textContent = book.title || "წიგნი";
+    if (!book.demo) void recordBookView(book.id);
 
     if (!currentUser) {
       throw new Error("წიგნის წასაკითხად ანგარიშში შესვლა არის საჭირო. დაბრუნდი ბიბლიოთეკაში და შედი ანგარიშში.");
