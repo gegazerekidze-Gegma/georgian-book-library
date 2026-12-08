@@ -7602,3 +7602,34 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
     gap: 7px;
   }
 }
+
+
+/* Total screen count for the EPUB/PDF reader window. */
+.reader-total-pages {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  max-width: 150px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid #414958;
+  border-radius: 7px;
+  background: rgba(15, 18, 25, .72);
+  color: #dce7bd;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: right;
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .reader-total-pages {
+    max-width: 105px;
+    padding: 3px 5px;
+    font-size: 8px;
+    line-height: 1.3;
+  }
+}
