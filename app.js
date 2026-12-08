@@ -3979,7 +3979,7 @@ async function openBook(id) {
       ? '<button class="primary-btn" type="button" data-book-action="read" data-id="' + escapeHtml(book.id) + '">' +
           (previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗") + '</button>'
       : "",
-    currentUser && canDownloadBook && downloadsEnabled
+    currentUser && canDownloadBook && (downloadsEnabled || approvedBookDownloadRequest)
       ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '">' +
           (dedicatedPdfDownloadAvailable ? "PDF ვერსიის ჩამოტვირთვა ↓" : "ჩამოტვირთვა ↓") + '</button>'
       : ""
@@ -3987,7 +3987,7 @@ async function openBook(id) {
   const readAction = accessActions.find(action => action.includes('data-book-action="read"')) || "";
   const downloadAction = accessActions.find(action => action.includes('data-book-action="download"')) || "";
   const downloadRequestMarkup = !book.demo && currentUser && !isAdmin &&
-      currentUserAccess.onlineReadingEnabled && downloadsEnabled && readAction &&
+      currentUserAccess.onlineReadingEnabled && readAction &&
       !approvedBookDownloadRequest &&
       !(currentUserAccess.downloadEnabled && book.downloadEnabled)
     ? '<div class="book-download-request">' +
@@ -4006,7 +4006,7 @@ async function openBook(id) {
     : "";
   const downloadStatus = !currentUser || downloadAction || downloadRequestMarkup
     ? ""
-    : !downloadsEnabled
+    : !downloadsEnabled && !approvedBookDownloadRequest
       ? '<p class="muted download-status">საიტის საერთო ჩამოტვირთვის ფუნქცია გამორთულია. ჩართე ადმინ პანელი → პარამეტრები → ჩამოტვირთვის ფუნქცია.</p>'
       : approvedBookDownloadRequest
         ? ""
@@ -4019,7 +4019,7 @@ async function openBook(id) {
     : !currentUser
       ? '<p class="muted">წიგნის წასაკითხად ან ჩამოსატვირთად შედი ანგარიშში ან გაიარე რეგისტრაცია.</p>' +
         '<div class="detail-actions"><button class="primary-btn" type="button" data-open-account>შესვლა / რეგისტრაცია ↗</button></div>'
-      : (readAction || downloadAction)
+      : (readAction || downloadAction || downloadRequestMarkup || approvedBookDownloadRequest)
         ? ""
           : (!currentUserAccess.onlineReadingEnabled && !currentUserAccess.downloadEnabled)
             ? '<p class="muted">ამ ანგარიშზე საჭირო უფლება ჯერ ჩართული არ არის. დაუკავშირდი ბიბლიოთეკის ადმინისტრატორს.</p>'
