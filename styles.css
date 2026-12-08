@@ -7514,3 +7514,91 @@ body.reader-window-active {
     max-width: 38vw;
   }
 }
+
+
+/* Dedicated reader page: the EPUB/PDF reader owns the full browser viewport. */
+html.reader-page,
+html.reader-page body {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow: hidden !important;
+  background: #101114;
+}
+
+html.reader-page body > :not(#siteBootScreen):not(#readerInlineView):not(#readerMinimizedDock) {
+  display: none !important;
+}
+
+html.reader-page #readerInlineView:not(.hidden) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10000 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html.reader-page #readerWindowBar {
+  flex: 0 0 auto;
+}
+
+html.reader-page #readerFullscreenStage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 8px 10px;
+  overflow: hidden;
+}
+
+html.reader-page #epubReader,
+html.reader-page #pdfReader {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0 !important;
+}
+
+html.reader-page #epubViewer {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+html.reader-page #readerControls {
+  flex: 0 0 auto;
+  padding-bottom: max(5px, env(safe-area-inset-bottom));
+}
+
+html.reader-page #readerMinimizedDock:not(.hidden) {
+  z-index: 10002;
+}
+
+@media (max-width: 600px) {
+  html.reader-page #readerInlineView:not(.hidden) {
+    padding-top: env(safe-area-inset-top) !important;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+  }
+
+  html.reader-page #readerFullscreenStage {
+    padding: 6px 5px;
+    gap: 7px;
+  }
+}
