@@ -4369,18 +4369,24 @@ async function openReader(book, url) {
             else if (startVsSaved > 0) correctionDirection = -1;
 
             if (correctionDirection) {
-              const fromCfi = visibleStartCfi;
-              const correctedLocation = await waitForEpubLocationChange(
-                rendition,
-                fromCfi,
-                () => correctionDirection > 0 ? rendition.next() : rendition.prev()
-              );
-              if (activeReader?.rendition === rendition) {
-                activeReader.lastRelocatedLocation = correctedLocation;
-                activeReader.readerCfi = correctedLocation.start.cfi;
-                activeReader.lastRelocatedCfi = correctedLocation.start.cfi;
-                activeReader.atStart = Boolean(correctedLocation.atStart);
-                activeReader.atEnd = Boolean(correctedLocation.atEnd);
+              try {
+                const fromCfi = visibleStartCfi;
+                const correctedLocation = await waitForEpubLocationChange(
+                  rendition,
+                  fromCfi,
+                  () => correctionDirection > 0 ? rendition.next() : rendition.prev()
+                );
+                if (activeReader?.rendition === rendition) {
+                  activeReader.lastRelocatedLocation = correctedLocation;
+                  activeReader.readerCfi = correctedLocation.start.cfi;
+                  activeReader.lastRelocatedCfi = correctedLocation.start.cfi;
+                  activeReader.atStart = Boolean(correctedLocation.atStart);
+                  activeReader.atEnd = Boolean(correctedLocation.atEnd);
+                }
+              } catch (correctionError) {
+                // Keep the page opened from the saved CFI; a failed boundary
+                // correction must never reset the book to its beginning.
+                console.warn("Could not correct saved EPUB page boundary:", correctionError);
               }
             }
           }
