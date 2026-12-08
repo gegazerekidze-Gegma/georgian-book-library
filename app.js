@@ -3990,10 +3990,11 @@ async function openReader(book, url) {
       activeReader={type:"epub",book:epubBook,rendition,page:1,preview:previewEnabled,
         allowedCfis:[],rejectingNavigation:false,zoom:1,bookId:String(book.id),
         readerCfi:null,progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
+      const epubReaderState = activeReader;
 
       // Reapply reader appearance whenever epub.js renders another chapter/page.
       rendition.on("rendered", () => {
-        if (activeReader === reader) applyReaderPreferences(reader, {resize:false});
+        if (activeReader === epubReaderState) applyReaderPreferences(epubReaderState, {resize:false});
       });
 
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
