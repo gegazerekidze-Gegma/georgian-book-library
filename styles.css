@@ -1137,6 +1137,76 @@ body {
   padding: 10px 14px;
   font-size: 11px;
 }
+.reader-settings-toggle {
+  padding: 10px 13px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.reader-settings-toggle.active {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+.reader-settings {
+  flex: none;
+  padding: 14px;
+  border: 1px solid rgba(161, 141, 101, .28);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #20232a, #191b21);
+}
+.reader-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.reader-settings-grid label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: #c9c6bf;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.reader-settings-grid select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 9px;
+  border: 1px solid #41444d;
+  border-radius: 6px;
+  background: #111318;
+  color: #f0eee8;
+  font: inherit;
+  font-size: 11px;
+}
+.reader-range-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+}
+.reader-range-line input {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--lime);
+}
+.reader-range-line output {
+  min-width: 42px;
+  color: var(--lime);
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.reader-settings-hint {
+  margin: 11px 0 0;
+  color: #979aa4;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.reader-fullscreen-stage.reader-settings-open .reader-page-wrap,
+.reader-fullscreen-stage.reader-settings-open .epub-reader {
+  min-height: 180px;
+}
 
 .reader-toolbar button:disabled {
   opacity: .35;
@@ -1224,6 +1294,25 @@ body {
   .reader-fullscreen-button {
     padding: 9px 10px;
     font-size: 10px;
+  }
+
+  .reader-settings {
+    padding: 10px;
+  }
+  .reader-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .reader-settings-grid label {
+    font-size: 9px;
+  }
+  .reader-settings-grid select {
+    min-height: 34px;
+    font-size: 10px;
+  }
+  .reader-fullscreen-stage.reader-settings-open .reader-page-wrap,
+  .reader-fullscreen-stage.reader-settings-open .epub-reader {
+    min-height: 145px;
   }
 }
 
@@ -2134,6 +2223,10 @@ body.admin-page-mode #adminBackToSite{display:inline-flex!important}
   }
   .reader-inline-view .reader-controls {
     gap: 7px;
+  }
+  .reader-settings-toggle {
+    padding: 8px 9px;
+    font-size: 9px;
   }
 }
 
