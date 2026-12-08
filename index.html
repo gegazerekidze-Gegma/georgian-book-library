@@ -577,7 +577,7 @@
         <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
         <button type="button" class="admin-tab" data-tab="users">მომხმარებლები</button>
         <button type="button" class="admin-tab" data-tab="stats">სტატისტიკა</button>
-        <button type="button" class="admin-tab" data-tab="reports">შეტყობინებები</button>
+        <button type="button" class="admin-tab" data-tab="reports">შეტყობინებები <span id="adminDownloadRequestsBadge" class="admin-tab-badge hidden">0</span></button>
         <button type="button" class="admin-tab" data-tab="collections">კოლექციები</button>
         <button type="button" class="admin-tab" data-tab="physical">ფიზიკური წიგნის დამატება</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
@@ -890,6 +890,17 @@
         </div>
         <div id="adminReportsNotice" class="notice hidden" role="status"></div>
         <div id="adminReportsList" class="admin-reports-list"></div>
+
+        <div class="admin-stats-section-heading admin-download-requests-heading">
+          <h3>PDF ჩამოტვირთვის მოთხოვნები</h3>
+          <span>აქ მიიღებ მომხმარებლების მოთხოვნებს. დამტკიცება ავტომატურად ჩაურთავს ანგარიშს ჩამოტვირთვის უფლებას.</span>
+        </div>
+        <div class="admin-report-toolbar">
+          <button id="adminDownloadRequestsRefresh" class="secondary-btn" type="button">მოთხოვნების განახლება ↻</button>
+          <span id="adminDownloadRequestsCount" class="muted">ახალი: 0 · სულ: 0</span>
+        </div>
+        <div id="adminDownloadRequestsNotice" class="notice hidden" role="status"></div>
+        <div id="adminDownloadRequestsList" class="admin-reports-list"></div>
       </section>
       <section id="adminCollections" class="admin-pane hidden">
         <div class="admin-stats-section-heading">
