@@ -3887,6 +3887,10 @@ function applyReaderPreferences(reader = activeReader) {
       body {
         font-size: ${scaledFontSize}% !important;
         line-height: ${readerPreferences.lineSpacing} !important;
+        max-width: none !important;
+      }
+      body p, body h1, body h2, body h3, body h4, body h5, body h6,
+      body blockquote, body ul, body ol, body pre, body table {
         max-width: ${readerPreferences.contentWidth} !important;
         margin-left: auto !important;
         margin-right: auto !important;
@@ -3911,9 +3915,14 @@ function applyReaderPreferences(reader = activeReader) {
       body.style.setProperty("font-family", fontFamily, "important");
       body.style.setProperty("font-size", scaledFontSize + "%", "important");
       body.style.setProperty("line-height", readerPreferences.lineSpacing, "important");
-      body.style.setProperty("max-width", readerPreferences.contentWidth, "important");
-      body.style.setProperty("margin-left", "auto", "important");
-      body.style.setProperty("margin-right", "auto", "important");
+      // Do not set body width or margins here: EPUB.js uses them to calculate
+      // paginated columns. Constrain paragraph/headline blocks instead.
+      body.style.setProperty("max-width", "none", "important");
+      body.querySelectorAll("p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,pre,table").forEach(element => {
+        element.style.setProperty("max-width", readerPreferences.contentWidth, "important");
+        element.style.setProperty("margin-left", "auto", "important");
+        element.style.setProperty("margin-right", "auto", "important");
+      });
     });
     applyReaderTextContrast(reader);
   } catch (error) {
@@ -4111,8 +4120,8 @@ async function openReader(book, url) {
         const reader=activeReader;
         if(!reader||reader.rendition!==rendition)return;
         const cfi=location?.start?.cfi;if(cfi)reader.readerCfi=cfi;
-        // Reapply text contrast whenever EPUB.js replaces the visible chapter.
-        applyReaderTextContrast(reader);
+        // Reapply text and layout preferences whenever EPUB.js replaces the visible chapter.
+        applyReaderPreferences(reader);
         // EPUB.js reports displayed.total per spine section, not for the whole book.
         // Use its book-wide boundary flags so navigation does not stop after chapter one.
         reader.atStart=Boolean(location?.atStart);
@@ -4289,6 +4298,29 @@ function updateReaderFullscreenButton() {
   button.setAttribute("aria-pressed", String(isFullscreen));
 }
 
+function resizeEpubReaderPreservingPosition(reader = activeReader) {
+  return new Promise(resolve => {
+    if (!reader || reader.type !== "epub" || !reader.rendition) {
+      resolve();
+      return;
+    }
+
+    // Keep the exact CFI visible before the viewport dimensions change.
+    // epub.js accepts this CFI as the third resize argument and redisplays it
+    // after rebuilding its paginated views.
+    const cfi = reader.readerCfi || reader.rendition.location?.start?.cfi || null;
+    if (cfi) reader.readerCfi = cfi;
+    saveReadingProgress(reader);
+
+    window.requestAnimationFrame(() => {
+      if (activeReader === reader) {
+        reader.rendition.resize(undefined, undefined, cfi || undefined);
+      }
+      resolve();
+    });
+  });
+}
+
 async function toggleReaderFullscreen() {
   const readerView = document.querySelector("#readerInlineView");
   const stage = document.querySelector("#readerFullscreenStage");
@@ -4323,7 +4355,7 @@ async function toggleReaderFullscreen() {
     if (activeReader?.type === "pdf") {
       await renderPdfPage(activeReader.page);
     } else if (activeReader?.type === "epub") {
-      activeReader.rendition.resize();
+      await resizeEpubReaderPreservingPosition(activeReader);
     }
   }
 }
@@ -4331,7 +4363,7 @@ async function toggleReaderFullscreen() {
 function handleReaderFullscreenChange() {
   updateReaderFullscreenButton();
   if (activeReader?.type === "epub") {
-    activeReader.rendition.resize();
+    void resizeEpubReaderPreservingPosition(activeReader);
   }
 }
 
