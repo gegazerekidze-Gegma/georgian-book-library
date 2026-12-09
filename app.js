@@ -6593,6 +6593,71 @@ function closeAdminBookEditor(options = {}) {
   }
 }
 
+function getStoredUploadFileName(path) {
+  const raw = String(path || "").split("/").pop() || "";
+  try { return decodeURIComponent(raw); } catch (_) { return raw; }
+}
+
+function setEditBookUploadStatus(field, state, message) {
+  const selectors = {
+    cover: "#editCurrentCoverFile",
+    file: "#editCurrentFile",
+    downloadPdfFile: "#editCurrentDownloadPdf"
+  };
+  const output = document.querySelector(selectors[field]);
+  if (!output) return;
+  output.dataset.state = state;
+  output.textContent = message;
+}
+
+function renderEditBookSavedFileStatuses(book) {
+  const coverStatus = book.coverPath
+    ? {state:"saved", text:"მიმდინარე ყდის სურათი მიბმულია: " + getStoredUploadFileName(book.coverPath)}
+    : book.metadataCoverUrl
+      ? {state:"linked", text:"ყდა მითითებულია პოსტერის ბმულით; ცალკე სურათის ფაილი არ არის მიბმული."}
+      : {state:"empty", text:"ყდის სურათი ჯერ არ არის მიბმული."};
+  setEditBookUploadStatus("cover", coverStatus.state, coverStatus.text);
+
+  setEditBookUploadStatus(
+    "file",
+    book.filePath ? "saved" : "empty",
+    book.filePath
+      ? "მიმდინარე წიგნის ფაილი მიბმულია: " + getStoredUploadFileName(book.filePath) + " · " + (book.format || "ფორმატი უცნობია")
+      : "მიმდინარე წიგნის ფაილი ჯერ არ არის მიბმული."
+  );
+
+  setEditBookUploadStatus(
+    "downloadPdfFile",
+    book.downloadFilePath ? "saved" : "empty",
+    book.downloadFilePath
+      ? "მიმდინარე ჩამოსატვირთი PDF მიბმულია: " + getStoredUploadFileName(book.downloadFilePath)
+      : "ჩამოსატვირთი PDF ჯერ არ არის მიბმული."
+  );
+}
+
+function updateEditBookUploadSelection(input) {
+  if (!input || !["cover", "file", "downloadPdfFile"].includes(input.name)) return;
+  const selected = input.files?.[0];
+  if (!selected) {
+    const id = String(document.querySelector('#editBookForm [name="id"]')?.value || "");
+    const book = books.find(item => String(item.id) === id);
+    if (book) renderEditBookSavedFileStatuses(book);
+    return;
+  }
+  const labels = {
+    cover: "ახალი ყდის სურათი",
+    file: "ახალი წიგნის ფაილი",
+    downloadPdfFile: "ახალი ჩამოსატვირთი PDF"
+  };
+  const current = input.name === "cover" ? "არსებული ყდა" :
+    input.name === "file" ? "არსებული წიგნის ფაილი" : "არსებული ჩამოსატვირთი PDF";
+  setEditBookUploadStatus(
+    input.name,
+    "selected",
+    `${labels[input.name]} არჩეულია: ${selected.name} · ${formatAdminUploadFileSize(selected.size)}. შენახვის შემდეგ ${current} ჩანაცვლდება.`
+  );
+}
+
 async function editBook(id) {
   const book = books.find(item => String(item.id) === String(id));
   if (!book || book.demo) return;
@@ -6627,12 +6692,7 @@ async function editBook(id) {
     coverCurrent.classList.add("hidden");
   }
 
-  document.querySelector("#editCurrentFile").textContent =
-    book.format ? `მიმდინარე ფაილი: ${book.format}` : "მიმდინარე ფაილი მითითებული არ არის";
-  const currentDownloadPdf = document.querySelector("#editCurrentDownloadPdf");
-  if (currentDownloadPdf) currentDownloadPdf.textContent = book.downloadFilePath
-    ? "ჩამოსატვირთი PDF: ატვირთულია"
-    : "ჩამოსატვირთი PDF: ჯერ არ არის ატვირთული";
+  renderEditBookSavedFileStatuses(book);
   document.querySelector("#editBookNotice").classList.add("hidden");
   document.querySelector("#editBookTranslationNotice").classList.add("hidden");
   document.querySelector("#editBookDescriptionNotice").classList.add("hidden");
@@ -6886,6 +6946,18 @@ async function saveBookEdits(event) {
   let newCoverPath = null;
   let databaseSaved = false;
 
+  if (newCover instanceof File && newCover.size) {
+    setEditBookUploadStatus("cover", "uploading", `იტვირთება ახალი ყდის სურათი: ${newCover.name}`);
+  }
+  if (newFile instanceof File && newFile.size) {
+    setEditBookUploadStatus("file", "uploading", `იტვირთება ახალი წიგნის ფაილი: ${newFile.name}`);
+  }
+  if (hasNewDownloadPdf) {
+    setEditBookUploadStatus("downloadPdfFile", "uploading", `იტვირთება ახალი ჩამოსატვირთი PDF: ${newDownloadPdf.name}`);
+  } else if (removeDownloadPdf) {
+    setEditBookUploadStatus("downloadPdfFile", "selected", "არსებული ჩამოსატვირთი PDF წაიშლება ცვლილებების შენახვისას.");
+  }
+
   try {
     if (newFile instanceof File && newFile.size && (!pageCountInput || fileExt === "pdf") && pageCountColumnAvailable) {
       submit.textContent = "გვერდები ითვლება...";
@@ -6896,7 +6968,8 @@ async function saveBookEdits(event) {
       }
     }
     if (newFile instanceof File && newFile.size) {
-      newFilePath = `books/${id}/${Date.now()}-${crypto.randomUUID()}.${fileExt}`;
+      const storedFileName = String(newFile.name || "book").split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g, "_") || `book.${fileExt}`;
+      newFilePath = `books/${id}/${Date.now()}-${crypto.randomUUID()}-${storedFileName}`;
       const {error} = await db.storage.from("book-files").upload(newFilePath, newFile, {
         contentType: fileExt === "pdf" ? "application/pdf" : "application/epub+zip",
         upsert: false
@@ -6905,7 +6978,8 @@ async function saveBookEdits(event) {
     }
 
     if (hasNewDownloadPdf) {
-      newDownloadPdfPath = `books/${id}/downloads/${Date.now()}-${crypto.randomUUID()}.pdf`;
+      const storedPdfName = String(newDownloadPdf.name || "download.pdf").split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g, "_") || "download.pdf";
+      newDownloadPdfPath = `books/${id}/downloads/${Date.now()}-${crypto.randomUUID()}-${storedPdfName}`;
       const {error} = await db.storage.from("book-files").upload(newDownloadPdfPath, newDownloadPdf, {
         contentType: "application/pdf",
         upsert: false
@@ -6916,7 +6990,8 @@ async function saveBookEdits(event) {
     if (newCover instanceof File && newCover.size) {
       const coverExt = (newCover.name.toLowerCase().split(".").pop() || "img")
         .replace(/[^a-z0-9]/g, "") || "img";
-      newCoverPath = `covers/${id}/${Date.now()}-${crypto.randomUUID()}.${coverExt}`;
+      const storedCoverName = String(newCover.name || `cover.${coverExt}`).split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g, "_") || `cover.${coverExt}`;
+      newCoverPath = `covers/${id}/${Date.now()}-${crypto.randomUUID()}-${storedCoverName}`;
       const {error} = await db.storage.from("book-covers").upload(newCoverPath, newCover, {
         contentType: newCover.type,
         upsert: false
@@ -7003,6 +7078,15 @@ async function saveBookEdits(event) {
     showAdminTab("manage");
   } catch (error) {
     console.error("Book edit failed:", error);
+    if (newCover instanceof File && newCover.size) {
+      setEditBookUploadStatus("cover", "error", `ყდის სურათის შენახვა ვერ მოხერხდა: ${newCover.name}`);
+    }
+    if (newFile instanceof File && newFile.size) {
+      setEditBookUploadStatus("file", "error", `წიგნის ფაილის შენახვა ვერ მოხერხდა: ${newFile.name}`);
+    }
+    if (hasNewDownloadPdf) {
+      setEditBookUploadStatus("downloadPdfFile", "error", `ჩამოსატვირთი PDF-ის შენახვა ვერ მოხერხდა: ${newDownloadPdf.name}`);
+    }
     if (!databaseSaved) {
       const rollback = [];
       if (newFilePath) rollback.push(db.storage.from("book-files").remove([newFilePath]));
@@ -7554,6 +7638,38 @@ document.querySelector("#editFindBookDescription").addEventListener("click", () 
 document.querySelector("#editTranslateBookDescription").addEventListener("click", () => void translateEditBookDescription());
 document.querySelector("#adminBookEditCancel").addEventListener("click", () => closeAdminBookEditor());
 document.querySelector("#adminBookEditCancelBottom").addEventListener("click", () => closeAdminBookEditor());
+document.querySelector("#editBookForm").addEventListener("change", event => {
+  const input = event.target.closest('input[type="file"][name]');
+  if (input) updateEditBookUploadSelection(input);
+  if (event.target.matches('[name="removeDownloadPdf"]')) {
+    const remove = event.target.checked;
+    const id = String(document.querySelector('#editBookForm [name="id"]')?.value || "");
+    const book = books.find(item => String(item.id) === id);
+    if (remove) {
+      setEditBookUploadStatus("downloadPdfFile", "selected", "არსებული ჩამოსატვირთი PDF წაიშლება ცვლილებების შენახვისას.");
+    } else if (book) {
+      renderEditBookSavedFileStatuses(book);
+    }
+  }
+});
+document.querySelector('#editBookForm [name="coverUrl"]').addEventListener("input", event => {
+  const input = document.querySelector('#editBookForm [name="cover"]');
+  if (input?.files?.length) return;
+  const id = String(document.querySelector('#editBookForm [name="id"]')?.value || "");
+  const book = books.find(item => String(item.id) === id);
+  const value = String(event.currentTarget.value || "").trim();
+  if (value) {
+    setEditBookUploadStatus(
+      "cover",
+      "linked",
+      book?.coverPath
+        ? "პოსტერის ახალი ბმული მითითებულია; შენახვისას ატვირთული ყდა ამ ბმულით ჩანაცვლდება."
+        : "ყდა მითითებულია პოსტერის ბმულით; ცალკე სურათის ფაილი არ აიტვირთება."
+    );
+  } else if (book) {
+    renderEditBookSavedFileStatuses(book);
+  }
+});
 document.querySelector("#editBookForm").addEventListener("submit", saveBookEdits);
 document.querySelector("#myShelfOpen")?.addEventListener("click",openMyShelfDialog);
 document.querySelector("#favoriteAuthorsOpen")?.addEventListener("click",openFavoriteAuthorsPage);
