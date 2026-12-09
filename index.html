@@ -869,9 +869,12 @@
             <button id="translateBookDescription" class="secondary-btn" type="button">აღწერის ქართულად თარგმნა</button>
           </div>
           <label>წიგნის ფაილი <small>(PDF ან EPUB — ონლაინ წასაკითხად)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
+          <p id="addBookMainFileStatus" class="admin-upload-file-status" data-add-upload-status="file" data-state="empty" role="status" aria-live="polite">ფაილი ჯერ არჩეული არ არის.</p>
           <label>ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ამ ფაილს ჩამოტვირთავს მომხმარებელი, როცა მის მოთხოვნას დაამტკიცებ)</small><input name="downloadPdfFile" type="file" accept=".pdf,application/pdf"></label>
+          <p id="addBookDownloadPdfStatus" class="admin-upload-file-status" data-add-upload-status="downloadPdfFile" data-state="empty" role="status" aria-live="polite">ცალკე ჩამოსატვირთი PDF ჯერ არ არის არჩეული.</p>
           <p id="addDownloadPdfHelp" class="muted hidden"></p>
           <label>ყდის სურათის ატვირთვა <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small><input name="cover" type="file" accept="image/*"></label>
+          <p id="addBookCoverStatus" class="admin-upload-file-status" data-add-upload-status="cover" data-state="empty" role="status" aria-live="polite">ყდის სურათი ჯერ არჩეული არ არის.</p>
           <label>პოსტერის ლინკი <small>(არასავალდებულო — ჩასვი სურათის პირდაპირი ბმული)</small>
             <input name="coverUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/poster.jpg">
           </label>
