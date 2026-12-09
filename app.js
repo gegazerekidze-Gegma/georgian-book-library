@@ -7041,6 +7041,73 @@ async function deleteBook(id) {
   await loadBooks();
 }
 
+const addBookUploadStatusDefaults = {
+  file: "ფაილი ჯერ არჩეული არ არის.",
+  downloadPdfFile: "ცალკე ჩამოსატვირთი PDF ჯერ არ არის არჩეული.",
+  cover: "ყდის სურათი ჯერ არჩეული არ არის."
+};
+
+function formatAdminUploadFileSize(bytes) {
+  const size = Number(bytes) || 0;
+  if (size < 1024 * 1024) return Math.max(1, Math.round(size / 1024)) + " KB";
+  return (size / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function setAddBookUploadStatus(field, state, message) {
+  const output = document.querySelector(`[data-add-upload-status="${field}"]`);
+  if (!output) return;
+  output.dataset.state = state;
+  output.textContent = message || addBookUploadStatusDefaults[field] || "";
+}
+
+function updateAddBookUploadSelection(input) {
+  if (!input || !Object.prototype.hasOwnProperty.call(addBookUploadStatusDefaults, input.name)) return;
+  const file = input.files?.[0];
+  if (file) {
+    const label = input.name === "file" ? "წიგნის ფაილი" :
+      input.name === "downloadPdfFile" ? "ჩამოსატვირთი PDF" : "ყდის სურათი";
+    setAddBookUploadStatus(
+      input.name,
+      "selected",
+      `არჩეულია ${label}: ${file.name} · ${formatAdminUploadFileSize(file.size)}. შენახვის შემდეგ გამოჩნდება მიბმული ფაილის სტატუსი.`
+    );
+    return;
+  }
+
+  if (input.name === "cover") {
+    const coverUrl = String(document.querySelector('#uploadForm [name="coverUrl"]')?.value || "").trim();
+    if (coverUrl) {
+      setAddBookUploadStatus("cover", "linked", "ყდა მითითებულია პოსტერის ბმულით; სურათის ფაილი ცალკე არ ატვირთულა.");
+      return;
+    }
+  }
+  setAddBookUploadStatus(input.name, "empty", addBookUploadStatusDefaults[input.name]);
+}
+
+function showLastAddedBookUploadStatuses({title, file, downloadPdfFile, coverFile, coverUrl}) {
+  setAddBookUploadStatus("file", "saved", `მიბმულია წიგნზე „${title}“: ${file.name}`);
+  setAddBookUploadStatus(
+    "downloadPdfFile",
+    downloadPdfFile
+      ? "saved"
+      : "empty",
+    downloadPdfFile
+      ? `მიბმულია წიგნზე „${title}“: ${downloadPdfFile.name}`
+      : "ამ წიგნისთვის ცალკე ჩამოსატვირთი PDF არ ატვირთულა."
+  );
+  setAddBookUploadStatus(
+    "cover",
+    coverFile
+      ? "saved"
+      : coverUrl ? "linked" : "empty",
+    coverFile
+      ? `ყდის სურათი მიბმულია წიგნზე „${title}“: ${coverFile.name}`
+      : coverUrl
+        ? "ყდა მიბმულია პოსტერის ბმულით; ცალკე სურათის ფაილი არ ატვირთულა."
+        : "ამ წიგნისთვის ყდის სურათი არ ატვირთულა."
+  );
+}
+
 async function uploadBook(event) {
   event.preventDefault();
   if (!isAdmin || !adminUser) return;
@@ -7101,6 +7168,20 @@ async function uploadBook(event) {
   submit.disabled = true;
   const oldText = submit.textContent;
   submit.textContent = "იტვირთება...";
+  setAddBookUploadStatus("file", "uploading", `იტვირთება: ${file.name}`);
+  if (hasDownloadPdfFile) {
+    setAddBookUploadStatus("downloadPdfFile", "uploading", `იტვირთება ჩამოსატვირთი PDF: ${downloadPdfFile.name}`);
+  } else {
+    setAddBookUploadStatus("downloadPdfFile", "empty", "ამ წიგნისთვის ცალკე ჩამოსატვირთი PDF არ არის არჩეული.");
+  }
+  if (hasCoverFile) {
+    setAddBookUploadStatus("cover", "uploading", `იტვირთება ყდის სურათი: ${coverFile.name}`);
+  } else if (coverUrl) {
+    setAddBookUploadStatus("cover", "linked", "ყდა მითითებულია პოსტერის ბმულით; სურათის ფაილი ცალკე არ იტვირთება.");
+  } else {
+    setAddBookUploadStatus("cover", "empty", "ყდის სურათი არ არის არჩეული.");
+  }
+
   const id = crypto.randomUUID();
   const filePath = `books/${id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
   let downloadPdfPath = null;
@@ -7167,6 +7248,13 @@ async function uploadBook(event) {
     if (error) throw error;
 
     form.reset();
+    showLastAddedBookUploadStatuses({
+      title,
+      file,
+      downloadPdfFile: hasDownloadPdfFile ? downloadPdfFile : null,
+      coverFile: hasCoverFile ? coverFile : null,
+      coverUrl: hasCoverFile ? "" : coverUrl
+    });
     form.querySelector('[name="isPublished"]').checked = true;
     // Keep the default download permission off for the next new-book upload.
     form.elements.downloadEnabled.checked = false;
@@ -7184,6 +7272,13 @@ async function uploadBook(event) {
     showAdminTab("manage");
   } catch (error) {
     console.error(error);
+    setAddBookUploadStatus("file", "error", `ატვირთვა ვერ დასრულდა. არჩეული ფაილი: ${file.name}`);
+    if (hasDownloadPdfFile) {
+      setAddBookUploadStatus("downloadPdfFile", "error", `ჩამოსატვირთი PDF ვერ აიტვირთა: ${downloadPdfFile.name}`);
+    }
+    if (hasCoverFile) {
+      setAddBookUploadStatus("cover", "error", `ყდის სურათი ვერ აიტვირთა: ${coverFile.name}`);
+    }
     await db.storage.from("book-files").remove([filePath]);
     if (downloadPdfPath) await db.storage.from("book-files").remove([downloadPdfPath]);
     if (coverPath) await db.storage.from("book-covers").remove([coverPath]);
@@ -7427,6 +7522,20 @@ document.querySelectorAll(".admin-tab").forEach(button =>
 );
 document.querySelector("#adminLoginForm").addEventListener("submit", submitAdminLogin);
 document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
+document.querySelector("#uploadForm").addEventListener("change", event => {
+  const input = event.target.closest('input[type="file"][name]');
+  if (input) updateAddBookUploadSelection(input);
+});
+document.querySelector('#uploadForm [name="coverUrl"]').addEventListener("input", event => {
+  const coverInput = document.querySelector('#uploadForm [name="cover"]');
+  if (coverInput?.files?.length) return;
+  const value = String(event.currentTarget.value || "").trim();
+  setAddBookUploadStatus(
+    "cover",
+    value ? "linked" : "empty",
+    value ? "ყდა მითითებულია პოსტერის ბმულით; ცალკე სურათის ფაილი არ ატვირთულა." : addBookUploadStatusDefaults.cover
+  );
+});
 document.querySelector("#uploadForm").addEventListener("submit", uploadBook);
 document.querySelector("#bookInlineBack").addEventListener("click", () => closeInlineBook());
 document.querySelector("#bookMetadataSearchButton").addEventListener("click", searchBookMetadata);
