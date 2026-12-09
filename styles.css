@@ -7690,3 +7690,63 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
   padding: 8px 11px;
   font-size: 10px;
 }
+
+
+/* Clear file attachment feedback in Admin > Add book. */
+.admin-upload-file-status {
+  display: block;
+  margin: -3px 0 12px;
+  padding: 9px 11px;
+  border: 1px solid rgba(130, 137, 151, .24);
+  border-radius: 7px;
+  background: rgba(17, 19, 24, .72);
+  color: #a9aab4;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.admin-upload-file-status::before {
+  content: "○";
+  display: inline-block;
+  margin-right: 7px;
+  color: #8d929e;
+  font-weight: 700;
+}
+.admin-upload-file-status[data-state="selected"],
+.admin-upload-file-status[data-state="uploading"] {
+  border-color: rgba(161, 141, 101, .48);
+  background: rgba(71, 56, 31, .2);
+  color: #e0c58f;
+}
+.admin-upload-file-status[data-state="selected"]::before,
+.admin-upload-file-status[data-state="uploading"]::before {
+  content: "◷";
+  color: #d7b77c;
+}
+.admin-upload-file-status[data-state="saved"] {
+  border-color: rgba(139, 174, 103, .48);
+  background: rgba(38, 53, 28, .48);
+  color: #c8e3a8;
+}
+.admin-upload-file-status[data-state="saved"]::before {
+  content: "✓";
+  color: #b9dc91;
+}
+.admin-upload-file-status[data-state="linked"] {
+  border-color: rgba(113, 151, 180, .42);
+  background: rgba(28, 48, 63, .35);
+  color: #b9d6ea;
+}
+.admin-upload-file-status[data-state="linked"]::before {
+  content: "↗";
+  color: #9dc4e2;
+}
+.admin-upload-file-status[data-state="error"] {
+  border-color: rgba(190, 92, 92, .55);
+  background: rgba(76, 27, 31, .4);
+  color: #ffb5b5;
+}
+.admin-upload-file-status[data-state="error"]::before {
+  content: "!";
+  color: #ff9999;
+}
