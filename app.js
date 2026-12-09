@@ -2064,22 +2064,38 @@ async function loadAdminDownloadRequests() {
 }
 
 function updateAdminInboxBadge(bookReportCount, downloadRequestCount) {
-  const badge = document.querySelector("#adminInboxBadge");
-  if (!badge) return;
+  const badges = [
+    document.querySelector("#adminInboxBadge"),
+    document.querySelector("#adminOpenBadge")
+  ].filter(Boolean);
 
   const reports = Math.max(0, Number(bookReportCount) || 0);
   const requests = Math.max(0, Number(downloadRequestCount) || 0);
   const total = reports + requests;
-  badge.textContent = total > 99 ? "99+" : String(total);
-  badge.classList.toggle("hidden", total === 0);
+  const countLabel = total > 99 ? "99+" : String(total);
+  const description = `ახალი წიგნის შეტყობინებები: ${reports} · PDF მოთხოვნები: ${requests}`;
 
-  const tab = badge.closest(".admin-tab");
-  if (tab) {
-    const description = `ახალი წიგნის შეტყობინებები: ${reports} · PDF მოთხოვნები: ${requests}`;
-    tab.title = description;
-    tab.setAttribute("aria-label", `შეტყობინებები. ${description}`);
+  badges.forEach(badge => {
+    badge.textContent = countLabel;
+    badge.classList.toggle("hidden", total === 0);
+    badge.dataset.bookReportsCount = String(reports);
+    badge.dataset.downloadRequestsCount = String(requests);
+    badge.setAttribute("aria-label", `${reports} ახალი წიგნის შეტყობინება და ${requests} ახალი PDF მოთხოვნა`);
+
+    const tab = badge.closest(".admin-tab");
+    if (tab) {
+      tab.title = description;
+      tab.setAttribute("aria-label", `შეტყობინებები. ${description}`);
+    }
+  });
+
+  const adminButton = document.querySelector("#adminOpen");
+  if (adminButton) {
+    adminButton.title = total > 0
+      ? `${description}. დააჭირე შეტყობინებების სანახავად.`
+      : "ადმინ პანელი";
+    adminButton.setAttribute("aria-label", `ადმინ პანელი. ${description}`);
   }
-  badge.setAttribute("aria-label", `${reports} ახალი წიგნის შეტყობინება და ${requests} ახალი PDF მოთხოვნა`);
 }
 
 async function refreshAdminInboxBadge() {
@@ -3141,6 +3157,10 @@ async function refreshCurrentUser(user) {
   currentUser = nextUser;
   currentUserAccess = {onlineReadingEnabled:false, downloadEnabled:false};
   userAccessReady = !nextUser;
+  if (adminInboxChannel) {
+    void db?.removeChannel(adminInboxChannel);
+    adminInboxChannel = null;
+  }
   isAdmin = false;
   adminUser = null;
 
@@ -3203,6 +3223,12 @@ async function refreshCurrentUser(user) {
     } catch (_) {}
 
     renderAccountStateSafely();
+    // On the public homepage, keep the admin inbox count and realtime listener
+    // active as soon as the signed-in account is confirmed as an administrator.
+    if (isAdmin && !isAdminPage) {
+      void refreshAdminInboxBadge();
+      startAdminInboxRealtime();
+    }
     document.documentElement.classList.remove("account-cached-session", "account-cached-admin");
     applyMaintenanceMode();
 

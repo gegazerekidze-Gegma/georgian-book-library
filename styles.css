@@ -7771,3 +7771,14 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
   content: "!";
   color: #ff9999;
 }
+
+
+/* Show the same unread inbox count on the public homepage admin shortcut. */
+#adminOpen {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#adminOpenBadge {
+  margin-left: 6px;
+}
