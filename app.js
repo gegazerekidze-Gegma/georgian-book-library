@@ -78,7 +78,7 @@ let userAccessReady = false;
 let adminUsers = [];
 let adminReports = [];
 let adminDownloadRequests = [];
-let adminDownloadRequestChannel = null;
+let adminInboxChannel = null;
 let userDownloadRequestChannel = null;
 let activeBookDetailsId = "";
 let physicalBooks = [];
@@ -2048,6 +2048,7 @@ async function loadAdminDownloadRequests() {
     if (error) throw error;
     adminDownloadRequests = data || [];
     renderAdminDownloadRequests();
+    void refreshAdminInboxBadge();
   } catch (error) {
     console.error("Download permission requests could not be loaded:", error);
     adminDownloadRequests = [];
@@ -2062,47 +2063,90 @@ async function loadAdminDownloadRequests() {
   }
 }
 
-function updateAdminDownloadRequestBadge(count) {
-  const badge = document.querySelector("#adminDownloadRequestsBadge");
+function updateAdminInboxBadge(bookReportCount, downloadRequestCount) {
+  const badge = document.querySelector("#adminInboxBadge");
   if (!badge) return;
-  const pendingCount = Math.max(0, Number(count) || 0);
-  badge.textContent = String(pendingCount);
-  badge.classList.toggle("hidden", pendingCount === 0);
+
+  const reports = Math.max(0, Number(bookReportCount) || 0);
+  const requests = Math.max(0, Number(downloadRequestCount) || 0);
+  const total = reports + requests;
+  badge.textContent = total > 99 ? "99+" : String(total);
+  badge.classList.toggle("hidden", total === 0);
+
+  const tab = badge.closest(".admin-tab");
+  if (tab) {
+    const description = `ახალი წიგნის შეტყობინებები: ${reports} · PDF მოთხოვნები: ${requests}`;
+    tab.title = description;
+    tab.setAttribute("aria-label", `შეტყობინებები. ${description}`);
+  }
+  badge.setAttribute("aria-label", `${reports} ახალი წიგნის შეტყობინება და ${requests} ახალი PDF მოთხოვნა`);
 }
 
-async function refreshAdminDownloadRequestBadge() {
+async function refreshAdminInboxBadge() {
   if (!isAdmin || !db) return;
+  const badge = document.querySelector("#adminInboxBadge");
+  let reports = Number(badge?.dataset.bookReportsCount || 0);
+  let requests = Number(badge?.dataset.downloadRequestsCount || 0);
+
   try {
-    const {count, error} = await db.from("download_requests")
-      .select("id", {count:"exact", head:true})
-      .eq("status", "pending");
-    if (error) throw error;
-    updateAdminDownloadRequestBadge(count || 0);
+    const [reportsResult, requestsResult] = await Promise.all([
+      db.from("book_reports")
+        .select("id", {count:"exact", head:true})
+        .eq("status", "new"),
+      db.from("download_requests")
+        .select("id", {count:"exact", head:true})
+        .eq("status", "pending")
+    ]);
+
+    if (reportsResult.error) {
+      console.warn("Could not count new book reports:", reportsResult.error);
+    } else {
+      reports = reportsResult.count || 0;
+    }
+
+    if (requestsResult.error) {
+      console.warn("Could not count pending download requests:", requestsResult.error);
+    } else {
+      requests = requestsResult.count || 0;
+    }
+
+    if (badge) {
+      badge.dataset.bookReportsCount = String(reports);
+      badge.dataset.downloadRequestsCount = String(requests);
+    }
+    updateAdminInboxBadge(reports, requests);
   } catch (error) {
-    // A not-yet-installed migration must not prevent the rest of the admin panel loading.
-    console.warn("Could not refresh download request badge:", error);
-    updateAdminDownloadRequestBadge(0);
+    console.warn("Could not refresh admin inbox badge:", error);
   }
 }
 
-function startAdminDownloadRequestRealtime() {
+function startAdminInboxRealtime() {
   if (!db || !isAdmin) return;
-  if (adminDownloadRequestChannel) {
-    void db.removeChannel(adminDownloadRequestChannel);
-    adminDownloadRequestChannel = null;
+  if (adminInboxChannel) {
+    void db.removeChannel(adminInboxChannel);
+    adminInboxChannel = null;
   }
-  adminDownloadRequestChannel = db.channel("gega-admin-download-requests")
+
+  const refreshInbox = () => {
+    void refreshAdminInboxBadge();
+    const reportsPane = document.querySelector("#adminReports");
+    if (reportsPane && !reportsPane.classList.contains("hidden")) {
+      void loadAdminReports();
+      void loadAdminDownloadRequests();
+    }
+  };
+
+  adminInboxChannel = db.channel("gega-admin-inbox")
+    .on("postgres_changes", {
+      event:"*",
+      schema:"public",
+      table:"book_reports"
+    }, refreshInbox)
     .on("postgres_changes", {
       event:"*",
       schema:"public",
       table:"download_requests"
-    }, () => {
-      void refreshAdminDownloadRequestBadge();
-      const reportsPane = document.querySelector("#adminReports");
-      if (reportsPane && !reportsPane.classList.contains("hidden")) {
-        void loadAdminDownloadRequests();
-      }
-    })
+    }, refreshInbox)
     .subscribe();
 }
 
@@ -2174,7 +2218,6 @@ function renderAdminDownloadRequests() {
   if (!list || !count) return;
   const pending = adminDownloadRequests.filter(item => item.status === "pending").length;
   count.textContent = `ახალი: ${pending} · სულ: ${adminDownloadRequests.length}`;
-  updateAdminDownloadRequestBadge(pending);
 
   list.innerHTML = adminDownloadRequests.length ? adminDownloadRequests.map(request => {
     const requestDate = request.created_at
@@ -2303,6 +2346,7 @@ async function loadAdminReports() {
     if (error) throw error;
     adminReports = data || [];
     renderAdminReports();
+    void refreshAdminInboxBadge();
   } catch (error) {
     console.error("Book reports could not be loaded:",error);
     adminReports = [];
@@ -3816,8 +3860,8 @@ function showAdminWorkspace(user) {
   document.querySelector("#adminSignedInAs").textContent = user.email || "ადმინისტრატორი";
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
   showAdminTab(requestedTab === "physical" ? "physical" : "manage");
-  void refreshAdminDownloadRequestBadge();
-  startAdminDownloadRequestRealtime();
+  void refreshAdminInboxBadge();
+  startAdminInboxRealtime();
 }
 
 function showAdminLogin(message = "", isError = false) {
