@@ -3394,6 +3394,21 @@ button.book-series-badge {
 }
 
 
+.admin-report-actions .admin-delete-entry {
+  margin-left: auto;
+  border-color: rgba(190, 105, 105, .42);
+  color: #e5b2b2;
+}
+.admin-report-actions .admin-delete-entry:hover {
+  border-color: rgba(220, 115, 115, .72);
+  background: rgba(150, 55, 55, .12);
+}
+@media (max-width: 620px) {
+  .admin-report-actions .admin-delete-entry {
+    margin-left: 0;
+  }
+}
+
 /* Catalog pagination: six books per page with compact, accessible controls. */
 .catalog-pagination {
   display: flex;
