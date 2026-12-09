@@ -3882,6 +3882,7 @@ async function openAdminPanel() {
     document.querySelector("#adminBackToSite").classList.remove("hidden");
     showAdminWorkspace(sessionUser);
     await Promise.all([loadBooks(), loadSettings()]);
+    await openRequestedAdminBookEditor();
   } catch (error) {
     console.error("Admin session validation failed:", error);
     await refreshCurrentUser(null);
@@ -4055,6 +4056,7 @@ async function openBook(id) {
       ${detailMetadata ? `<div class="book-detail-meta">${detailMetadata}</div>` : ""}
       ${bookDetailVisibility.description ? `<p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>` : ""}${actions}${downloadStatus}
       <div class="detail-actions discovery-detail-actions">
+        ${isAdmin && !book.demo ? `<button class="secondary-btn admin-book-detail-edit" type="button" data-edit-open-book="${escapeHtml(book.id)}">✎ წიგნის რედაქტირება</button>` : ""}
         <button class="secondary-btn" type="button" data-share-book="${escapeHtml(book.id)}">წიგნის გაზიარება ↗</button>
         ${bookDetailVisibility.series && book.seriesName ? `<button class="secondary-btn" type="button" data-open-series="${escapeHtml(book.seriesName)}">სერიის ყველა წიგნი</button>` : ""}
         ${book.demo ? "" : `<button class="secondary-btn" type="button" data-report-book="${escapeHtml(book.id)}">შეცდომის შეტყობინება</button>`}
@@ -6658,6 +6660,29 @@ function updateEditBookUploadSelection(input) {
   );
 }
 
+async function openRequestedAdminBookEditor() {
+  if (!isAdmin) return;
+  const url = new URL(window.location.href);
+  const requestedBookId = url.searchParams.get("editBook");
+  if (!requestedBookId) return;
+
+  const book = books.find(item => String(item.id) === String(requestedBookId));
+  url.searchParams.delete("editBook");
+  window.history.replaceState(window.history.state || {}, "", url.toString());
+
+  if (!book || book.demo) {
+    setNotice(
+      document.querySelector("#adminAuthNotice"),
+      "რედაქტირებისთვის მითითებული წიგნი ვერ მოიძებნა.",
+      true
+    );
+    return;
+  }
+
+  showAdminTab("manage");
+  await editBook(book.id);
+}
+
 async function editBook(id) {
   const book = books.find(item => String(item.id) === String(id));
   if (!book || book.demo) return;
@@ -7395,6 +7420,7 @@ async function submitAdminLogin(event) {
     document.querySelector("#adminPassword").value = "";
     showAdminWorkspace(data.user);
     await Promise.all([loadBooks(), loadSettings()]);
+    await openRequestedAdminBookEditor();
   } catch (error) {
     showAdminLogin(error.message || "შესვლა ვერ მოხერხდა.", true);
   } finally {
@@ -7824,6 +7850,15 @@ document.querySelector("#bookDetails").addEventListener("click", event => {
       openAllAuthorsPage();
     } else {
       closeInlineBook();
+    }
+    return;
+  }
+  const editOpenedBookButton = event.target.closest("[data-edit-open-book]");
+  if (editOpenedBookButton) {
+    if (!isAdmin) return;
+    const bookId = String(editOpenedBookButton.dataset.editOpenBook || "");
+    if (bookId) {
+      window.location.assign("/?admin=1&editBook=" + encodeURIComponent(bookId));
     }
     return;
   }
