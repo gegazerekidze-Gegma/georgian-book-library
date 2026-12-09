@@ -7678,18 +7678,24 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
 }
 .admin-tab-badge {
   display: inline-flex;
-  min-width: 17px;
-  height: 17px;
-  margin-left: 4px;
+  min-width: 19px;
+  height: 19px;
+  margin-left: 5px;
   align-items: center;
   justify-content: center;
   border-radius: 20px;
-  padding: 0 5px;
-  background: #a9bc73;
-  color: #15180f;
+  padding: 0 6px;
+  background: #bd5959;
+  color: #fff;
   font-size: 9px;
   font-weight: 800;
   vertical-align: middle;
+  box-shadow: 0 0 0 2px rgba(189, 89, 89, .14);
+  animation: admin-inbox-badge-appear .22s ease-out;
+}
+@keyframes admin-inbox-badge-appear {
+  from { transform: scale(.75); opacity: .45; }
+  to { transform: scale(1); opacity: 1; }
 }
 .admin-download-requests-heading {
   margin-top: 30px;
