@@ -2135,6 +2135,39 @@ function startUserDownloadRequestRealtime(user) {
 }
 
 
+async function deleteAdminDownloadRequest(requestId, button) {
+  if (!isAdmin || !db) return;
+  const request = adminDownloadRequests.find(item => String(item.id) === String(requestId));
+  if (!request) return;
+
+  const permissionWarning = request.status === "approved"
+    ? " ამ წაშლით მომხმარებელს ამ კონკრეტული წიგნის ჩამოტვირთვის უფლებაც გაუუქმდება."
+    : "";
+  if (!confirm(`წაშალო „${request.book_title || "წიგნის"}“ ჩამოტვირთვის მოთხოვნა მომხმარებლისგან ${request.requester_email || "უცნობი მომხმარებელი"}?${permissionWarning} ეს მოქმედება შეუქცევადია.`)) return;
+
+  const card = button?.closest(".admin-download-request-card");
+  card?.querySelectorAll("button").forEach(item => item.disabled = true);
+  try {
+    const {error} = await db.rpc("admin_delete_download_request", {p_request_id:requestId});
+    if (error) throw error;
+    setNotice(
+      document.querySelector("#adminDownloadRequestsNotice"),
+      request.status === "approved"
+        ? "მოთხოვნა წაიშალა და ამ წიგნის ჩამოტვირთვის უფლებაც გაუქმდა."
+        : "ჩამოტვირთვის მოთხოვნა წაიშალა."
+    );
+    await loadAdminDownloadRequests();
+  } catch (error) {
+    console.error("Could not delete download request:", error);
+    card?.querySelectorAll("button").forEach(item => item.disabled = false);
+    setNotice(
+      document.querySelector("#adminDownloadRequestsNotice"),
+      "მოთხოვნის წაშლა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"),
+      true
+    );
+  }
+}
+
 function renderAdminDownloadRequests() {
   const list = document.querySelector("#adminDownloadRequestsList");
   const count = document.querySelector("#adminDownloadRequestsCount");
@@ -2175,6 +2208,9 @@ function renderAdminDownloadRequests() {
       '<div class="admin-report-type">მომხმარებელი: ' + escapeHtml(request.requester_email || "ელფოსტა უცნობია") + '</div>' +
       '<p>მომხმარებელი ითხოვს ამ წიგნის ჩამოტვირთვის უფლებას. დამტკიცების შემდეგ ამ წიგნის წვდომის გათიშვაც შეგიძლია.</p>' +
       actions +
+      '<div class="admin-report-actions admin-download-request-actions">' +
+        '<button class="secondary-btn admin-delete-entry" type="button" data-delete-download-request="' + escapeHtml(request.id) + '">მოთხოვნის წაშლა ×</button>' +
+      '</div>' +
     '</article>';
   }).join("") : '<p class="muted">ჩამოტვირთვის მოთხოვნები ჯერ არ არის.</p>';
 }
@@ -2223,6 +2259,30 @@ async function reviewAdminDownloadRequest(requestId, decision, button) {
     setNotice(
       document.querySelector("#adminDownloadRequestsNotice"),
       "მოთხოვნის დამუშავება ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"),
+      true
+    );
+  }
+}
+
+async function deleteAdminBookReport(reportId, button) {
+  if (!isAdmin || !db) return;
+  const report = adminReports.find(item => String(item.id) === String(reportId));
+  if (!report) return;
+  if (!confirm(`წაშალო შეტყობინება წიგნზე „${report.book_title || "წიგნი"}“? ეს მოქმედება შეუქცევადია.`)) return;
+
+  const card = button?.closest(".admin-report-card");
+  card?.querySelectorAll("button,select").forEach(item => item.disabled = true);
+  try {
+    const {error} = await db.rpc("admin_delete_book_report", {p_report_id:reportId});
+    if (error) throw error;
+    setNotice(document.querySelector("#adminReportsNotice"), "შეტყობინება წაიშალა.");
+    await loadAdminReports();
+  } catch (error) {
+    console.error("Could not delete book report:", error);
+    card?.querySelectorAll("button,select").forEach(item => item.disabled = false);
+    setNotice(
+      document.querySelector("#adminReportsNotice"),
+      "შეტყობინების წაშლა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"),
       true
     );
   }
@@ -2287,6 +2347,7 @@ function renderAdminReports() {
             </select>
           </label>
           <button class="secondary-btn" type="button" data-save-report-status="${escapeHtml(report.id)}">სტატუსის შენახვა</button>
+          <button class="secondary-btn admin-delete-entry" type="button" data-delete-book-report="${escapeHtml(report.id)}">შეტყობინების წაშლა ×</button>
         </div>
       </article>`;
   }).join("") : '<p class="muted">შეტყობინებები ჯერ არ არის.</p>';
@@ -7630,12 +7691,22 @@ document.querySelector("#adminReportsRefresh").addEventListener("click", loadAdm
 // The standalone reader page does not render the admin-only download inbox.
 document.querySelector("#adminDownloadRequestsRefresh")?.addEventListener("click", loadAdminDownloadRequests);
 document.querySelector("#adminDownloadRequestsList")?.addEventListener("click", event => {
+  const deleteButton = event.target.closest("[data-delete-download-request]");
+  if (deleteButton) {
+    void deleteAdminDownloadRequest(deleteButton.dataset.deleteDownloadRequest, deleteButton);
+    return;
+  }
   const button = event.target.closest("[data-review-download-request]");
   if (button) {
     void reviewAdminDownloadRequest(button.dataset.requestId, button.dataset.reviewDownloadRequest, button);
   }
 });
 document.querySelector("#adminReportsList").addEventListener("click", event => {
+  const deleteButton = event.target.closest("[data-delete-book-report]");
+  if (deleteButton) {
+    void deleteAdminBookReport(deleteButton.dataset.deleteBookReport, deleteButton);
+    return;
+  }
   const button = event.target.closest("[data-save-report-status]");
   if (button) void saveAdminReportStatus(button.dataset.saveReportStatus);
 });
