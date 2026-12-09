@@ -2147,15 +2147,24 @@ function renderAdminDownloadRequests() {
     const requestDate = request.created_at
       ? new Date(request.created_at).toLocaleString("ka-GE")
       : "";
-    const statusLabels = {pending:"განხილვის მოლოდინში", approved:"დამტკიცებულია", declined:"უარყოფილია"};
+    const statusLabels = {
+      pending:"განხილვის მოლოდინში",
+      approved:"დამტკიცებულია",
+      declined:"უარყოფილია",
+      revoked:"ჩამოტვირთვა გათიშულია"
+    };
     const statusClass = request.status === "approved" ? "status-resolved" :
-      request.status === "declined" ? "status-reviewing" : "";
+      request.status === "declined" || request.status === "revoked" ? "status-reviewing" : "";
     const actions = request.status === "pending"
       ? '<div class="admin-report-actions admin-download-request-actions">' +
           '<button class="primary-btn" type="button" data-review-download-request="approved" data-request-id="' + escapeHtml(request.id) + '">ჩამოტვირთვის ჩართვა ✓</button>' +
           '<button class="secondary-btn" type="button" data-review-download-request="declined" data-request-id="' + escapeHtml(request.id) + '">უარყოფა</button>' +
         '</div>'
-      : "";
+      : request.status === "approved"
+        ? '<div class="admin-report-actions admin-download-request-actions">' +
+            '<button class="secondary-btn" type="button" data-review-download-request="revoked" data-request-id="' + escapeHtml(request.id) + '">ჩამოტვირთვის გათიშვა ×</button>' +
+          '</div>'
+        : "";
     return '<article class="admin-report-card admin-download-request-card">' +
       '<div class="admin-report-heading"><div>' +
         '<b>' + escapeHtml(request.book_title || "წიგნი") + '</b>' +
@@ -2164,20 +2173,29 @@ function renderAdminDownloadRequests() {
         escapeHtml(statusLabels[request.status] || "უცნობი სტატუსი") +
       '</span></div>' +
       '<div class="admin-report-type">მომხმარებელი: ' + escapeHtml(request.requester_email || "ელფოსტა უცნობია") + '</div>' +
-      '<p>მომხმარებელი ითხოვს ამ წიგნის ჩამოტვირთვის უფლებას. დამტკიცებისას ანგარიშზე ჩამოტვირთვა ჩაირთვება.</p>' +
+      '<p>მომხმარებელი ითხოვს ამ წიგნის ჩამოტვირთვის უფლებას. დამტკიცების შემდეგ ამ წიგნის წვდომის გათიშვაც შეგიძლია.</p>' +
       actions +
     '</article>';
   }).join("") : '<p class="muted">ჩამოტვირთვის მოთხოვნები ჯერ არ არის.</p>';
 }
 
 async function reviewAdminDownloadRequest(requestId, decision, button) {
-  if (!isAdmin || !db || !["approved","declined"].includes(decision)) return;
+  if (!isAdmin || !db || !["approved","declined","revoked"].includes(decision)) return;
   const request = adminDownloadRequests.find(item => String(item.id) === String(requestId));
-  if (!request || request.status !== "pending") return;
+  const expectedCurrentStatus = decision === "revoked" ? "approved" : "pending";
+  if (!request || request.status !== expectedCurrentStatus) return;
+
+  if (decision === "revoked" &&
+      !confirm(`გათიშო „${request.book_title || "ამ წიგნის"}“ ჩამოტვირთვა მომხმარებლისთვის ${request.requester_email || ""}?`)) {
+    return;
+  }
+
   const card = button?.closest(".admin-download-request-card");
   if (button) {
     button.disabled = true;
-    button.textContent = decision === "approved" ? "ირთვება..." : "ინახება...";
+    button.textContent = decision === "approved"
+      ? "ირთვება..."
+      : decision === "revoked" ? "ითიშება..." : "ინახება...";
   }
   card?.querySelectorAll("button").forEach(item => item.disabled = true);
 
@@ -2192,12 +2210,12 @@ async function reviewAdminDownloadRequest(requestId, decision, button) {
       throw new Error("მოთხოვნის ახალი სტატუსი ვერ დადასტურდა.");
     }
 
-    setNotice(
-      document.querySelector("#adminDownloadRequestsNotice"),
-      decision === "approved"
-        ? request.requester_email + "-ს ამ წიგნის ჩამოტვირთვა ჩაერთო."
-        : request.requester_email + "-ის მოთხოვნა უარყოფილია."
-    );
+    const noticeMessage = decision === "approved"
+      ? request.requester_email + "-ს ამ წიგნის ჩამოტვირთვის უფლება ჩაერთო."
+      : decision === "revoked"
+        ? request.requester_email + "-ს ამ წიგნის ჩამოტვირთვის უფლება გაუუქმდა."
+        : request.requester_email + "-ის მოთხოვნა უარყოფილია.";
+    setNotice(document.querySelector("#adminDownloadRequestsNotice"), noticeMessage);
     await loadAdminDownloadRequests();
   } catch (error) {
     console.error("Could not review download request:", error);
