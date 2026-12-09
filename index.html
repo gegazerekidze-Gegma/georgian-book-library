@@ -687,22 +687,23 @@
                 <span class="muted">მიმდინარე ყდა</span>
                 <img id="editCoverPreview" alt="მიმდინარე წიგნის ყდა">
               </div>
-              <div id="editCurrentFile" class="muted">მიმდინარე ფაილი</div>
-              <div id="editCurrentDownloadPdf" class="muted">ჩამოსატვირთი PDF: ჯერ არ არის ატვირთული</div>
             </div>
 
             <label>ახალი ყდის სურათი <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small>
               <input name="cover" type="file" accept="image/*">
             </label>
+            <p id="editCurrentCoverFile" class="admin-upload-file-status" data-state="empty" role="status" aria-live="polite">ახალი ყდის სურათი არ არის არჩეული.</p>
             <label>პოსტერის ლინკი <small>(არასავალდებულო — ჩასვი სურათის პირდაპირი ბმული)</small>
               <input name="coverUrl" type="url" inputmode="url" autocomplete="url" maxlength="2000" placeholder="https://example.com/poster.jpg">
             </label>
             <label>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
               <input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip">
             </label>
+            <p id="editCurrentFile" class="admin-upload-file-status" data-state="empty" role="status" aria-live="polite">მიმდინარე წიგნის ფაილი ჯერ არ არის მიბმული.</p>
             <label>ახალი ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ცალკე PDF, რომელსაც მოთხოვნის დამტკიცების შემდეგ მიიღებს მომხმარებელი)</small>
               <input name="downloadPdfFile" type="file" accept=".pdf,application/pdf">
             </label>
+            <p id="editCurrentDownloadPdf" class="admin-upload-file-status" data-state="empty" role="status" aria-live="polite">ჩამოსატვირთი PDF ჯერ არ არის მიბმული.</p>
             <label class="publish-label">
               <input name="removeDownloadPdf" type="checkbox">
               არსებული ჩამოსატვირთი PDF ვერსიის წაშლა
