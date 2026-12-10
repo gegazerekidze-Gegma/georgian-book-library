@@ -7934,3 +7934,206 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
     font-size: 12px;
   }
 }
+
+
+/* Mobile layout refinement for the account and catalog side panels. */
+@media (max-width: 600px) {
+  #catalogBrowse > .catalog-columns {
+    gap: 15px;
+  }
+
+  .account-sidebar {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 13px;
+    border-radius: 11px;
+  }
+
+  .account-sidebar-heading {
+    gap: 9px;
+    padding-bottom: 9px;
+    margin-bottom: 10px;
+  }
+
+  .account-sidebar-heading h2 {
+    font-size: 16px;
+  }
+
+  .account-sidebar > section > .muted {
+    margin-bottom: 9px;
+    font-size: 9px;
+    line-height: 1.6;
+  }
+
+  .account-sidebar .account-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .account-sidebar .account-form label {
+    gap: 5px;
+    font-size: 9px;
+  }
+
+  .account-sidebar .account-form input {
+    min-height: 37px;
+    padding: 8px;
+    font-size: 10px;
+  }
+
+  .account-sidebar .account-form .primary-btn {
+    min-height: 36px;
+    padding: 8px 10px;
+  }
+
+  .account-sidebar .account-register,
+  .account-sidebar-logout,
+  .account-profile-edit-toggle {
+    min-height: 36px;
+    padding: 8px 10px;
+    font-size: 9px;
+  }
+
+  .account-sidebar .account-permissions {
+    margin: 10px 0;
+    padding: 9px;
+    font-size: 9px;
+  }
+
+  .account-personal-quicklinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .account-sidebar .account-personal-quicklinks > button {
+    min-width: 0;
+    min-height: 38px;
+    padding: 8px;
+    font-size: 9px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .catalog-sidebars {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .catalog-sidebars > .latest-books-sidebar,
+  .catalog-sidebars > .authors-sidebar {
+    width: 100%;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 13px;
+    border-radius: 11px;
+  }
+
+  .catalog-sidebars .latest-books-heading {
+    padding-bottom: 10px;
+  }
+
+  .catalog-sidebars .latest-books-heading h2,
+  .catalog-sidebars .authors-sidebar-heading h2 {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .catalog-sidebars .latest-books-heading .eyebrow,
+  .catalog-sidebars .authors-sidebar-heading .eyebrow {
+    font-size: 7px;
+    letter-spacing: 1.2px;
+  }
+
+  .catalog-sidebars .latest-books-heading p,
+  .catalog-sidebars .authors-sidebar-intro {
+    margin: 6px 0 0;
+    font-size: 9px;
+    line-height: 1.55;
+  }
+
+  .catalog-sidebars .discovery-entry-button {
+    width: 100%;
+    min-height: 40px;
+    margin-top: 10px;
+    padding: 9px 11px;
+    font-size: 10px;
+  }
+
+  .catalog-sidebars .collections-sidebar .collection-grid,
+  .catalog-sidebars #newReleasesGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .catalog-sidebars .collections-sidebar .collection-card,
+  .catalog-sidebars #newReleasesGrid .collection-card {
+    grid-template-columns: minmax(0, 1fr) 58px;
+    min-height: 100px;
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .catalog-sidebars .collections-sidebar .collection-card-copy b,
+  .catalog-sidebars #newReleasesGrid .collection-card-copy b {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .catalog-sidebars .collections-sidebar .collection-card-copy span,
+  .catalog-sidebars #newReleasesGrid .collection-card-copy span {
+    font-size: 8px;
+    line-height: 1.45;
+  }
+
+  .catalog-sidebars .authors-sidebar {
+    padding: 13px;
+  }
+
+  .catalog-sidebars .authors-sidebar-heading {
+    gap: 8px;
+    padding-bottom: 9px;
+  }
+
+  .catalog-sidebars .authors-total {
+    min-width: 26px;
+    height: 26px;
+    font-size: 10px;
+  }
+
+  .catalog-sidebars .author-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .catalog-sidebars .author-list-item {
+    min-width: 0;
+    min-height: 34px;
+    padding: 7px 8px;
+    font-size: 9px;
+    line-height: 1.35;
+  }
+
+  .catalog-sidebars .authors-show-more {
+    min-height: 36px;
+    padding: 8px;
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 390px) {
+  .account-personal-quicklinks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-sidebars .author-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
