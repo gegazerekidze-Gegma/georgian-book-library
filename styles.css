@@ -8137,3 +8137,116 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Fill the available mobile width instead of leaving a blank right column. */
+@media (max-width: 760px) {
+  .catalog.section {
+    width: 100%;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  #catalogBrowse,
+  #catalogBrowse > .catalog-columns,
+  #catalogBrowse > .catalog-columns > .account-sidebar,
+  #catalogBrowse > .catalog-columns > .catalog-toolbar,
+  #catalogBrowse > .catalog-columns > .catalog-results,
+  #catalogBrowse > .catalog-columns > .catalog-sidebars {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  #catalogBrowse > .catalog-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+
+  .account-sidebar,
+  .catalog-sidebars > .latest-books-sidebar,
+  .catalog-sidebars > .authors-sidebar {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+  }
+
+  .catalog-sidebars {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 12px;
+  }
+
+  .catalog-sidebars > * {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .catalog-sidebars .collection-grid,
+  .catalog-sidebars #newReleasesGrid {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-sidebars .collection-card,
+  .catalog-sidebars #newReleasesGrid .collection-card {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .catalog-results {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .catalog-results .book-grid {
+    width: 100%;
+    max-width: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: stretch;
+  }
+
+  .catalog-results .book-grid > .book-card,
+  .catalog-results .book-grid > .book-card .book-info,
+  .catalog-results .book-grid > .book-card .cover {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+}
+
+/* At wider mobile/tablet widths, three book cards fill the row naturally. */
+@media (min-width: 601px) and (max-width: 760px) {
+  .catalog-results .book-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 14px;
+  }
+
+  .catalog-results .book-grid > .book-card .cover {
+    max-width: 210px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .catalog-results .book-grid > .book-card .book-info {
+    max-width: 210px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Keep the two-column poster layout tidy on narrow phones. */
+@media (max-width: 600px) {
+  .catalog-results .book-grid > .book-card .cover {
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .catalog-results .book-grid > .book-card .book-info {
+    max-width: 100%;
+  }
+}
