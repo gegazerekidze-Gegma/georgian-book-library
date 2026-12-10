@@ -24,6 +24,8 @@ let activeYear = "";
 let activeSort = "latest";
 let currentCatalogPage = 1;
 const CATALOG_PAGE_SIZE = 12;
+let adminBookCurrentPage = 1;
+const ADMIN_BOOKS_PAGE_SIZE = 10;
 let bookRatingSummaries = new Map();
 let authorsPanelEnabled = true;
 let registrationEnabled = true;
@@ -6477,6 +6479,46 @@ async function useBookMetadata(index) {
   }
 }
 
+function renderAdminBookPagination(totalItems) {
+  const pagination = document.querySelector("#adminBookPagination");
+  if (!pagination) return;
+
+  const totalPages = Math.ceil(totalItems / ADMIN_BOOKS_PAGE_SIZE);
+  adminBookCurrentPage = Math.max(1, Math.min(adminBookCurrentPage, Math.max(1, totalPages)));
+
+  if (totalPages <= 1) {
+    pagination.innerHTML = "";
+    pagination.classList.add("hidden");
+    return;
+  }
+
+  const pages = [...new Set([
+    1,
+    totalPages,
+    adminBookCurrentPage - 1,
+    adminBookCurrentPage,
+    adminBookCurrentPage + 1
+  ].filter(page => page >= 1 && page <= totalPages))].sort((a, b) => a - b);
+
+  const pageItems = [];
+  pages.forEach((page, index) => {
+    if (index && page - pages[index - 1] > 1) {
+      pageItems.push('<span class="catalog-pagination-ellipsis" aria-hidden="true">…</span>');
+    }
+    pageItems.push(`<button class="catalog-page-number ${page === adminBookCurrentPage ? "active" : ""}"
+      type="button" data-admin-book-page="${page}" ${page === adminBookCurrentPage ? 'aria-current="page"' : ""}
+      aria-label="წიგნების სიის გვერდი ${page}">${page}</button>`);
+  });
+
+  pagination.innerHTML = `
+    <button class="catalog-page-arrow" type="button" data-admin-book-page="${adminBookCurrentPage - 1}"
+      ${adminBookCurrentPage === 1 ? "disabled" : ""} aria-label="წიგნების წინა გვერდი">← წინა</button>
+    <div class="catalog-page-numbers">${pageItems.join("")}</div>
+    <button class="catalog-page-arrow" type="button" data-admin-book-page="${adminBookCurrentPage + 1}"
+      ${adminBookCurrentPage === totalPages ? "disabled" : ""} aria-label="წიგნების შემდეგი გვერდი">შემდეგი →</button>`;
+  pagination.classList.remove("hidden");
+}
+
 function renderAdminBooks() {
   const list = document.querySelector("#adminBookList");
   const searchInput = document.querySelector("#adminBookSearch");
@@ -6496,7 +6538,13 @@ function renderAdminBooks() {
       : `სულ ${books.length} წიგნი`;
   }
 
-  list.innerHTML = filteredBooks.map(book => `
+  const totalPages = Math.ceil(filteredBooks.length / ADMIN_BOOKS_PAGE_SIZE);
+  adminBookCurrentPage = Math.max(1, Math.min(adminBookCurrentPage, Math.max(1, totalPages)));
+  const pageStart = (adminBookCurrentPage - 1) * ADMIN_BOOKS_PAGE_SIZE;
+  const visibleBooks = filteredBooks.slice(pageStart, pageStart + ADMIN_BOOKS_PAGE_SIZE);
+  renderAdminBookPagination(filteredBooks.length);
+
+  list.innerHTML = visibleBooks.map(book => `
     <div class="admin-book-row">
       ${book.coverUrl
         ? `<img class="mini-cover" src="${escapeHtml(book.coverUrl)}" alt="">`
@@ -6531,6 +6579,17 @@ function renderAdminBooks() {
 }
 
 document.querySelector("#adminBookSearch")?.addEventListener("input", () => {
+  pendingDeleteBookId = null;
+  adminBookCurrentPage = 1;
+  renderAdminBooks();
+});
+
+document.querySelector("#adminBookPagination")?.addEventListener("click", event => {
+  const button = event.target.closest("[data-admin-book-page]");
+  if (!button || button.disabled) return;
+  const nextPage = Number(button.dataset.adminBookPage);
+  if (!Number.isInteger(nextPage) || nextPage < 1) return;
+  adminBookCurrentPage = nextPage;
   pendingDeleteBookId = null;
   renderAdminBooks();
 });
