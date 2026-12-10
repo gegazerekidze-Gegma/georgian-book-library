@@ -4187,9 +4187,12 @@ async function openBook(id) {
     bookDetailVisibility.format && book.format
       ? `<div class="book-detail-meta-item"><span>წიგნის ფორმატი</span><b>${escapeHtml(book.format)}</b></div>`
       : "",
-    bookDetailVisibility.publishedDate && book.publishedDate
-      ? `<div class="book-detail-meta-item"><span>გამოცემის თარიღი</span><b>${escapeHtml(book.publishedDate)}</b></div>`
-      : (bookDetailVisibility.publishedDate && book.year ? `<div class="book-detail-meta-item"><span>გამოცემის წელი</span><b>${escapeHtml(book.year)}</b></div>` : ""),
+    // The admin-entered publication year is authoritative. Metadata lookup can
+    // also provide a full published_date that may refer to a different edition.
+    bookDetailVisibility.publishedDate && book.year
+      ? `<div class="book-detail-meta-item"><span>გამოცემის წელი</span><b>${escapeHtml(book.year)}</b></div>`
+      : (bookDetailVisibility.publishedDate && book.publishedDate
+        ? `<div class="book-detail-meta-item"><span>გამოცემის თარიღი</span><b>${escapeHtml(book.publishedDate)}</b></div>` : ""),
     bookDetailVisibility.publisher && book.publisher ? `<div class="book-detail-meta-item"><span>გამომცემლობა</span><b>${escapeHtml(book.publisher)}</b></div>` : "",
     bookDetailVisibility.pageCount
       ? `<div class="book-detail-meta-item"><span>${book.format === "EPUB" ? "გვერდების რაოდენობა (დაახლ.)" : "გვერდების რაოდენობა"}</span><b>${book.pageCount ? escapeHtml(book.pageCount) : "არ არის მითითებული"}</b></div>`
