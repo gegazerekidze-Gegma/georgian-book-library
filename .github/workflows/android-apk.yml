@@ -1,3 +1,4 @@
+# Rebuild APK against latest GegaEbooks site snapshot
 name: Build GegaEbooks Android APK
 
 on:
