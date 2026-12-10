@@ -452,11 +452,11 @@ function renderSmartRecommendations() {
       :"პოპულარული და მაღალი შეფასების მქონე წიგნები. შესვლის შემდეგ რეკომენდაციები შენს ინტერესებს მოერგება.";
   host.innerHTML=ranked.map(item=>{
     const b=item.book,r=item.rating;
-    return '<button type="button" class="smart-recommendation-card" data-smart-book="'+escapeHtml(b.id)+'">'+cover(b)+
+    return '<article class="smart-recommendation-card" role="button" tabindex="0" aria-label="გახსენი წიგნი: '+escapeHtml(b.title)+'" data-smart-book="'+escapeHtml(b.id)+'">'+cover(b)+
       '<span class="smart-recommendation-copy"><b>'+escapeHtml(b.title)+'</b><small>'+escapeHtml(b.author)+
       '</small><span class="smart-recommendation-reason">'+escapeHtml(item.reason)+'</span>'+
       (r.ratingCount?'<span class="smart-recommendation-rating">★ '+r.averageRating.toFixed(1)+' · '+r.ratingCount+' შეფასება</span>':'')+
-      '</span></button>';
+      '</span></article>';
   }).join("");
 }
 
@@ -4277,7 +4277,9 @@ async function setModerationStatus(kind,id,status) {
   const table=kind==="post"?"community_posts":kind==="comment"?"community_comments":"";
   if (!table) return;
   const result=await db.from(table).update({
-    moderation_status:status,moderated_at:new Date().toISOString(),moderated_by:adminUser?.id||currentUser?.id||null,
+    moderation_status:status,
+    moderated_at:status==="hidden"?new Date().toISOString():null,
+    moderated_by:status==="hidden"?(adminUser?.id||currentUser?.id||null):null,
     moderation_note:status==="hidden"?"დამალულია ადმინისტრატორის მიერ":null
   }).eq("id",id);
   if (result.error) { setNotice(document.querySelector("#moderationNotice"),"ცვლილება ვერ შეინახა: "+result.error.message,true);return; }
@@ -8151,6 +8153,13 @@ document.querySelector("#userNotificationsRefresh").addEventListener("click",()=
 document.querySelector("#smartRecommendations").addEventListener("click",event=>{
   const card=event.target.closest("[data-smart-book]");
   if (card) void openBook(card.dataset.smartBook);
+});
+document.querySelector("#smartRecommendations").addEventListener("keydown",event=>{
+  const card=event.target.closest("[data-smart-book]");
+  if (card&&(event.key==="Enter"||event.key===" ")) {
+    event.preventDefault();
+    void openBook(card.dataset.smartBook);
+  }
 });
 document.querySelector("#adminLoginForm").addEventListener("submit", submitAdminLogin);
 document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
