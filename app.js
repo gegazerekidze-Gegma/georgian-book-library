@@ -823,6 +823,7 @@ async function loadFavoriteAuthors() {
     favoriteAuthorsAvailable = true;
     favoriteAuthorsReady = true;
     renderFavoriteAuthorFeed();
+    renderSmartRecommendations();
     return;
   }
   const {data,error} = await db.from("favorite_authors")
@@ -832,6 +833,7 @@ async function loadFavoriteAuthors() {
     favoriteAuthorsReady = true;
     console.warn("Favorite authors migration is not ready:",error);
     renderFavoriteAuthorFeed();
+    renderSmartRecommendations();
     return;
   }
   (data || []).forEach(row => favoriteAuthors.set(row.author_key,{name:row.author_name,key:row.author_key}));
@@ -839,6 +841,7 @@ async function loadFavoriteAuthors() {
   favoriteAuthorsReady = true;
   renderFavoriteAuthorFeed();
   renderDiscoveryHub();
+  renderSmartRecommendations();
   if (document.querySelector("#favoriteAuthorsDialog")?.open) renderFavoriteAuthorsDialog();
   if (favoriteAuthorsPageOpen) renderFavoriteAuthorsPage();
 }
