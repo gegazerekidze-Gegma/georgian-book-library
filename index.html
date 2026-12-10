@@ -204,6 +204,12 @@
       <div id="catalogBrowse">
 
 
+        <section id="smartRecommendationsSection" class="smart-recommendations hidden" aria-labelledby="smartRecommendationsTitle">
+          <div class="smart-recommendations-heading">
+            <div><span class="eyebrow">პირადი არჩევანი</span><h2 id="smartRecommendationsTitle">შენთვის შერჩეული წიგნები<span class="accent">.</span></h2><p id="smartRecommendationsNote" class="muted">რეკომენდაციები შენს ინტერესებზე მორგებული იქნება.</p></div>
+          </div>
+          <div id="smartRecommendations" class="smart-recommendations-grid"></div>
+        </section>
         <div class="catalog-columns">
           <aside class="account-sidebar" id="accountSidebar" aria-labelledby="accountSidebarHeading">
             <div class="account-sidebar-heading">
@@ -261,6 +267,7 @@
                   <div class="account-stat"><strong>—</strong><span>წაკითხული</span></div>
                 </div>
               </details>
+              <button class="secondary-btn account-notifications-open" id="userNotificationsOpen" type="button">შეტყობინებები <span id="userNotificationBadge" class="notification-count-badge hidden">0</span></button>
               <button class="secondary-btn account-sidebar-physical-books hidden" id="physicalBooksQuickOpen" type="button">ჩემი ფიზიკური წიგნები</button>
               <button class="secondary-btn account-sidebar-logout" id="userLogoutSidebar" type="button">გასვლა</button>
             </section>
@@ -530,6 +537,14 @@
     <div id="favoriteAuthorsNotice" class="notice hidden" role="status"></div>
   </dialog>
 
+  <dialog id="userNotificationsDialog" class="dialog user-notifications-dialog">
+    <button class="close" data-close="userNotificationsDialog" type="button" aria-label="დახურვა">×</button>
+    <div class="eyebrow">პირადი შეტყობინებები</div>
+    <h2>შეტყობინებები<span class="accent">.</span></h2>
+    <div class="notification-dialog-toolbar"><p class="muted">აქ გამოჩნდება ადმინისტრატორის განცხადებები და ახალი წიგნების შესახებ ინფორმაცია.</p><button id="userNotificationsRefresh" class="secondary-btn" type="button">განახლება ↻</button></div>
+    <div id="userNotificationsList" class="user-notifications-list"></div>
+  </dialog>
+
   <dialog id="reportBookDialog" class="dialog report-book-dialog">
     <button class="close" data-close="reportBookDialog" type="button" aria-label="დახურვა">×</button>
     <div class="eyebrow">შეტყობინება ბიბლიოთეკას</div>
@@ -577,7 +592,10 @@
         <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
         <button type="button" class="admin-tab" data-tab="users">მომხმარებლები</button>
         <button type="button" class="admin-tab" data-tab="stats">სტატისტიკა</button>
-        <button type="button" class="admin-tab" data-tab="reports">შეტყობინებები <span id="adminInboxBadge" class="admin-tab-badge hidden" aria-live="polite" aria-atomic="true">0</span></button>
+        <button type="button" class="admin-tab" data-tab="reports">წიგნების მოთხოვნები <span id="adminInboxBadge" class="admin-tab-badge hidden" aria-live="polite" aria-atomic="true">0</span></button>
+        <button type="button" class="admin-tab" data-tab="moderation">მოდერაცია</button>
+        <button type="button" class="admin-tab" data-tab="schedule">დაგეგმილი გამოქვეყნება</button>
+        <button type="button" class="admin-tab" data-tab="notifications">შეტყობინებების გაგზავნა</button>
         <button type="button" class="admin-tab" data-tab="collections">კოლექციები</button>
         <button type="button" class="admin-tab" data-tab="physical">ფიზიკური წიგნის დამატება</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
@@ -789,6 +807,8 @@
             <div class="admin-stats-empty">სტატისტიკა ჯერ არ ჩატვირთულა.</div>
           </div>
         </div>
+        <div class="admin-stats-section"><div class="admin-stats-section-heading"><h3>პოპულარული ჟანრები</h3><span>ნახვები · ჩამოტვირთვები · ონლაინ კითხვა</span></div><div id="adminTopGenres" class="admin-analytics-bars"><p class="muted">ჟანრების სტატისტიკა ჯერ არ ჩატვირთულა.</p></div></div>
+        <div class="admin-stats-section"><div class="admin-stats-section-heading"><h3>დღიური აქტივობა</h3><span>არჩეული პერიოდის ბოლო 14 დღე</span></div><div id="adminDailyActivity" class="admin-analytics-bars"><p class="muted">დღიური მონაცემები ჯერ არ ჩატვირთულა.</p></div></div>
         <p class="muted admin-stats-footnote">ნახვა ითვლება, როცა წიგნის დეტალები იხსნება (ერთი ანგარიშისთვის ან ბრაუზერისთვის 24 საათში ერთხელ). აქტიური მომხმარებელი ნიშნავს რეგისტრირებულ ანგარიშს, რომელიც საიტზე შესული იყო არჩეულ პერიოდში. ისტორია იწყება სტატისტიკის ფუნქციის ჩართვის დღიდან.</p>
       </section>
       <section id="adminAdd" class="admin-pane hidden">
@@ -917,6 +937,35 @@
         </div>
         <div id="adminDownloadRequestsNotice" class="notice hidden" role="status"></div>
         <div id="adminDownloadRequestsList" class="admin-reports-list"></div>
+      </section>
+      <section id="adminModeration" class="admin-pane hidden">
+        <div class="admin-stats-section-heading"><h3>საზოგადოების მოდერაცია</h3><span>დამალე ან აღადგინე პოსტები და კომენტარები. დამალული ჩანაწერი სხვა მკითხველებს აღარ გამოუჩნდებათ.</span></div>
+        <div id="moderationNotice" class="notice hidden" role="status"></div>
+        <div class="admin-stats-section"><div class="admin-stats-section-heading"><h3>პოსტები</h3></div><div id="adminModerationPosts" class="moderation-list"></div></div>
+        <div class="admin-stats-section"><div class="admin-stats-section-heading"><h3>კომენტარები</h3></div><div id="adminModerationComments" class="moderation-list"></div></div>
+      </section>
+      <section id="adminSchedule" class="admin-pane hidden">
+        <div class="admin-stats-section-heading"><h3>წიგნების დაგეგმილი გამოქვეყნება</h3><span>ატვირთე წიგნი „დაუყოვნებლივ გამოქვეყნების“ გამორთვით, შემდეგ მიუთითე გამოქვეყნების დრო.</span></div>
+        <form id="schedulePublicationForm" class="admin-feature-form">
+          <label>წიგნი<select name="bookId" id="scheduleBookSelect" required><option value="">წიგნები იტვირთება...</option></select></label>
+          <label>გამოქვეყნების თარიღი და დრო<input name="scheduledAt" type="datetime-local" required></label>
+          <button class="primary-btn" type="submit">გამოქვეყნების დაგეგმვა ↗</button>
+        </form>
+        <div id="scheduleNotice" class="notice hidden" role="status"></div>
+        <div class="admin-stats-section-heading"><h3>დაგეგმილი წიგნები</h3><span>ავტომატური გამოქვეყნება მოწმდება ყოველ წუთს.</span></div>
+        <div id="scheduledPublicationsList" class="scheduled-publications-list"></div>
+      </section>
+      <section id="adminNotifications" class="admin-pane hidden">
+        <div class="admin-stats-section-heading"><h3>შეტყობინების გაგზავნა</h3><span>განცხადება გაეგზავნება ყველა რეგისტრირებულ მომხმარებელს და გამოჩნდება მათ პირად შეტყობინებებში.</span></div>
+        <form id="adminNotificationsForm" class="admin-feature-form">
+          <label>შეტყობინების სათაური<input name="title" required maxlength="140" placeholder="მაგ. ახალი წიგნები დაემატა"></label>
+          <label>ტექსტი<textarea name="message" rows="4" required maxlength="2000" placeholder="შეიყვანე შეტყობინების ტექსტი..."></textarea></label>
+          <label>კატეგორია<select name="kind"><option value="announcement">განცხადება</option><option value="book">წიგნის სიახლე</option><option value="system">სისტემური</option></select></label>
+          <button class="primary-btn" type="submit">ყველა მომხმარებლისთვის გაგზავნა ↗</button>
+        </form>
+        <div id="adminNotificationsNotice" class="notice hidden" role="status"></div>
+        <div class="admin-stats-section-heading"><h3>ბოლო გაგზავნილი შეტყობინებები</h3><span id="adminNotificationsCount">0 შეტყობინება</span></div>
+        <div id="adminNotificationsHistory" class="admin-notification-history"></div>
       </section>
       <section id="adminCollections" class="admin-pane hidden">
         <div class="admin-stats-section-heading">

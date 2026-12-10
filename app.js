@@ -81,6 +81,12 @@ let adminUsers = [];
 let adminReports = [];
 let adminDownloadRequests = [];
 let adminInboxChannel = null;
+let userNotifications = [];
+let userNotificationsChannel = null;
+let moderationPosts = [];
+let moderationComments = [];
+let scheduledPublications = [];
+
 let userDownloadRequestChannel = null;
 let activeBookDetailsId = "";
 let physicalBooks = [];
@@ -398,6 +404,62 @@ function renderCatalogPagination(totalItems) {
   pagination.classList.remove("hidden");
 }
 
+
+function renderSmartRecommendations() {
+  const section=document.querySelector("#smartRecommendationsSection");
+  const host=document.querySelector("#smartRecommendations");
+  const note=document.querySelector("#smartRecommendationsNote");
+  if (!section||!host) return;
+  const candidates=books.filter(book=>!book.demo&&book.isPublished===true);
+  if (!candidates.length) { section.classList.add("hidden"); return; }
+  const genres=new Map(), authors=new Set(), exclude=new Set();
+  if (currentUser&&personalLibraryReady) {
+    userBookShelves.forEach((shelf,id)=>{
+      exclude.add(String(id));
+      const source=books.find(book=>String(book.id)===String(id));
+      if (source?.genre) genres.set(source.genre,(genres.get(source.genre)||0)+(shelf.shelf_status==="read"?4:shelf.shelf_status==="reading"?3:1));
+    });
+    userBookRatings.forEach((rating,id)=>{
+      exclude.add(String(id));
+      const source=books.find(book=>String(book.id)===String(id));
+      if (source?.genre) genres.set(source.genre,(genres.get(source.genre)||0)+Math.max(1,Number(rating)||1));
+      if (Number(rating)>=4&&source?.author) authors.add(normalizeAuthorKey(source.author));
+    });
+    if (favoriteAuthors instanceof Map) favoriteAuthors.forEach((value,key)=>{
+      const author=typeof value==="string"?value:value?.author_name||value?.name||key;
+      if (author) authors.add(normalizeAuthorKey(author));
+    });
+  }
+  const personal=Boolean(currentUser&&personalLibraryReady&&(genres.size||authors.size));
+  const topGenres=new Set([...genres.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4).map(row=>row[0]));
+  const ranked=candidates.filter(book=>!personal||!exclude.has(String(book.id))).map(book=>{
+    const rating=bookRatingSummaries.get(String(book.id))||{averageRating:0,ratingCount:0};
+    const authorMatch=authors.has(normalizeAuthorKey(book.author));
+    const genreMatch=topGenres.has(String(book.genre||"").trim());
+    const genreWeight=genres.get(String(book.genre||"").trim())||0;
+    const age=Math.max(0,(Date.now()-(Date.parse(book.createdAt||"")||0))/86400000);
+    const score=(authorMatch?12:0)+genreWeight*2+(genreMatch?5:0)+Math.min(6,Number(rating.ratingCount)||0)+
+      (Number(rating.averageRating)||0)*1.2+Math.max(0,4-age/45);
+    const reason=authorMatch?"საყვარელი ავტორი":genreMatch?"შენი საყვარელი ჟანრი":rating.ratingCount>=3?"მკითხველების შეფასებები":"ბიბლიოთეკის ახალი წიგნი";
+    return {book,score,reason,rating};
+  }).sort((a,b)=>b.score-a.score||(Date.parse(b.book.createdAt||"")||0)-(Date.parse(a.book.createdAt||"")||0)).slice(0,4);
+  if (!ranked.length) { section.classList.add("hidden"); return; }
+  section.classList.remove("hidden");
+  if (note) note.textContent=personal
+    ?"შერჩეულია შენი თაროს, შეფასებებისა და საყვარელი ავტორების მიხედვით."
+    :currentUser
+      ?"დაამატე წიგნები თაროზე ან შეაფასე წაკითხული წიგნები, რომ რეკომენდაციები უფრო ზუსტი გახდეს."
+      :"პოპულარული და მაღალი შეფასების მქონე წიგნები. შესვლის შემდეგ რეკომენდაციები შენს ინტერესებს მოერგება.";
+  host.innerHTML=ranked.map(item=>{
+    const b=item.book,r=item.rating;
+    return '<button type="button" class="smart-recommendation-card" data-smart-book="'+escapeHtml(b.id)+'">'+cover(b)+
+      '<span class="smart-recommendation-copy"><b>'+escapeHtml(b.title)+'</b><small>'+escapeHtml(b.author)+
+      '</small><span class="smart-recommendation-reason">'+escapeHtml(item.reason)+'</span>'+
+      (r.ratingCount?'<span class="smart-recommendation-rating">★ '+r.averageRating.toFixed(1)+' · '+r.ratingCount+' შეფასება</span>':'')+
+      '</span></button>';
+  }).join("");
+}
+
 function render() {
   applyHomepageSettings();
   applyMaintenanceMode();
@@ -405,6 +467,7 @@ function render() {
   renderCollectionCards();
   renderFavoriteAuthorFeed();
   renderDiscoveryHub();
+  renderSmartRecommendations();
   renderFilters();
   const query = search.value.trim().toLocaleLowerCase();
   const visibleBooks = books.filter(book => book.demo || book.isPublished === true);
@@ -2967,9 +3030,70 @@ async function getAdminRecord(user) {
 }
 
 
+
+function updateUserNotificationBadge() {
+  const badge=document.querySelector("#userNotificationBadge"),button=document.querySelector("#userNotificationsOpen");
+  if (!badge||!button) return;
+  const unread=userNotifications.filter(row=>!row.is_read).length;
+  badge.textContent=unread>99?"99+":String(unread);
+  badge.classList.toggle("hidden",unread===0);
+  button.setAttribute("aria-label",unread?"შეტყობინებები, წაუკითხავი: "+unread:"შეტყობინებები");
+}
+function renderUserNotifications() {
+  const list=document.querySelector("#userNotificationsList");
+  if (!list) return;
+  if (!currentUser) { list.innerHTML='<p class="muted">შეტყობინებების სანახავად შედი ანგარიშში.</p>';updateUserNotificationBadge();return; }
+  if (!userNotifications.length) { list.innerHTML='<p class="notification-empty">შეტყობინებები ჯერ არ გაქვს.</p>';updateUserNotificationBadge();return; }
+  list.innerHTML=userNotifications.map(row=>{
+    const date=row.created_at?new Date(row.created_at).toLocaleString("ka-GE"):"";
+    return '<article class="user-notification-card '+(row.is_read?"is-read":"is-unread")+'"><div class="user-notification-heading"><b>'+
+      escapeHtml(row.title||"შეტყობინება")+'</b><time>'+escapeHtml(date)+'</time></div><p>'+escapeHtml(row.message||"")+'</p>'+
+      (row.is_read?'<span class="notification-read-label">წაკითხულია</span>':'<button class="secondary-btn" type="button" data-notification-read="'+escapeHtml(row.id)+'">წაკითხულად მონიშვნა</button>')+'</article>';
+  }).join("");
+  updateUserNotificationBadge();
+}
+async function loadUserNotifications() {
+  if (!db||!currentUser) { userNotifications=[];renderUserNotifications();return; }
+  try {
+    const result=await db.from("notifications").select("id,title,message,kind,is_read,created_at")
+      .eq("recipient_id",currentUser.id).order("created_at",{ascending:false}).limit(50);
+    if (result.error) throw result.error;
+    userNotifications=result.data||[];
+    renderUserNotifications();
+  } catch(error) {
+    console.warn("User notifications could not be loaded:",error);
+    const list=document.querySelector("#userNotificationsList");
+    if (list) list.innerHTML='<p class="notification-error">შეტყობინებების ჩატვირთვა ვერ მოხერხდა.</p>';
+  }
+}
+async function markUserNotificationRead(id) {
+  if (!currentUser||!db) return;
+  const row=userNotifications.find(item=>String(item.id)===String(id));
+  if (!row||row.is_read) return;
+  const result=await db.from("notifications").update({is_read:true}).eq("id",id).eq("recipient_id",currentUser.id);
+  if (result.error) { console.warn("Notification read state could not be saved:",result.error);return; }
+  row.is_read=true;renderUserNotifications();
+}
+function startUserNotificationsRealtime(user) {
+  if (userNotificationsChannel) { void db?.removeChannel(userNotificationsChannel);userNotificationsChannel=null; }
+  userNotifications=[];
+  if (!db||!user) { renderUserNotifications();return; }
+  const uid=String(user.id);
+  userNotificationsChannel=db.channel("gega-user-notifications-"+uid)
+    .on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:"recipient_id=eq."+uid},()=>void loadUserNotifications())
+    .subscribe();
+  void loadUserNotifications();
+}
+async function openUserNotifications() {
+  if (!currentUser) { openAccountDialog();return; }
+  await loadUserNotifications();
+  const dialog=document.querySelector("#userNotificationsDialog");
+  if (dialog&&!dialog.open) dialog.showModal();
+}
+
 async function loadPersonalLibrary() {
   userBookShelves=new Map(); userBookRatings=new Map(); personalLibraryReady=false;
-  if(!currentUser||!db){personalLibraryReady=true;personalLibraryAvailable=true;renderAccountPersonalSummary();return;}
+  if(!currentUser||!db){personalLibraryReady=true;personalLibraryAvailable=true;renderAccountPersonalSummary();renderSmartRecommendations();return;}
   try{
     const [shelves,ratings]=await Promise.all([
       db.from("user_book_shelves").select("book_id,shelf_status,progress_page,total_pages,progress_percent,reader_cfi,updated_at").eq("user_id",currentUser.id),
@@ -2983,6 +3107,7 @@ async function loadPersonalLibrary() {
   personalLibraryReady=true;
   if(document.querySelector("#myShelfDialog")?.open)renderMyShelf();
   renderAccountPersonalSummary();
+  renderSmartRecommendations();
 }
 async function loadBookRatingSummaries(){
   if(!db)return;
@@ -3212,6 +3337,7 @@ async function refreshCurrentUser(user) {
     adminUser = nextIsAdmin ? nextUser : null;
     currentUserAccess = nextAccess;
     startUserDownloadRequestRealtime(nextUser);
+    startUserNotificationsRealtime(nextUser);
     userAccessReady = true;
 
     try {
@@ -3247,6 +3373,7 @@ async function refreshCurrentUser(user) {
   }
 
   startUserDownloadRequestRealtime(null);
+  startUserNotificationsRealtime(null);
   try { localStorage.removeItem("gegaebooks.account-ui.v1"); } catch (_) {}
   userBookShelves = new Map();
   userBookRatings = new Map();
@@ -3940,6 +4067,28 @@ async function loadAdminStats() {
     document.querySelector("#statsAllTimeSummary").textContent =
       `სულ ნახვები: ${formatAnalyticsNumber(stats.views_total)} · სულ ჩამოტვირთვები: ${formatAnalyticsNumber(stats.downloads_total)}`;
 
+
+    const genreHost=document.querySelector("#adminTopGenres");
+    const genres=Array.isArray(stats.top_genres)?stats.top_genres.slice(0,8):[];
+    if (genreHost) {
+      const maximum=Math.max(1,...genres.map(item=>Number(item.views||0)+Number(item.reads||0)+Number(item.downloads||0)));
+      genreHost.innerHTML=genres.length?genres.map(item=>{
+        const total=Number(item.views||0)+Number(item.reads||0)+Number(item.downloads||0);
+        const width=Math.max(total?3:0,Math.round(total/maximum*100));
+        return '<div class="admin-analytics-bar-row"><div><b>'+escapeHtml(item.genre||"სხვა")+'</b><small>'+formatAnalyticsNumber(total)+' მოქმედება</small></div><span class="admin-analytics-bar-track"><i style="width:'+width+'%"></i></span></div>';
+      }).join(""):'<p class="muted">არჩეულ პერიოდში ჟანრების აქტივობა ჯერ არ არის.</p>';
+    }
+    const dailyHost=document.querySelector("#adminDailyActivity");
+    const daily=Array.isArray(stats.daily_activity)?stats.daily_activity.slice(-14):[];
+    if (dailyHost) {
+      const maximum=Math.max(1,...daily.map(item=>Number(item.views||0)+Number(item.reads||0)+Number(item.downloads||0)));
+      dailyHost.innerHTML=daily.length?daily.map(item=>{
+        const total=Number(item.views||0)+Number(item.reads||0)+Number(item.downloads||0);
+        const width=Math.max(total?3:0,Math.round(total/maximum*100));
+        const label=item.day?new Date(item.day+"T12:00:00").toLocaleDateString("ka-GE",{day:"numeric",month:"short"}):"—";
+        return '<div class="admin-analytics-bar-row"><div><b>'+escapeHtml(label)+'</b><small>'+formatAnalyticsNumber(total)+' მოქმედება · '+formatAnalyticsNumber(item.views||0)+' ნახვა</small></div><span class="admin-analytics-bar-track"><i style="width:'+width+'%"></i></span></div>';
+      }).join(""):'<p class="muted">დღიური აქტივობა ჯერ არ არის.</p>';
+    }
     const items = Array.isArray(stats.top_books) ? stats.top_books : [];
     if (!items.length) {
       topBooks.innerHTML = '<div class="admin-stats-empty">ამ პერიოდში წიგნების აქტივობა ჯერ არ დაფიქსირებულა.</div>';
@@ -4041,6 +4190,129 @@ async function openAdminPanel() {
   }
 }
 
+
+async function loadAdminScheduledPublications() {
+  if (!isAdmin||!db) return;
+  const select=document.querySelector("#scheduleBookSelect"),list=document.querySelector("#scheduledPublicationsList"),notice=document.querySelector("#scheduleNotice");
+  if (!select||!list) return;
+  try {
+    const results=await Promise.all([
+      db.from("books").select("id,title,author").eq("is_published",false).order("created_at",{ascending:false}),
+      db.from("scheduled_publications").select("id,book_id,scheduled_at,status").order("scheduled_at",{ascending:true})
+    ]);
+    if (results[0].error) throw results[0].error;
+    if (results[1].error) throw results[1].error;
+    const drafts=results[0].data||[];
+    scheduledPublications=results[1].data||[];
+    const queued=new Set(scheduledPublications.filter(row=>row.status==="scheduled").map(row=>String(row.book_id)));
+    select.innerHTML='<option value="">აირჩიე დასაგეგმი წიგნი</option>'+drafts.filter(book=>!queued.has(String(book.id))).map(book=>
+      '<option value="'+escapeHtml(book.id)+'">'+escapeHtml(book.title)+' — '+escapeHtml(book.author||"")+'</option>').join("");
+    const map=new Map(drafts.map(book=>[String(book.id),book]));
+    list.innerHTML=scheduledPublications.length?scheduledPublications.map(item=>{
+      const book=map.get(String(item.book_id))||books.find(row=>String(row.id)===String(item.book_id));
+      const date=item.scheduled_at?new Date(item.scheduled_at).toLocaleString("ka-GE"):"";
+      const status=item.status==="scheduled"?"დაგეგმილია":item.status==="published"?"გამოქვეყნდა":"გაუქმებულია";
+      return '<article class="scheduled-publication-card"><div><b>'+escapeHtml(book?.title||"წიგნი")+'</b><small>'+
+        escapeHtml(book?.author||"")+'</small><time>'+escapeHtml(date)+'</time></div><span class="scheduled-status">'+status+'</span>'+
+        (item.status==="scheduled"?'<button class="secondary-btn" type="button" data-cancel-schedule="'+escapeHtml(item.id)+'">გაუქმება</button>':'')+'</article>';
+    }).join(""):'<p class="notification-empty">გამოქვეყნება ჯერ არ დაგიგეგმავს.</p>';
+    notice?.classList.add("hidden");
+  } catch(error) {
+    console.error("Scheduled publications could not be loaded:",error);
+    setNotice(notice,"დაგეგმილი გამოქვეყნებების ჩატვირთვა ვერ მოხერხდა: "+(error.message||"უცნობი შეცდომა"),true);
+  }
+}
+async function createScheduledPublication(event) {
+  event.preventDefault();if (!isAdmin||!db) return;
+  const form=event.currentTarget,bookId=form.elements.bookId.value,rawDate=form.elements.scheduledAt.value,date=new Date(rawDate);
+  const notice=document.querySelector("#scheduleNotice"),button=form.querySelector('button[type="submit"]');
+  if (!bookId||!rawDate||Number.isNaN(date.getTime())||date.getTime()<=Date.now()) { setNotice(notice,"აირჩიე წიგნი და მიუთითე მომავალი თარიღი და დრო.",true);return; }
+  button.disabled=true;
+  try {
+    const result=await db.from("scheduled_publications").insert({book_id:bookId,scheduled_at:date.toISOString(),status:"scheduled",created_by:adminUser?.id||currentUser?.id||null});
+    if (result.error) throw result.error;
+    form.reset();setNotice(notice,"გამოქვეყნება დაიგეგმა. წიგნი მითითებულ დროს ავტომატურად გამოჩნდება ბიბლიოთეკაში.");
+    await loadAdminScheduledPublications();
+  } catch(error) { console.error(error);setNotice(notice,"გამოქვეყნების დაგეგმვა ვერ მოხერხდა: "+(error.message||"უცნობი შეცდომა"),true); }
+  finally { button.disabled=false; }
+}
+async function cancelScheduledPublication(id) {
+  if (!isAdmin||!db) return;
+  const row=scheduledPublications.find(item=>String(item.id)===String(id));
+  if (!row||row.status!=="scheduled"||!confirm("გააუქმო ამ წიგნის დაგეგმილი გამოქვეყნება?")) return;
+  const result=await db.from("scheduled_publications").update({status:"cancelled"}).eq("id",id);
+  if (result.error) { setNotice(document.querySelector("#scheduleNotice"),"გაუქმება ვერ მოხერხდა: "+result.error.message,true);return; }
+  await loadAdminScheduledPublications();
+}
+async function loadAdminModeration() {
+  if (!isAdmin||!db) return;
+  const postHost=document.querySelector("#adminModerationPosts"),commentHost=document.querySelector("#adminModerationComments"),notice=document.querySelector("#moderationNotice");
+  try {
+    const results=await Promise.all([
+      db.from("community_posts").select("id,title,body,author_name,moderation_status,created_at").order("created_at",{ascending:false}).limit(100),
+      db.from("community_comments").select("id,post_id,body,author_name,moderation_status,created_at").order("created_at",{ascending:false}).limit(100)
+    ]);
+    if (results[0].error) throw results[0].error;
+    if (results[1].error) throw results[1].error;
+    moderationPosts=results[0].data||[];moderationComments=results[1].data||[];
+    if (postHost) postHost.innerHTML=moderationPosts.length?moderationPosts.map(item=>{
+      const hidden=item.moderation_status==="hidden";
+      return '<article class="moderation-item"><div><b>'+escapeHtml(item.title||"პოსტი")+'</b><small>'+escapeHtml(item.author_name||"მკითხველი")+
+        ' · '+escapeHtml(item.created_at?new Date(item.created_at).toLocaleString("ka-GE"):"")+'</small><p>'+escapeHtml(item.body||"")+'</p></div>'+
+        '<span class="moderation-status '+(hidden?"is-hidden":"")+'">'+(hidden?"დამალულია":"ჩანს")+'</span>'+
+        '<button class="secondary-btn" type="button" data-moderation-kind="post" data-moderation-id="'+escapeHtml(item.id)+'" data-moderation-action="'+(hidden?"visible":"hidden")+'">'+(hidden?"აღდგენა":"დამალვა")+'</button></article>';
+    }).join(""):'<p class="notification-empty">პოსტები ჯერ არ არის.</p>';
+    if (commentHost) commentHost.innerHTML=moderationComments.length?moderationComments.map(item=>{
+      const hidden=item.moderation_status==="hidden";
+      return '<article class="moderation-item"><div><b>'+escapeHtml(item.author_name||"მკითხველი")+'</b><small>'+
+        escapeHtml(item.created_at?new Date(item.created_at).toLocaleString("ka-GE"):"")+'</small><p>'+escapeHtml(item.body||"")+'</p></div>'+
+        '<span class="moderation-status '+(hidden?"is-hidden":"")+'">'+(hidden?"დამალულია":"ჩანს")+'</span>'+
+        '<button class="secondary-btn" type="button" data-moderation-kind="comment" data-moderation-id="'+escapeHtml(item.id)+'" data-moderation-action="'+(hidden?"visible":"hidden")+'">'+(hidden?"აღდგენა":"დამალვა")+'</button></article>';
+    }).join(""):'<p class="notification-empty">კომენტარები ჯერ არ არის.</p>';
+    notice?.classList.add("hidden");
+  } catch(error) { console.error(error);setNotice(notice,"მოდერაციის მონაცემების ჩატვირთვა ვერ მოხერხდა: "+(error.message||"უცნობი შეცდომა"),true); }
+}
+async function setModerationStatus(kind,id,status) {
+  if (!isAdmin||!db||!["visible","hidden"].includes(status)) return;
+  const table=kind==="post"?"community_posts":kind==="comment"?"community_comments":"";
+  if (!table) return;
+  const result=await db.from(table).update({
+    moderation_status:status,moderated_at:new Date().toISOString(),moderated_by:adminUser?.id||currentUser?.id||null,
+    moderation_note:status==="hidden"?"დამალულია ადმინისტრატორის მიერ":null
+  }).eq("id",id);
+  if (result.error) { setNotice(document.querySelector("#moderationNotice"),"ცვლილება ვერ შეინახა: "+result.error.message,true);return; }
+  await loadAdminModeration();
+}
+async function loadAdminNotifications() {
+  if (!isAdmin||!db) return;
+  const host=document.querySelector("#adminNotificationsHistory"),count=document.querySelector("#adminNotificationsCount"),notice=document.querySelector("#adminNotificationsNotice");
+  if (!host) return;
+  try {
+    const result=await db.from("notifications").select("id,title,message,kind,created_at,recipient_id").order("created_at",{ascending:false}).limit(30);
+    if (result.error) throw result.error;
+    const rows=result.data||[];
+    if (count) count.textContent=rows.length+" ბოლო შეტყობინება";
+    host.innerHTML=rows.length?rows.map(item=>'<article class="admin-notification-history-item"><b>'+escapeHtml(item.title)+'</b><p>'+
+      escapeHtml(item.message)+'</p><small>'+escapeHtml(item.created_at?new Date(item.created_at).toLocaleString("ka-GE"):"")+
+      ' · '+(item.recipient_id?"ინდივიდუალური":"ყველასთვის")+'</small></article>').join(""):'<p class="notification-empty">გაგზავნილი შეტყობინებები ჯერ არ არის.</p>';
+    notice?.classList.add("hidden");
+  } catch(error) { console.error(error);setNotice(notice,"შეტყობინებების ისტორია ვერ ჩაიტვირთა: "+(error.message||"უცნობი შეცდომა"),true); }
+}
+async function sendAdminNotification(event) {
+  event.preventDefault();if (!isAdmin||!db) return;
+  const form=event.currentTarget,title=String(form.elements.title.value||"").trim(),message=String(form.elements.message.value||"").trim();
+  const kind=String(form.elements.kind.value||"announcement"),button=form.querySelector('button[type="submit"]'),notice=document.querySelector("#adminNotificationsNotice");
+  if (!title||!message) { setNotice(notice,"შეავსე სათაური და შეტყობინების ტექსტი.",true);return; }
+  button.disabled=true;
+  try {
+    const result=await db.rpc("admin_send_notification",{p_title:title,p_message:message,p_recipient_id:null,p_kind:kind});
+    if (result.error) throw result.error;
+    form.reset();setNotice(notice,"შეტყობინება გაეგზავნა "+(Number(result.data)||0)+" მომხმარებელს.");
+    await loadAdminNotifications();
+  } catch(error) { console.error(error);setNotice(notice,"შეტყობინების გაგზავნა ვერ მოხერხდა: "+(error.message||"უცნობი შეცდომა"),true); }
+  finally { button.disabled=false; }
+}
+
 function showAdminTab(tab) {
   if (tab !== "manage" && !document.querySelector("#adminBookEditPanel")?.classList.contains("hidden")) {
     closeAdminBookEditor({scroll:false});
@@ -4049,11 +4321,16 @@ function showAdminTab(tab) {
     button.classList.toggle("active", button.dataset.tab === tab)
   );
   document.querySelectorAll(".admin-pane").forEach(pane => pane.classList.add("hidden"));
-  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", reports:"adminReports", collections:"adminCollections", physical:"adminPhysical", settings:"adminSettings"}[tab];
-  document.getElementById(paneId).classList.remove("hidden");
+  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", reports:"adminReports", moderation:"adminModeration", schedule:"adminSchedule", notifications:"adminNotifications", collections:"adminCollections", physical:"adminPhysical", settings:"adminSettings"}[tab];
+  const pane=document.getElementById(paneId);
+  if (!pane) return;
+  pane.classList.remove("hidden");
   if (tab === "manage") renderAdminBooks();
   if (tab === "users") loadAdminUsers();
   if (tab === "stats") loadAdminStats();
+  if (tab === "moderation") void loadAdminModeration();
+  if (tab === "schedule") void loadAdminScheduledPublications();
+  if (tab === "notifications") void loadAdminNotifications();
   if (tab === "reports") {
     void loadAdminReports();
     void loadAdminDownloadRequests();
@@ -7851,6 +8128,30 @@ document.querySelector("#adminUserList").addEventListener("click", event => {
 document.querySelectorAll(".admin-tab").forEach(button =>
   button.addEventListener("click", () => showAdminTab(button.dataset.tab))
 );
+document.querySelector("#adminModerationPosts").addEventListener("click",event=>{
+  const button=event.target.closest("[data-moderation-kind]");
+  if (button) void setModerationStatus(button.dataset.moderationKind,button.dataset.moderationId,button.dataset.moderationAction);
+});
+document.querySelector("#adminModerationComments").addEventListener("click",event=>{
+  const button=event.target.closest("[data-moderation-kind]");
+  if (button) void setModerationStatus(button.dataset.moderationKind,button.dataset.moderationId,button.dataset.moderationAction);
+});
+document.querySelector("#schedulePublicationForm").addEventListener("submit",createScheduledPublication);
+document.querySelector("#scheduledPublicationsList").addEventListener("click",event=>{
+  const button=event.target.closest("[data-cancel-schedule]");
+  if (button) void cancelScheduledPublication(button.dataset.cancelSchedule);
+});
+document.querySelector("#adminNotificationsForm").addEventListener("submit",sendAdminNotification);
+document.querySelector("#userNotificationsOpen").addEventListener("click",openUserNotifications);
+document.querySelector("#userNotificationsList").addEventListener("click",event=>{
+  const button=event.target.closest("[data-notification-read]");
+  if (button) void markUserNotificationRead(button.dataset.notificationRead);
+});
+document.querySelector("#userNotificationsRefresh").addEventListener("click",()=>void loadUserNotifications());
+document.querySelector("#smartRecommendations").addEventListener("click",event=>{
+  const card=event.target.closest("[data-smart-book]");
+  if (card) void openBook(card.dataset.smartBook);
+});
 document.querySelector("#adminLoginForm").addEventListener("submit", submitAdminLogin);
 document.querySelector("#adminLogout").addEventListener("click", logoutAdmin);
 document.querySelector("#uploadForm").addEventListener("change", event => {
