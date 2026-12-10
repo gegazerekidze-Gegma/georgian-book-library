@@ -204,13 +204,8 @@
       <div id="catalogBrowse">
 
 
-        <section id="smartRecommendationsSection" class="smart-recommendations hidden" aria-labelledby="smartRecommendationsTitle">
-          <div class="smart-recommendations-heading">
-            <div><span class="eyebrow">პირადი არჩევანი</span><h2 id="smartRecommendationsTitle">შენთვის შერჩეული წიგნები<span class="accent">.</span></h2><p id="smartRecommendationsNote" class="muted">რეკომენდაციები შენს ინტერესებზე მორგებული იქნება.</p></div>
-          </div>
-          <div id="smartRecommendations" class="smart-recommendations-grid"></div>
-        </section>
         <div class="catalog-columns">
+          <div class="account-sidebar-stack">
           <aside class="account-sidebar" id="accountSidebar" aria-labelledby="accountSidebarHeading">
             <div class="account-sidebar-heading">
               <div>
@@ -273,6 +268,13 @@
             </section>
             <div id="accountNotice" class="notice hidden" role="status"></div>
           </aside>
+          <section id="smartRecommendationsSection" class="smart-recommendations hidden" aria-labelledby="smartRecommendationsTitle">
+          <div class="smart-recommendations-heading">
+            <div><span class="eyebrow">პირადი არჩევანი</span><h2 id="smartRecommendationsTitle">შენთვის შერჩეული წიგნები<span class="accent">.</span></h2><p id="smartRecommendationsNote" class="muted">რეკომენდაციები შენს ინტერესებზე მორგებული იქნება.</p></div>
+          </div>
+          <div id="smartRecommendations" class="smart-recommendations-grid"></div>
+        </section>
+          </div>
           <script>
             (() => {
               const boot = window.__GEGA_ACCOUNT_BOOT__;
