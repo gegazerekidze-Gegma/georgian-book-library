@@ -3331,10 +3331,14 @@ function renderReaderAnnotationsList() {
   host.innerHTML = readerAnnotations.map(row => {
     const body = [row.quote_text ? "„" + escapeHtml(row.quote_text) + "“" : "",
       row.note_text ? escapeHtml(row.note_text) : ""].filter(Boolean).join("<br>");
-    return '<article class="reader-annotation-card"><div><b>' + labels[row.annotation_type] + '</b><small>გვერდი ' + row.page_number + '</small></div>' +
-      '<button class="secondary-btn" type="button" data-jump-reader-annotation="' + escapeHtml(row.id) + '">ადგილზე გადასვლა ↗</button>' +
-      (body ? '<p>' + body + '</p>' : '<p class="muted">სანიშნე შენახულია.</p>') +
-      '<button class="shelf-remove" type="button" data-delete-reader-annotation="' + escapeHtml(row.id) + '">წაშლა</button></article>';
+    const annotationId = escapeHtml(row.id);
+    return '<article class="reader-annotation-card" data-reader-annotation-card="' + annotationId + '">' +
+      '<div class="reader-annotation-card-heading"><b>' + (labels[row.annotation_type] || "ჩანაწერი") + '</b><small>გვერდი ' + escapeHtml(row.page_number || 1) + '</small></div>' +
+      (body ? '<p class="reader-annotation-body">' + body + '</p>' : '<p class="reader-annotation-body muted">სანიშნე შენახულია.</p>') +
+      '<div class="reader-annotation-actions">' +
+        '<button class="secondary-btn" type="button" data-jump-reader-annotation="' + annotationId + '">ადგილზე გადასვლა ↗</button>' +
+        '<button class="reader-annotation-delete" type="button" data-delete-reader-annotation="' + annotationId + '" aria-label="შენახული ჩანაწერის წაშლა" title="ჩანაწერის წაშლა">წაშლა</button>' +
+      '</div></article>';
   }).join("");
 }
 async function loadReaderAnnotations(bookId) {
@@ -3511,12 +3515,37 @@ async function jumpToReaderAnnotation(annotationId) {
     }
   }
 }
-async function deleteReaderAnnotation(annotationId) {
-  if (!currentUser || !db || !activeReader?.bookId) return;
-  const result = await db.from("user_book_annotations").delete()
-    .eq("id",annotationId).eq("user_id",currentUser.id);
-  if (result.error) { alert("ჩანაწერის წაშლა ვერ მოხერხდა: " + result.error.message); return; }
-  await loadReaderAnnotations(activeReader.bookId);
+async function deleteReaderAnnotation(annotationId, button = null) {
+  const reader = activeReader;
+  const annotation = readerAnnotations.find(row => String(row.id) === String(annotationId));
+  if (!currentUser || !db || !reader?.bookId || !annotation) return;
+  if (!window.confirm("წავშალოთ ეს შენახული ჩანაწერი? წაშლილი ჩანაწერის აღდგენა ვეღარ მოხდება.")) return;
+
+  const originalLabel = button?.textContent || "წაშლა";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "იშლება...";
+  }
+
+  try {
+    const result = await db.from("user_book_annotations").delete()
+      .eq("id",String(annotationId))
+      .eq("user_id",currentUser.id)
+      .eq("book_id",String(reader.bookId))
+      .select("id");
+    if (result.error) throw result.error;
+    if (!result.data?.some(row => String(row.id) === String(annotationId))) {
+      throw new Error("ჩანაწერი ვერ მოიძებნა ან წაშლის უფლება არ გაქვს.");
+    }
+    await loadReaderAnnotations(reader.bookId);
+    showReaderToast("ჩანაწერი წაიშალა.");
+  } catch (error) {
+    showReaderToast("ჩანაწერის წაშლა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"), true);
+    if (button) {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
 }
 async function saveFavoriteAuthorAlert(authorKey, enabled) {
   if (!currentUser || !db || !favoriteAuthors.has(authorKey)) return;
@@ -8795,7 +8824,7 @@ document.querySelector("#readerAnnotationsList").addEventListener("click",event=
   const jump=event.target.closest("[data-jump-reader-annotation]");
   if(jump){void jumpToReaderAnnotation(jump.dataset.jumpReaderAnnotation);return;}
   const remove=event.target.closest("[data-delete-reader-annotation]");
-  if(remove)void deleteReaderAnnotation(remove.dataset.deleteReaderAnnotation);
+  if(remove){void deleteReaderAnnotation(remove.dataset.deleteReaderAnnotation,remove);return;}
 });
 document.querySelector("#bookDetails").addEventListener("click", event => {  const addToList=event.target.closest("[data-add-book-reading-list]");
   if(addToList){void addBookToUserReadingList(addToList.dataset.addBookReadingList);return;}
