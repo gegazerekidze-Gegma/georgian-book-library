@@ -7586,8 +7586,8 @@ async function savePhysicalBook(event) {
       window.location.assign("/physical-books.html?openPhysical=" + encodeURIComponent(id));
       return;
     }
-    resetPhysicalBookForm();
-    setNotice(notice,"ფიზიკური წიგნი წარმატებით დაემატა.");
+    window.location.assign("/physical-books.html");
+    return;
   } catch (error) {
     const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
       String(error?.message || "").toLowerCase().includes("physical_books");
