@@ -8461,31 +8461,31 @@ document.querySelector("#adminUserList").addEventListener("click", event => {
 document.querySelectorAll(".admin-tab").forEach(button =>
   button.addEventListener("click", () => showAdminTab(button.dataset.tab))
 );
-document.querySelector("#adminModerationPosts").addEventListener("click",event=>{
+document.querySelector("#adminModerationPosts")?.addEventListener("click",event=>{
   const button=event.target.closest("[data-moderation-kind]");
   if (button) void setModerationStatus(button.dataset.moderationKind,button.dataset.moderationId,button.dataset.moderationAction);
 });
-document.querySelector("#adminModerationComments").addEventListener("click",event=>{
+document.querySelector("#adminModerationComments")?.addEventListener("click",event=>{
   const button=event.target.closest("[data-moderation-kind]");
   if (button) void setModerationStatus(button.dataset.moderationKind,button.dataset.moderationId,button.dataset.moderationAction);
 });
-document.querySelector("#schedulePublicationForm").addEventListener("submit",createScheduledPublication);
-document.querySelector("#scheduledPublicationsList").addEventListener("click",event=>{
+document.querySelector("#schedulePublicationForm")?.addEventListener("submit",createScheduledPublication);
+document.querySelector("#scheduledPublicationsList")?.addEventListener("click",event=>{
   const button=event.target.closest("[data-cancel-schedule]");
   if (button) void cancelScheduledPublication(button.dataset.cancelSchedule);
 });
-document.querySelector("#adminNotificationsForm").addEventListener("submit",sendAdminNotification);
-document.querySelector("#userNotificationsOpen").addEventListener("click",openUserNotifications);
-document.querySelector("#userNotificationsList").addEventListener("click",event=>{
+document.querySelector("#adminNotificationsForm")?.addEventListener("submit",sendAdminNotification);
+document.querySelector("#userNotificationsOpen")?.addEventListener("click",openUserNotifications);
+document.querySelector("#userNotificationsList")?.addEventListener("click",event=>{
   const button=event.target.closest("[data-notification-read]");
   if (button) void markUserNotificationRead(button.dataset.notificationRead);
 });
-document.querySelector("#userNotificationsRefresh").addEventListener("click",()=>void loadUserNotifications());
-document.querySelector("#smartRecommendations").addEventListener("click",event=>{
+document.querySelector("#userNotificationsRefresh")?.addEventListener("click",()=>void loadUserNotifications());
+document.querySelector("#smartRecommendations")?.addEventListener("click",event=>{
   const card=event.target.closest("[data-smart-book]");
   if (card) void openBook(card.dataset.smartBook);
 });
-document.querySelector("#smartRecommendations").addEventListener("keydown",event=>{
+document.querySelector("#smartRecommendations")?.addEventListener("keydown",event=>{
   const card=event.target.closest("[data-smart-book]");
   if (card&&(event.key==="Enter"||event.key===" ")) {
     event.preventDefault();
