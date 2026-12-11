@@ -3182,9 +3182,10 @@ async function saveBookRating(bookId,rating){
 async function loadUserReadingLists() {
   const requestedUserId = currentUser?.id || null;
   userReadingListsReady = false;
+  userReadingLists = [];
+  userReadingListItems = [];
+  renderUserReadingLists();
   if (!db || !requestedUserId) {
-    userReadingLists = [];
-    userReadingListItems = [];
     userReadingListsReady = true;
     renderUserReadingLists();
     return;
@@ -3306,6 +3307,7 @@ async function loadReaderAnnotations(bookId) {
   const requestedUserId = currentUser?.id || null;
   const requestedBookId = String(bookId || "");
   readerAnnotations = [];
+  renderReaderAnnotationsList();
   if (!requestedUserId || !db || !requestedBookId) { renderReaderAnnotationsList(); return; }
   const result = await db.from("user_book_annotations")
     .select("id,annotation_type,page_number,reader_cfi,quote_text,note_text,created_at,updated_at")
@@ -3638,6 +3640,8 @@ async function refreshCurrentUser(user) {
   userReadingListItems = [];
   userReadingListsReady = true;
   readerAnnotations = [];
+  renderUserReadingLists();
+  renderReaderAnnotationsList();
   personalLibraryReady = true;
   personalLibraryAvailable = true;
   favoriteAuthors = new Map();
