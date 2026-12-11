@@ -7474,7 +7474,7 @@ async function addPhysicalBookPublisher(event) {
   if (!isAdmin || !adminUser || !db) return;
   const form = event.currentTarget;
   const input = form.elements.name;
-  const name = String(input.value || "").trim().replace(/\\s+/g, " ");
+  const name = String(input.value || "").trim().replace(/\s+/g, " ");
   const notice = document.querySelector("#physicalBookPublisherNotice");
   const button = form.querySelector('button[type="submit"]');
   if (!name) {
