@@ -486,6 +486,12 @@
             <span id="readerPageLabel" aria-live="polite"></span>
             <button id="readerNext" class="secondary-btn" type="button">შემდეგი →</button>
           </div>
+          <section id="readerPersonalTools" class="reader-personal-tools hidden" aria-label="კითხვის პირადი ხელსაწყოები">
+            <button class="secondary-btn" type="button" data-reader-annotation-type="bookmark">☆ სანიშნის შენახვა</button>
+            <button class="secondary-btn" type="button" data-reader-annotation-type="quote">❝ ციტატის შენახვა</button>
+            <button class="secondary-btn" type="button" data-reader-annotation-type="note">✎ ჩანაწერის დამატება</button>
+            <button class="secondary-btn" type="button" id="readerAnnotationsOpen">ჩემი ჩანაწერები</button>
+          </section>
         </div>
       </section>
       <button id="readerMinimizedDock" class="reader-minimized-dock hidden" type="button">
@@ -517,6 +523,16 @@
       <button type="button" class="shelf-tab" data-shelf-tab="read">წაკითხული <b data-shelf-count>0</b></button>
     </div>
     <div id="myShelfContent" class="my-shelf-content"></div>
+    <section class="user-reading-lists-panel" aria-labelledby="userReadingListsHeading">
+      <div class="user-reading-lists-heading"><div><h3 id="userReadingListsHeading">ჩემი პირადი სიები</h3><p class="muted">შექმენი საკუთარი თემატური სიები და დაამატე მათში წიგნები.</p></div></div>
+      <form id="userReadingListForm" class="user-reading-list-form">
+        <label>სიის სახელი<input id="userReadingListTitle" type="text" maxlength="80" required placeholder="მაგ. ზაფხულში წასაკითხი"></label>
+        <label>აღწერა<textarea id="userReadingListDescription" rows="2" maxlength="320" placeholder="მოკლე აღწერა (არასავალდებულო)"></textarea></label>
+        <button class="primary-btn" type="submit">სიის შექმნა +</button>
+      </form>
+      <div id="userReadingListsContent" class="user-reading-lists-content"></div>
+      <div id="userReadingListsNotice" class="notice hidden" role="status"></div>
+    </section>
   </dialog>
 
   <dialog id="favoriteAuthorsDialog" class="dialog favorite-authors-dialog">
@@ -525,9 +541,29 @@
     <h2>საყვარელი ავტორები<span class="accent">.</span></h2>
     <p class="muted">მონიშნე ავტორები, რომელთა წიგნების სიახლეებიც მთავარ გვერდზე გამოჩნდება.</p>
     <div id="favoriteAuthorsList" class="favorite-authors-list"></div>
+    <div class="favorite-author-alerts-help muted">რჩეულ ავტორებთან შეგიძლია ჩართო ან გამორთო ახალი წიგნების შეტყობინებები.</div>
     <div id="favoriteAuthorsNotice" class="notice hidden" role="status"></div>
   </dialog>
 
+  <dialog id="readerAnnotationDialog" class="dialog reader-annotation-dialog">
+    <button class="close" data-close="readerAnnotationDialog" type="button" aria-label="დახურვა">×</button>
+    <div class="eyebrow">პირადი ჩანაწერი</div>
+    <h2 id="readerAnnotationHeading">წიგნის ჩანაწერი<span class="accent">.</span></h2>
+    <p id="readerAnnotationLocation" class="muted"></p>
+    <form id="readerAnnotationForm" class="reader-annotation-form">
+      <input id="readerAnnotationType" type="hidden">
+      <label id="readerAnnotationQuoteLabel" class="hidden">ციტატა<textarea id="readerAnnotationQuote" rows="4" maxlength="4000" placeholder="ჩასვი ან ჩაწერე წიგნიდან ციტატა..."></textarea></label>
+      <label id="readerAnnotationNoteLabel" class="hidden">შენი ჩანაწერი<textarea id="readerAnnotationNote" rows="4" maxlength="4000" placeholder="დაუმატე პირადი კომენტარი ან აზრი..."></textarea></label>
+      <div class="edit-actions"><button class="secondary-btn" type="button" data-close="readerAnnotationDialog">გაუქმება</button><button id="readerAnnotationSave" class="primary-btn" type="submit">შენახვა ↗</button></div>
+    </form>
+    <div id="readerAnnotationNotice" class="notice hidden" role="status"></div>
+  </dialog>
+  <dialog id="readerAnnotationsDialog" class="dialog reader-annotations-dialog">
+    <button class="close" data-close="readerAnnotationsDialog" type="button" aria-label="დახურვა">×</button>
+    <div class="eyebrow">პირადი ბიბლიოთეკა</div>
+    <h2>ჩემი სანიშნეები და ჩანაწერები<span class="accent">.</span></h2>
+    <div id="readerAnnotationsList" class="reader-annotations-list"></div>
+  </dialog>
   <dialog id="reportBookDialog" class="dialog report-book-dialog">
     <button class="close" data-close="reportBookDialog" type="button" aria-label="დახურვა">×</button>
     <div class="eyebrow">შეტყობინება ბიბლიოთეკას</div>
