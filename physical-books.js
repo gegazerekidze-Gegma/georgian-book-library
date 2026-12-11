@@ -599,6 +599,7 @@
   filterSummary.addEventListener("click", event => {
     const clearAuthor = event.target.closest("[data-clear-physical-author]");
     if (!clearAuthor) return;
+    currentPhysicalPage = 1;
     activePhysicalAuthor = "";
     renderBooks();
   });
