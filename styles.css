@@ -4973,6 +4973,13 @@ button.book-series-badge {
   padding-inline: 18px;
   white-space: nowrap;
 }
+.physical-book-title-lookup .physical-book-lookup-hint {
+  grid-column: 1 / -1;
+  margin-top: -3px;
+  color: #9da0aa;
+  font-size: 9px;
+  line-height: 1.6;
+}
 .physical-book-metadata-results {
   grid-column: 1 / -1;
 }
