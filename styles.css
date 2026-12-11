@@ -8544,3 +8544,68 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
  .reader-personal-tools{justify-content:stretch}
  .reader-personal-tools button{flex:1 1 42%}
 }
+
+
+/* Clear, accessible actions for saved reader notes, quotes and bookmarks. */
+.reader-annotation-card {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.reader-annotation-card-heading {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reader-annotation-card-heading b {
+  color: var(--text);
+  font-size: 12px;
+}
+.reader-annotation-card-heading small {
+  white-space: nowrap;
+}
+.reader-annotation-card .reader-annotation-body {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.reader-annotation-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reader-annotation-actions .secondary-btn,
+.reader-annotation-delete {
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 11px;
+}
+.reader-annotation-delete {
+  border: 1px solid rgba(255, 116, 116, .38);
+  background: rgba(190, 61, 61, .14);
+  color: #ffaaaa;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reader-annotation-delete:hover {
+  border-color: rgba(255, 116, 116, .72);
+  background: rgba(190, 61, 61, .25);
+  color: #ffd0d0;
+}
+.reader-annotation-delete:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+@media (max-width: 560px) {
+  .reader-annotation-actions {
+    justify-content: stretch;
+  }
+  .reader-annotation-actions .secondary-btn,
+  .reader-annotation-actions .reader-annotation-delete {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
