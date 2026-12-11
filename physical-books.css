@@ -607,10 +607,10 @@
 /* Match the physical library cards to the poster-first catalog layout. */
 .physical-books-list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 210px));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   justify-content: start;
   align-items: stretch;
-  gap: 28px 22px;
+  gap: 26px 16px;
 }
 
 .physical-book-row {
@@ -730,8 +730,8 @@
 
 @media (min-width: 761px) and (max-width: 1100px) {
   .physical-books-list {
-    grid-template-columns: repeat(3, minmax(0, 210px));
-    gap: 26px 18px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px 14px;
   }
 }
 
