@@ -7411,6 +7411,12 @@ function resetPhysicalBookForm() {
   if (!form) return;
   form.reset();
   clearPhysicalBookDescriptionLookup();
+  const translationNotice = document.querySelector("#physicalBookTranslationNotice");
+  if (translationNotice) {
+    translationNotice.textContent = "";
+    translationNotice.classList.add("hidden");
+    translationNotice.classList.remove("error");
+  }
   form.elements.id.value = "";
   form.elements.status.value = "owned";
   form.elements.condition.value = "good";
@@ -8829,6 +8835,13 @@ document.querySelector("#physicalBookMetadataResults").addEventListener("click",
 });
 document.querySelector('#physicalBookForm [name="title"]').addEventListener("input", () => {
   if (physicalBookMetadataMatches.length) clearPhysicalBookMetadataLookup();
+});
+document.querySelector('#physicalBookForm [name="author"]').addEventListener("input", () => {
+  const notice = document.querySelector("#physicalBookTranslationNotice");
+  if (!notice) return;
+  notice.textContent = "";
+  notice.classList.add("hidden");
+  notice.classList.remove("error");
 });
 document.querySelector("#physicalBookDescriptionResults").addEventListener("click", event => {
   const button = event.target.closest("[data-physical-description-use]");
