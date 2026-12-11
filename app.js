@@ -101,6 +101,11 @@ let authorProfilesAvailable = !configured;
 let activeAuthorName = "";
 let collectionsAvailable = !configured;
 let favoriteAuthors = new Map();
+let userReadingLists = [];
+let userReadingListItems = [];
+let userReadingListsReady = false;
+let readerAnnotations = [];
+let catalogAuditFilter = "all";
 let favoriteAuthorsAvailable = !configured;
 let favoriteAuthorsReady = !configured;
 let favoriteAuthorsPageOpen = false;
@@ -810,7 +815,7 @@ function renderFavoriteAuthorsDialog() {
   list.innerHTML = sorted.length ? sorted.map(([key,author]) => {
     const active = favoriteAuthors.has(key);
     return `<div class="favorite-author-option">
-      <div><b>${escapeHtml(author.name)}</b><br><small>${author.count} წიგნი</small></div>
+      <div><b>${escapeHtml(author.name)}</b><br><small>${author.count} წიგნი</small>${active ? '<label class="favorite-author-alert-toggle"><input type="checkbox" data-author-alert="' + escapeHtml(key) + '"' + (favoriteAuthors.get(key)?.notify_new_books === false ? "" : " checked") + '> ახალი წიგნების შეტყობინება</label>' : ""}</div>
       <button type="button" class="favorite-author-toggle ${active ? "is-favorite" : ""}" data-toggle-favorite-author="${escapeHtml(author.name)}">${active ? "★ რჩეულებშია" : "♡ დამატება"}</button>
     </div>`;
   }).join("") : '<p class="muted">გამოქვეყნებულ წიგნებში ავტორები ჯერ არ არის.</p>';
@@ -827,7 +832,7 @@ async function loadFavoriteAuthors() {
     return;
   }
   const {data,error} = await db.from("favorite_authors")
-    .select("author_name,author_key").eq("user_id",currentUser.id);
+    .select("author_name,author_key,notify_new_books").eq("user_id",currentUser.id);
   if (error) {
     favoriteAuthorsAvailable = false;
     favoriteAuthorsReady = true;
@@ -836,7 +841,7 @@ async function loadFavoriteAuthors() {
     renderSmartRecommendations();
     return;
   }
-  (data || []).forEach(row => favoriteAuthors.set(row.author_key,{name:row.author_name,key:row.author_key}));
+  (data || []).forEach(row => favoriteAuthors.set(row.author_key,{name:row.author_name,key:row.author_key,notify_new_books:row.notify_new_books !== false}));
   favoriteAuthorsAvailable = true;
   favoriteAuthorsReady = true;
   renderFavoriteAuthorFeed();
@@ -1029,14 +1034,14 @@ async function toggleFavoriteAuthor(authorName) {
   const existing = favoriteAuthors.has(key);
   const result = existing
     ? await db.from("favorite_authors").delete().eq("user_id",currentUser.id).eq("author_key",key)
-    : await db.from("favorite_authors").upsert({user_id:currentUser.id,author_name:name,author_key:key},{onConflict:"user_id,author_key"});
+    : await db.from("favorite_authors").upsert({user_id:currentUser.id,author_name:name,author_key:key,notify_new_books:true},{onConflict:"user_id,author_key"});
   if (result.error) {
     openFavoriteAuthorsDialog();
     setNotice(document.querySelector("#favoriteAuthorsNotice"),"ავტორის შენახვა ვერ მოხერხდა: "+result.error.message,true);
     return;
   }
   if (existing) favoriteAuthors.delete(key);
-  else favoriteAuthors.set(key,{name,key});
+  else favoriteAuthors.set(key,{name,key,notify_new_books:true});
   renderFavoriteAuthorFeed();
   if (favoriteAuthorsPageOpen) renderFavoriteAuthorsPage();
   renderFavoriteAuthorsDialog();
@@ -3133,6 +3138,12 @@ async function loadBookRatingSummary(bookId){
   const summary={averageRating:Number(data?.average_rating||0),ratingCount:Number(data?.rating_count||0)};
   bookRatingSummaries.set(key,summary);return summary;
 }
+
+function renderUserListPicker(book) {
+  if (!currentUser) return '<button type="button" class="personal-login-link" data-open-account>პირადი სიებისთვის შედი ანგარიშში</button>';
+  const options = userReadingLists.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + '</option>').join('');
+  return '<div class="book-reading-list-picker"><label>ჩემი პირადი სიები<select id="bookReadingListSelect" data-reading-list-book="' + escapeHtml(book.id) + '"><option value="">აირჩიე სია</option>' + options + '</select></label><button class="secondary-btn" type="button" data-add-book-reading-list="' + escapeHtml(book.id) + '"' + (userReadingLists.length ? '' : ' disabled') + '>სიაში დამატება +</button><button class="secondary-btn" type="button" data-open-user-reading-lists>სიების მართვა</button></div>';
+}
 function renderBookPersonalControls(book){
   const key=String(book.id),summary=bookRatingSummaries.get(key)||{averageRating:0,ratingCount:0};
   const myRating=userBookRatings.get(key)||0,shelf=userBookShelves.get(key);
@@ -3166,6 +3177,235 @@ async function saveBookRating(bookId,rating){
   userBookRatings.set(String(bookId),Number(data.rating));renderAccountPersonalSummary();await loadBookRatingSummary(bookId);
   const section=document.querySelector(".book-personal-tools"),book=books.find(item=>String(item.id)===String(bookId));
   if(section&&book)section.outerHTML=renderBookPersonalControls(book);render();
+}
+
+async function loadUserReadingLists() {
+  userReadingListsReady = false;
+  userReadingLists = [];
+  userReadingListItems = [];
+  if (!db || !currentUser) {
+    userReadingListsReady = true;
+    renderUserReadingLists();
+    return;
+  }
+  try {
+    const result = await db.from("user_reading_lists")
+      .select("id,title,description,created_at,updated_at")
+      .eq("user_id", currentUser.id).order("created_at", {ascending:false});
+    if (result.error) throw result.error;
+    userReadingLists = result.data || [];
+    const ids = userReadingLists.map(row => row.id);
+    if (ids.length) {
+      const items = await db.from("user_reading_list_items")
+        .select("id,list_id,book_id,position,created_at")
+        .in("list_id", ids).order("position", {ascending:true});
+      if (items.error) throw items.error;
+      userReadingListItems = items.data || [];
+    }
+    userReadingListsReady = true;
+    renderUserReadingLists();
+  } catch (error) {
+    console.warn("Personal reading lists could not be loaded:", error);
+    const host = document.querySelector("#userReadingListsContent");
+    if (host) host.innerHTML = '<p class="personal-feature-notice">პირადი სიების ჩატვირთვა ვერ მოხერხდა. განაახლე გვერდი და სცადე თავიდან.</p>';
+  }
+}
+function renderUserReadingLists() {
+  const host = document.querySelector("#userReadingListsContent");
+  if (!host) return;
+  if (!currentUser) { host.innerHTML = '<p class="muted">პირადი სიების სანახავად შედი ანგარიშში.</p>'; return; }
+  if (!userReadingLists.length) { host.innerHTML = '<p class="shelf-empty">პირადი სია ჯერ არ შეგიქმნია.</p>'; return; }
+  host.innerHTML = userReadingLists.map(item => {
+    const entries = userReadingListItems.filter(row => String(row.list_id) === String(item.id));
+    const content = entries.map(entry => {
+      const book = books.find(row => String(row.id) === String(entry.book_id));
+      if (!book) return "";
+      return '<div class="user-reading-list-book"><button type="button" data-open-shelf-book="' + escapeHtml(book.id) + '">' + escapeHtml(book.title) + ' · ' + escapeHtml(book.author) + '</button><button class="shelf-remove" type="button" data-remove-reading-list-item="' + escapeHtml(entry.id) + '">წაშლა</button></div>';
+    }).join("");
+    return '<article class="user-reading-list-card"><div class="user-reading-list-card-heading"><div><b>' + escapeHtml(item.title) + '</b><small>' + escapeHtml(item.description || "პირადი წიგნების სია") + ' · ' + entries.length + ' წიგნი</small></div><button class="shelf-remove" type="button" data-delete-reading-list="' + escapeHtml(item.id) + '">სიის წაშლა</button></div>' + (content || '<p class="muted">სიაში წიგნები ჯერ არ არის.</p>') + '</article>';
+  }).join("");
+}
+async function createUserReadingList(event) {
+  event.preventDefault();
+  if (!currentUser || !db) { openAccountDialog(); return; }
+  const title = String(document.querySelector("#userReadingListTitle")?.value || "").trim();
+  const description = String(document.querySelector("#userReadingListDescription")?.value || "").trim();
+  const notice = document.querySelector("#userReadingListsNotice");
+  if (!title || title.length > 80) { setNotice(notice, "მიუთითე სიის სახელი (მაქსიმუმ 80 სიმბოლო).", true); return; }
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const inserted = await db.from("user_reading_lists").insert({user_id:currentUser.id,title,description}).select("id").single();
+    if (inserted.error) throw inserted.error;
+    event.currentTarget.reset();
+    await loadUserReadingLists();
+    setNotice(notice, "პირადი სია შეიქმნა.");
+  } catch (error) {
+    setNotice(notice, "სიის შექმნა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"), true);
+  } finally { button.disabled = false; }
+}
+async function addBookToUserReadingList(bookId) {
+  if (!currentUser || !db) { openAccountDialog(); return; }
+  const listId = String(document.querySelector("#bookReadingListSelect")?.value || "");
+  if (!listId) { setNotice(document.querySelector("#accountNotice"), "ჯერ აირჩიე პირადი სია.", true); return; }
+  if (!userReadingLists.some(row => String(row.id) === listId)) return;
+  if (userReadingListItems.some(row => String(row.list_id) === listId && String(row.book_id) === String(bookId))) {
+    setNotice(document.querySelector("#accountNotice"), "ეს წიგნი უკვე დამატებულია არჩეულ სიაში.");
+    return;
+  }
+  const result = await db.from("user_reading_list_items").insert({
+    list_id:listId,book_id:String(bookId),
+    position:userReadingListItems.filter(row => String(row.list_id) === listId).length
+  });
+  if (result.error) { setNotice(document.querySelector("#accountNotice"), "წიგნის სიაში დამატება ვერ მოხერხდა: " + result.error.message, true); return; }
+  await loadUserReadingLists();
+  const book = books.find(row => String(row.id) === String(bookId));
+  setNotice(document.querySelector("#accountNotice"), (book?.title || "წიგნი") + " დაემატა პირად სიას.");
+}
+async function deleteUserReadingList(listId) {
+  if (!currentUser || !db || !confirm("წავშალოთ ეს პირადი სია და მასში არსებული წიგნების ბმულები?")) return;
+  const result = await db.from("user_reading_lists").delete().eq("id",listId).eq("user_id",currentUser.id);
+  if (result.error) { setNotice(document.querySelector("#userReadingListsNotice"), "სიის წაშლა ვერ მოხერხდა: " + result.error.message, true); return; }
+  await loadUserReadingLists();
+}
+async function removeBookFromUserReadingList(itemId) {
+  if (!currentUser || !db) return;
+  const result = await db.from("user_reading_list_items").delete().eq("id",itemId);
+  if (result.error) { setNotice(document.querySelector("#userReadingListsNotice"), "წიგნის წაშლა სიიდან ვერ მოხერხდა: " + result.error.message, true); return; }
+  await loadUserReadingLists();
+}
+function getReaderAnnotationLocation() {
+  if (!activeReader) return null;
+  return {page_number:Math.max(1,Math.floor(Number(activeReader.page || 1))),
+    reader_cfi:activeReader.type === "epub" ? (activeReader.readerCfi || null) : null};
+}
+function renderReaderAnnotationsList() {
+  const host = document.querySelector("#readerAnnotationsList");
+  if (!host) return;
+  if (!currentUser) { host.innerHTML = '<p class="muted">სანიშნეებისა და ჩანაწერების სანახავად შედი ანგარიშში.</p>'; return; }
+  if (!readerAnnotations.length) { host.innerHTML = '<p class="shelf-empty">ამ წიგნში ჯერ შენახული ჩანაწერი არ გაქვს.</p>'; return; }
+  const labels = {bookmark:"სანიშნე",quote:"ციტატა",note:"ჩანაწერი"};
+  host.innerHTML = readerAnnotations.map(row => {
+    const body = [row.quote_text ? "„" + escapeHtml(row.quote_text) + "“" : "",
+      row.note_text ? escapeHtml(row.note_text) : ""].filter(Boolean).join("<br>");
+    return '<article class="reader-annotation-card"><div><b>' + labels[row.annotation_type] + '</b><small>გვერდი ' + row.page_number + '</small></div>' +
+      '<button class="secondary-btn" type="button" data-jump-reader-annotation="' + escapeHtml(row.id) + '">ადგილზე გადასვლა ↗</button>' +
+      (body ? '<p>' + body + '</p>' : '<p class="muted">სანიშნე შენახულია.</p>') +
+      '<button class="shelf-remove" type="button" data-delete-reader-annotation="' + escapeHtml(row.id) + '">წაშლა</button></article>';
+  }).join("");
+}
+async function loadReaderAnnotations(bookId) {
+  readerAnnotations = [];
+  if (!currentUser || !db || !bookId) { renderReaderAnnotationsList(); return; }
+  const result = await db.from("user_book_annotations")
+    .select("id,annotation_type,page_number,reader_cfi,quote_text,note_text,created_at,updated_at")
+    .eq("user_id",currentUser.id).eq("book_id",String(bookId))
+    .order("created_at",{ascending:false});
+  if (result.error) { console.warn("Reader annotations could not be loaded:",result.error); return; }
+  readerAnnotations = result.data || [];
+  renderReaderAnnotationsList();
+}
+async function saveReaderAnnotationRecord(type, quoteText, noteText) {
+  if (!currentUser || !db || !activeReader?.bookId) { openAccountDialog(); return false; }
+  const location = getReaderAnnotationLocation();
+  if (!location) return false;
+  if ((type === "quote" && !String(quoteText || "").trim()) || (type === "note" && !String(noteText || "").trim())) {
+    setNotice(document.querySelector("#readerAnnotationNotice"), "შეავსე ჩანაწერის ტექსტი.", true);
+    return false;
+  }
+  const payload = {user_id:currentUser.id,book_id:activeReader.bookId,annotation_type:type,
+    page_number:location.page_number,reader_cfi:location.reader_cfi,
+    quote_text:String(quoteText || "").trim() || null,note_text:String(noteText || "").trim() || null,
+    updated_at:new Date().toISOString()};
+  try {
+    if (type === "bookmark") {
+      let query = db.from("user_book_annotations").select("id")
+        .eq("user_id",currentUser.id).eq("book_id",activeReader.bookId)
+        .eq("annotation_type","bookmark").eq("page_number",location.page_number);
+      query = location.reader_cfi ? query.eq("reader_cfi",location.reader_cfi) : query.is("reader_cfi",null);
+      const existing = await query.maybeSingle();
+      if (existing.error) throw existing.error;
+      const result = existing.data?.id
+        ? await db.from("user_book_annotations").update(payload).eq("id",existing.data.id).eq("user_id",currentUser.id)
+        : await db.from("user_book_annotations").insert(payload);
+      if (result.error) throw result.error;
+    } else {
+      const result = await db.from("user_book_annotations").insert(payload);
+      if (result.error) throw result.error;
+    }
+    await loadReaderAnnotations(activeReader.bookId);
+    return true;
+  } catch (error) {
+    setNotice(document.querySelector("#readerAnnotationNotice"), "ჩანაწერის შენახვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"), true);
+    return false;
+  }
+}
+function openReaderAnnotationDialog(type) {
+  if (!currentUser) { openAccountDialog(); return; }
+  if (!activeReader) return;
+  if (type === "bookmark") {
+    void saveReaderAnnotationRecord("bookmark","","").then(saved => {
+      if (saved) setNotice(document.querySelector("#readerStatus"), "სანიშნე შენახულია.");
+    });
+    return;
+  }
+  const form = document.querySelector("#readerAnnotationForm");
+  form.reset();
+  document.querySelector("#readerAnnotationType").value = type;
+  document.querySelector("#readerAnnotationHeading").textContent = type === "quote" ? "ციტატის შენახვა." : "ჩანაწერის დამატება.";
+  document.querySelector("#readerAnnotationQuoteLabel").classList.toggle("hidden",type !== "quote");
+  document.querySelector("#readerAnnotationNoteLabel").classList.toggle("hidden",type !== "note");
+  const book = books.find(row => String(row.id) === String(activeReader.bookId));
+  const location = getReaderAnnotationLocation();
+  document.querySelector("#readerAnnotationLocation").textContent = "„" + (book?.title || "წიგნი") + "“ · გვერდი " + location.page_number;
+  document.querySelector("#readerAnnotationNotice").classList.add("hidden");
+  document.querySelector("#readerAnnotationDialog").showModal();
+}
+async function submitReaderAnnotation(event) {
+  event.preventDefault();
+  const type = document.querySelector("#readerAnnotationType").value;
+  const quote = document.querySelector("#readerAnnotationQuote").value;
+  const note = document.querySelector("#readerAnnotationNote").value;
+  const button = document.querySelector("#readerAnnotationSave");
+  button.disabled = true;
+  const saved = await saveReaderAnnotationRecord(type,quote,note);
+  button.disabled = false;
+  if (saved) {
+    document.querySelector("#readerAnnotationDialog").close();
+    setNotice(document.querySelector("#readerStatus"), type === "quote" ? "ციტატა შენახულია." : "ჩანაწერი შენახულია.");
+  }
+}
+async function jumpToReaderAnnotation(annotationId) {
+  const row = readerAnnotations.find(item => String(item.id) === String(annotationId));
+  if (!row || !activeReader) return;
+  document.querySelector("#readerAnnotationsDialog").close();
+  if (activeReader.type === "pdf") {
+    await renderPdfPage(Math.min(activeReader.totalPages,Math.max(1,Number(row.page_number || 1))));
+  } else if (row.reader_cfi && activeReader.rendition) {
+    try { await activeReader.rendition.display(row.reader_cfi); }
+    catch (error) { console.warn("Saved EPUB location could not be restored:",error); }
+  }
+  updateReaderControls();
+}
+async function deleteReaderAnnotation(annotationId) {
+  if (!currentUser || !db || !activeReader?.bookId) return;
+  const result = await db.from("user_book_annotations").delete()
+    .eq("id",annotationId).eq("user_id",currentUser.id);
+  if (result.error) { alert("ჩანაწერის წაშლა ვერ მოხერხდა: " + result.error.message); return; }
+  await loadReaderAnnotations(activeReader.bookId);
+}
+async function saveFavoriteAuthorAlert(authorKey, enabled) {
+  if (!currentUser || !db || !favoriteAuthors.has(authorKey)) return;
+  const result = await db.from("favorite_authors").update({notify_new_books:Boolean(enabled)})
+    .eq("user_id",currentUser.id).eq("author_key",authorKey);
+  if (result.error) {
+    setNotice(document.querySelector("#favoriteAuthorsNotice"),"შეტყობინების პარამეტრის შენახვა ვერ მოხერხდა: " + result.error.message,true);
+    renderFavoriteAuthorsDialog();
+    return;
+  }
+  const author = favoriteAuthors.get(authorKey);
+  favoriteAuthors.set(authorKey,{...author,notify_new_books:Boolean(enabled)});
+  setNotice(document.querySelector("#favoriteAuthorsNotice"), enabled ? "ავტორის სიახლეების შეტყობინება ჩართულია." : "ავტორის სიახლეების შეტყობინება გამორთულია.");
 }
 async function saveShelfStatus(bookId,status){
   if(!currentUser||!db){openAccountDialog();return;}
@@ -3244,6 +3484,7 @@ function saveReadingProgress(reader){
 }
 function renderMyShelf(){
   const list=document.querySelector("#myShelfContent"),tabs=document.querySelectorAll("[data-shelf-tab]");if(!list)return;
+  renderUserReadingLists();
   tabs.forEach(tab=>tab.classList.toggle("active",tab.dataset.shelfTab===currentShelfFilter));
   if(!currentUser){list.innerHTML='<p class="muted">პირადი თაროს სანახავად შედი ანგარიშში.</p>';return;}
   if(!personalLibraryAvailable){list.innerHTML='<p class="personal-feature-notice">პირადი თარო, კითხვის გაგრძელება და შეფასებები გასააქტიურებლად Supabase-ში ერთხელ გაუშვი <b>20261203_add_personal_library_features.sql</b> მიგრაცია.</p>';return;}
@@ -3275,6 +3516,7 @@ async function openMyShelfDialog(status = "want_to_read"){
   if(!currentUser){openAccountDialog();return;}
   if(!["want_to_read","reading","read"].includes(status))status="want_to_read";
   if(!personalLibraryReady)await loadPersonalLibrary();
+  if(!userReadingListsReady)await loadUserReadingLists();
   currentShelfFilter=status;renderMyShelf();document.querySelector("#myShelfDialog").showModal();
 }
 
@@ -3365,6 +3607,7 @@ async function refreshCurrentUser(user) {
 
     void syncUserActivity();
     void loadPersonalLibrary();
+    void loadUserReadingLists();
     void loadFavoriteAuthors().catch(error => {
       console.warn("Could not load favorite authors:", error);
       if (revision !== authStateRevision) return;
@@ -3380,6 +3623,10 @@ async function refreshCurrentUser(user) {
   try { localStorage.removeItem("gegaebooks.account-ui.v1"); } catch (_) {}
   userBookShelves = new Map();
   userBookRatings = new Map();
+  userReadingLists = [];
+  userReadingListItems = [];
+  userReadingListsReady = true;
+  readerAnnotations = [];
   personalLibraryReady = true;
   personalLibraryAvailable = true;
   favoriteAuthors = new Map();
@@ -4326,11 +4573,12 @@ function showAdminTab(tab) {
     button.classList.toggle("active", button.dataset.tab === tab)
   );
   document.querySelectorAll(".admin-pane").forEach(pane => pane.classList.add("hidden"));
-  const paneId = {manage:"adminManage", add:"adminAdd", users:"adminUsers", stats:"adminStats", reports:"adminReports", moderation:"adminModeration", schedule:"adminSchedule", notifications:"adminNotifications", collections:"adminCollections", physical:"adminPhysical", settings:"adminSettings"}[tab];
+  const paneId = {manage:"adminManage", catalog:"adminCatalog", add:"adminAdd", users:"adminUsers", stats:"adminStats", reports:"adminReports", moderation:"adminModeration", schedule:"adminSchedule", notifications:"adminNotifications", collections:"adminCollections", physical:"adminPhysical", settings:"adminSettings"}[tab];
   const pane=document.getElementById(paneId);
   if (!pane) return;
   pane.classList.remove("hidden");
   if (tab === "manage") renderAdminBooks();
+  if (tab === "catalog") loadCatalogAudit();
   if (tab === "users") loadAdminUsers();
   if (tab === "stats") loadAdminStats();
   if (tab === "moderation") void loadAdminModeration();
@@ -4498,6 +4746,7 @@ async function openBook(id) {
         ${book.demo ? "" : `<button class="secondary-btn" type="button" data-report-book="${escapeHtml(book.id)}">შეცდომის შეტყობინება</button>`}
       </div>
       ${book.demo ? "" : renderBookPersonalControls(book)}
+      ${book.demo ? "" : renderUserListPicker(book)}
       ${renderSimilarBooks(book)}
     </div></div>`;
   const shelfDialog = document.querySelector("#myShelfDialog");
@@ -5109,6 +5358,8 @@ async function openReader(book, url) {
       pdfReader.classList.remove("hidden");
       toolbar.classList.remove("hidden");
       controls.classList.remove("hidden");
+      document.querySelector("#readerPersonalTools").classList.remove("hidden");
+      void loadReaderAnnotations(book.id);
       status.classList.add("hidden");
       updateReaderZoomControls();
       updateReaderFullscreenButton();
@@ -5175,6 +5426,7 @@ async function openReader(book, url) {
 
       epubReader.classList.remove("hidden");
       controls.classList.remove("hidden");
+      document.querySelector("#readerPersonalTools").classList.remove("hidden");
       status.classList.add("hidden");
       await new Promise(resolve => window.requestAnimationFrame(() =>
         window.requestAnimationFrame(resolve)
@@ -5220,6 +5472,7 @@ async function openReader(book, url) {
         epubBytes,epubViewportWidth,epubViewportHeight,
         progressPercent:Number(savedProgress?.progress_percent||0),progressSaveQueue:Promise.resolve()};
       const epubReaderState = activeReader;
+      void loadReaderAnnotations(book.id);
 
       // EPUB pages reflow with screen size. Track actual EPUB.js page locations,
       // including keyboard/swipe navigation, and stop after the first five views.
@@ -5872,6 +6125,7 @@ async function closeReader() {
   toggleReaderSettings(false);
   document.querySelector("#readerToolbar").classList.add("hidden");
   document.querySelector("#readerControls").classList.add("hidden");
+  document.querySelector("#readerPersonalTools").classList.add("hidden");
   document.querySelector("#epubViewer").innerHTML = "";
   const canvas = document.querySelector("#readerCanvas");
   canvas.width = 0;
@@ -6801,6 +7055,56 @@ function renderAdminBookPagination(totalItems) {
   pagination.classList.remove("hidden");
 }
 
+
+const catalogAuditLabels = {
+  cover:"ყდა არ არის მითითებული",file:"წიგნის PDF / EPUB ფაილი არ არის მიბმული",
+  description:"აღწერა არ არის შევსებული",genre:"ჟანრი არ არის მითითებული",
+  page_count:"გვერდების რაოდენობა არ არის მითითებული",draft:"წიგნი ჯერ არ არის გამოქვეყნებული"
+};
+function getCatalogAuditIssues(book) {
+  const issues = [];
+  if (!book.coverUrl) issues.push("cover");
+  if (!book.filePath) issues.push("file");
+  if (!String(book.description || "").trim()) issues.push("description");
+  if (!String(book.genre || "").trim() || book.genre === "სხვა") issues.push("genre");
+  if (!Number(book.pageCount)) issues.push("page_count");
+  if (!book.isPublished) issues.push("draft");
+  return issues;
+}
+function renderCatalogAudit() {
+  const summary = document.querySelector("#catalogAuditSummary");
+  const host = document.querySelector("#catalogAuditList");
+  const status = document.querySelector("#catalogAuditStatus");
+  if (!summary || !host) return;
+  const reports = books.filter(book => !book.demo).map(book => ({book,issues:getCatalogAuditIssues(book)}));
+  const published = reports.filter(row => row.book.isPublished).length;
+  const drafts = reports.length - published;
+  const incomplete = reports.filter(row => row.issues.length > 0).length;
+  const critical = reports.filter(row => row.issues.includes("file")).length;
+  summary.innerHTML =
+    '<article><b>' + reports.length + '</b><small>სულ წიგნი</small></article>' +
+    '<article><b>' + published + '</b><small>გამოქვეყნებული</small></article>' +
+    '<article><b>' + drafts + '</b><small>დრაფტი</small></article>' +
+    '<article><b>' + incomplete + '</b><small>შესამოწმებელი</small></article>' +
+    '<article><b>' + critical + '</b><small>ფაილის გარეშე</small></article>';
+  const filter = catalogAuditFilter || "all";
+  const filtered = reports.filter(row => filter === "all" ? row.issues.length > 0 :
+    filter === "draft" ? !row.book.isPublished : row.issues.includes(filter));
+  if (status) status.textContent = "შემოწმებულია " + reports.length + " წიგნი · აღმოჩენილია " + incomplete + " ჩანაწერი, რომელიც ყურადღებას საჭიროებს.";
+  host.innerHTML = filtered.length ? filtered.map(row => {
+    const book = row.book;
+    const chips = row.issues.map(key => '<span class="catalog-audit-chip">' + catalogAuditLabels[key] + '</span>').join("");
+    return '<article class="catalog-audit-item"><div><b>' + escapeHtml(book.title) + '</b><small>' +
+      escapeHtml(book.author) + ' · ' + (book.isPublished ? 'გამოქვეყნებული' : 'დრაფტი') +
+      '</small><div class="catalog-audit-chips">' + chips + '</div></div><button class="secondary-btn" type="button" data-catalog-audit-edit="' +
+      escapeHtml(book.id) + '">შესწორება ↗</button></article>';
+  }).join("") : '<p class="shelf-empty">' + (filter === "all" ? "კატალოგში ხარვეზიანი ჩანაწერები არ არის." : "არჩეული ტიპის ჩანაწერი ვერ მოიძებნა.") + '</p>';
+}
+function loadCatalogAudit() {
+  if (!isAdmin) return;
+  catalogAuditFilter = document.querySelector("#catalogAuditFilter")?.value || "all";
+  renderCatalogAudit();
+}
 function renderAdminBooks() {
   const list = document.querySelector("#adminBookList");
   const searchInput = document.querySelector("#adminBookSearch");
@@ -6860,6 +7164,14 @@ function renderAdminBooks() {
   );
 }
 
+document.querySelector("#catalogAuditFilter")?.addEventListener("change",event=>{catalogAuditFilter=event.target.value;renderCatalogAudit();});
+document.querySelector("#catalogAuditRefresh")?.addEventListener("click",()=>{renderCatalogAudit();setNotice(document.querySelector("#uploadNotice"),"კატალოგის შემოწმება განახლდა.");});
+document.querySelector("#catalogAuditList")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-catalog-audit-edit]");
+  if(!button||!isAdmin)return;
+  showAdminTab("manage");
+  void editBook(button.dataset.catalogAuditEdit);
+});
 document.querySelector("#adminBookSearch")?.addEventListener("input", () => {
   pendingDeleteBookId = null;
   adminBookCurrentPage = 1;
@@ -8237,6 +8549,10 @@ document.querySelector("#favoriteAuthorsList").addEventListener("click",event=>{
   const button=event.target.closest("[data-toggle-favorite-author]");
   if(button)void toggleFavoriteAuthor(button.dataset.toggleFavoriteAuthor);
 });
+document.querySelector("#favoriteAuthorsList").addEventListener("change",event=>{
+  const toggle=event.target.closest("[data-author-alert]");
+  if(toggle)void saveFavoriteAuthorAlert(toggle.dataset.authorAlert,toggle.checked);
+});
 document.querySelector("#collectionsGrid").addEventListener("click",event=>{
   const card=event.target.closest("[data-open-collection]");
   if(card)openCollectionPage(card.dataset.openCollection);
@@ -8320,6 +8636,15 @@ document.querySelector("#myShelfDialog").addEventListener("click",event=>{
   const details=event.target.closest("[data-open-shelf-book]");if(details){openBook(details.dataset.openShelfBook);return;}
   const action=event.target.closest("[data-book-action]");if(action)handleBookAction(action);
 });
+document.querySelector("#userReadingListForm").addEventListener("submit",createUserReadingList);
+document.querySelector("#userReadingListsContent").addEventListener("click",event=>{
+  const removeItem=event.target.closest("[data-remove-reading-list-item]");
+  if(removeItem){void removeBookFromUserReadingList(removeItem.dataset.removeReadingListItem);return;}
+  const removeList=event.target.closest("[data-delete-reading-list]");
+  if(removeList){void deleteUserReadingList(removeList.dataset.deleteReadingList);return;}
+  const book=event.target.closest("[data-open-shelf-book]");
+  if(book)void openBook(book.dataset.openShelfBook);
+});
 document.querySelector("#myShelfDialog").addEventListener("change",event=>{
   const selector=event.target.closest("[data-shelf-status-change]");if(selector)saveShelfStatus(selector.dataset.shelfStatusChange,selector.value);
 });
@@ -8327,7 +8652,25 @@ document.querySelector("#bookDetails").addEventListener("change", event => {
   const selector = event.target.closest("[data-book-shelf-select]");
   if (selector) saveShelfStatus(selector.dataset.bookShelfSelect, selector.value);
 });
-document.querySelector("#bookDetails").addEventListener("click", event => {
+document.querySelector("#readerPersonalTools").addEventListener("click",event=>{
+  const action=event.target.closest("[data-reader-annotation-type]");
+  if(action){openReaderAnnotationDialog(action.dataset.readerAnnotationType);return;}
+  if(event.target.closest("#readerAnnotationsOpen")){
+    if(!currentUser){openAccountDialog();return;}
+    void loadReaderAnnotations(activeReader?.bookId).then(()=>document.querySelector("#readerAnnotationsDialog").showModal());
+  }
+});
+document.querySelector("#readerAnnotationForm").addEventListener("submit",submitReaderAnnotation);
+document.querySelector("#readerAnnotationsList").addEventListener("click",event=>{
+  const jump=event.target.closest("[data-jump-reader-annotation]");
+  if(jump){void jumpToReaderAnnotation(jump.dataset.jumpReaderAnnotation);return;}
+  const remove=event.target.closest("[data-delete-reader-annotation]");
+  if(remove)void deleteReaderAnnotation(remove.dataset.deleteReaderAnnotation);
+});
+document.querySelector("#bookDetails").addEventListener("click", event => {  const addToList=event.target.closest("[data-add-book-reading-list]");
+  if(addToList){void addBookToUserReadingList(addToList.dataset.addBookReadingList);return;}
+  if(event.target.closest("[data-open-user-reading-lists]")){void openMyShelfDialog("want_to_read");return;}
+
   const useAuthorPhotoButton = event.target.closest("[data-author-photo-use]");
   if (useAuthorPhotoButton) {
     void useAuthorPhoto(useAuthorPhotoButton);
