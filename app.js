@@ -7582,8 +7582,12 @@ async function savePhysicalBook(event) {
       ? await db.from("physical_books").update(payload).eq("id",id)
       : await db.from("physical_books").insert({...payload,created_by:adminUser.id});
     if (result.error) throw result.error;
+    if (id) {
+      window.location.assign("/physical-books.html?openPhysical=" + encodeURIComponent(id));
+      return;
+    }
     resetPhysicalBookForm();
-    setNotice(notice,id ? "ფიზიკური წიგნის მონაცემები განახლდა." : "ფიზიკური წიგნი წარმატებით დაემატა.");
+    setNotice(notice,"ფიზიკური წიგნი წარმატებით დაემატა.");
   } catch (error) {
     const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
       String(error?.message || "").toLowerCase().includes("physical_books");
