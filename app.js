@@ -7139,13 +7139,16 @@ async function translateBookField(button) {
   const form = document.getElementById(formId);
   const field = form?.elements?.namedItem(fieldName);
   const isEditForm = formId === "editBookForm";
+  const isPhysicalBookForm = formId === "physicalBookForm";
   const editStatus = document.querySelector("#editBookTranslationNotice");
+  const physicalStatus = document.querySelector("#physicalBookTranslationNotice");
   const report = (message, isError = false) => {
-    if (isEditForm && editStatus) {
-      editStatus.textContent = message;
-      editStatus.classList.toggle("hidden", !message);
-      editStatus.classList.toggle("error", isError);
-    } else {
+    const status = isPhysicalBookForm ? physicalStatus : (isEditForm ? editStatus : null);
+    if (status) {
+      status.textContent = message;
+      status.classList.toggle("hidden", !message);
+      status.classList.toggle("error", isError);
+    } else if (!isPhysicalBookForm && !isEditForm) {
       setMetadataLookupStatus(message, isError);
     }
   };
@@ -7174,6 +7177,8 @@ async function translateBookField(button) {
     const data = await getMetadataFunctionData({action:"translate", text:sourceText});
     if (!data.translatedText) throw new Error("თარგმნილი ტექსტი ცარიელია.");
     field.value = data.translatedText;
+    field.dispatchEvent(new Event("input", {bubbles:true}));
+    field.dispatchEvent(new Event("change", {bubbles:true}));
     report(fieldLabel + " ქართულად ითარგმნა. შენახვამდე გადაამოწმე მართლწერა და სახელის ფორმა.");
   } catch (error) {
     console.error("Book field translation failed:", error);
