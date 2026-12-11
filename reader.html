@@ -1343,6 +1343,17 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+  <script>
+    // The dedicated reader CSS hides the main page on this route. Move the
+    // reader surfaces to body level so they remain visible outside that hidden
+    // main-page container.
+    if (document.documentElement.classList.contains("reader-page")) {
+      const readerSurface = document.getElementById("readerInlineView");
+      const minimizedDock = document.getElementById("readerMinimizedDock");
+      if (readerSurface) document.body.appendChild(readerSurface);
+      if (minimizedDock) document.body.appendChild(minimizedDock);
+    }
+  </script>
   <script src="app.js"></script>
   <script src="community.js"></script>
 </body>
