@@ -366,6 +366,10 @@
     const descriptionText = String(book.description || "").trim();
     const notesText = String(book.notes || "").trim();
     const editUrl = "/?admin=1&tab=physical&editPhysical=" + encodeURIComponent(String(book.id));
+    const currentStatus = String(book.status || "owned");
+    const statusOptions = Object.entries(STATUS_LABELS).map(([value,label]) =>
+      '<option value="' + escapeHtml(value) + '"' + (currentStatus === value ? " selected" : "") + '>' + escapeHtml(label) + '</option>'
+    ).join("");
 
     panel.innerHTML = `
       <div class="physical-book-inline-details-head">
@@ -380,6 +384,13 @@
           <div class="physical-book-details-meta">${metaMarkup}</div>
         </div>
       </div>
+      <section class="physical-book-details-section physical-book-status-editor">
+        <h3>კითხვის სტატუსის შეცვლა</h3>
+        <div class="physical-book-status-editor-row">
+          <select aria-label="კითხვის სტატუსი" data-physical-status-select>${statusOptions}</select>
+          <button class="secondary-btn" type="button" data-physical-status-save="${bookId}">სტატუსის შენახვა</button>
+        </div>
+      </section>
       ${descriptionText ? `<section class="physical-book-details-section"><h3>აღწერა</h3><p>${escapeHtml(descriptionText)}</p></section>` : ""}
       ${notesText ? `<section class="physical-book-details-section"><h3>პირადი შენიშვნები</h3><p>${escapeHtml(notesText)}</p></section>` : ""}
       <div class="physical-book-details-actions">
@@ -388,6 +399,48 @@
     `;
     panel.classList.remove("hidden");
     panel.scrollIntoView({behavior:"smooth", block:"nearest"});
+  }
+
+  async function saveBookReadingStatus(id, status, button) {
+    if (!adminUser || !db) return;
+    if (!Object.prototype.hasOwnProperty.call(STATUS_LABELS,status)) {
+      setPageNotice("კითხვის სტატუსის არჩევანი არასწორია.", true);
+      return;
+    }
+    const book = physicalBooks.find(item => String(item.id) === String(id));
+    if (!book) return;
+    if (String(book.status || "owned") === status) {
+      setPageNotice("წიგნის სტატუსი უკვე მითითებულია: " + STATUS_LABELS[status] + ".");
+      return;
+    }
+
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = "ინახება...";
+    try {
+      const {data,error} = await db.from("physical_books")
+        .update({status,updated_at:new Date().toISOString()})
+        .eq("id",id)
+        .select("id,status")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data || String(data.status) !== status) {
+        throw new Error("ცვლილება ვერ დადასტურდა. განაახლე სია და სცადე თავიდან.");
+      }
+
+      physicalBooks = physicalBooks.map(item =>
+        String(item.id) === String(id)
+          ? {...item,status:data.status,updated_at:new Date().toISOString()}
+          : item
+      );
+      renderBooks();
+      if (physicalBooks.some(item => String(item.id) === String(id))) openBookDetails(id);
+      setPageNotice("კითხვის სტატუსი განახლდა: " + STATUS_LABELS[status] + ".");
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = originalLabel;
+      setPageNotice("კითხვის სტატუსის შეცვლა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"), true);
+    }
   }
 
   async function deleteBook(id) {
@@ -492,6 +545,14 @@
       list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("hidden"));
       return;
     }
+    const saveStatus = event.target.closest("[data-physical-status-save]");
+    if (saveStatus) {
+      const panel = saveStatus.closest("[data-physical-details]");
+      const selector = panel?.querySelector("[data-physical-status-select]");
+      if (selector) void saveBookReadingStatus(saveStatus.dataset.physicalStatusSave, selector.value, saveStatus);
+      return;
+    }
+
     const view = event.target.closest("[data-physical-view]");
     if (view) {
       openBookDetails(view.dataset.physicalView);
