@@ -8649,3 +8649,127 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
     justify-content: center;
   }
 }
+
+
+/* Admin: manage the publisher choices used by the physical book form. */
+.physical-publisher-manager {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 22px;
+  padding: 18px;
+  border: 1px solid rgba(161, 141, 101, .28);
+  border-radius: 9px;
+  background: linear-gradient(145deg, rgba(32, 29, 36, .76), rgba(17, 19, 24, .86));
+}
+.physical-publisher-manager-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.physical-publisher-manager-heading h4 {
+  margin: 5px 0 7px;
+  color: #eee8e2;
+  font-family: "Noto Serif Georgian", Georgia, serif;
+  font-size: 17px;
+  font-weight: 600;
+}
+.physical-publisher-manager-heading p {
+  max-width: 620px;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.physical-publisher-count {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid rgba(189, 202, 134, .25);
+  border-radius: 20px;
+  background: rgba(189, 202, 134, .06);
+  color: #d9e2ae;
+  font-size: 9px;
+}
+.physical-publisher-add-form {
+  display: grid;
+  gap: 7px;
+}
+.physical-publisher-add-form > label {
+  color: #cfc5bc;
+  font-size: 10px;
+}
+.physical-publisher-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+}
+.physical-publisher-add-row input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #383b44;
+  border-radius: 6px;
+  outline: none;
+  background: #111318;
+  color: #eee9e3;
+  font: inherit;
+  font-size: 11px;
+}
+.physical-publisher-add-row input:focus {
+  border-color: rgba(189, 202, 134, .75);
+}
+.physical-publisher-add-row button {
+  white-space: nowrap;
+}
+.physical-publisher-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 10px;
+}
+.physical-publisher-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid rgba(161, 141, 101, .2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .025);
+}
+.physical-publisher-item > span {
+  min-width: 0;
+  color: #e3ddd5;
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.physical-publisher-item button {
+  flex: 0 0 auto;
+  min-height: 29px;
+  padding: 5px 9px;
+  font-size: 9px;
+}
+.physical-publisher-empty {
+  margin: 0;
+  font-size: 10px;
+}
+#physicalBookPublisher {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .physical-publisher-manager {
+    padding: 13px;
+  }
+  .physical-publisher-add-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .physical-publisher-add-row button {
+    width: 100%;
+  }
+  .physical-publisher-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
