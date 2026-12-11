@@ -550,7 +550,6 @@
       }
 
       adminUser = user;
-      document.querySelector("#physicalPageAddTopbar").classList.remove("hidden");
       document.body.classList.add("physical-page-authorized");
       checking.classList.add("hidden");
       content.classList.remove("hidden");
