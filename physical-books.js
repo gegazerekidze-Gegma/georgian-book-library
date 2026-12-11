@@ -374,7 +374,7 @@
     panel.innerHTML = `
       <div class="physical-book-inline-details-head">
         <span class="eyebrow">პირადი კოლექცია · წიგნის მონაცემები</span>
-        <button class="secondary-btn" type="button" data-physical-details-close>დახურვა ×</button>
+        <button class="secondary-btn" type="button" data-physical-details-close aria-label="ფიზიკური წიგნების სიაში დაბრუნება">← ფიზიკური წიგნების სიაში დაბრუნება</button>
       </div>
       <div class="physical-book-details-layout">
         <div class="physical-book-details-cover">${coverMarkup}</div>
