@@ -160,7 +160,7 @@
       filterSummary.innerHTML =
         '<span>სერია: <b>' + escapeHtml(activePhysicalSeries) + '</b> · ნაჩვენებია ' +
         filtered.length + ' წიგნი</span>' +
-        '<button class="physical-author-filter-clear" type="button" data-clear-physical-series>ყველა წიგნი ×</button>';
+        '<button class="physical-author-filter-clear" type="button" data-clear-physical-series>← ფიზიკური წიგნების სიაში დაბრუნება</button>';
     } else if (activePhysicalAuthor) {
       filterSummary.innerHTML =
         '<span>ავტორი: <b>' + escapeHtml(activePhysicalAuthor) + '</b> · ნაჩვენებია ' +
