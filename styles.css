@@ -7544,7 +7544,7 @@ html.reader-page body {
   background: #101114;
 }
 
-html.reader-page body > :not(#siteBootScreen):not(#readerInlineView):not(#readerMinimizedDock) {
+html.reader-page body > :not(#siteBootScreen):not(#readerInlineView):not(#readerMinimizedDock):not(dialog) {
   display: none !important;
 }
 
