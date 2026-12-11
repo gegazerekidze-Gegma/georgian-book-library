@@ -6500,7 +6500,10 @@ function normalizeBookIsbn(value) {
 }
 function scoreBookDescriptionMatch(item, expected) {
   const candidateTitle = normalizeBookMatchText(item.title);
-  const expectedTitle = normalizeBookMatchText(expected.title);
+  const titleVariants = [...new Set([
+    expected.title,
+    ...(Array.isArray(expected.titleVariants) ? expected.titleVariants : [])
+  ].map(normalizeBookMatchText).filter(Boolean))];
   const candidateAuthors = (item.authors || []).map(normalizeBookMatchText);
   const expectedAuthor = normalizeBookMatchText(expected.author);
   const candidateIsbn = normalizeBookIsbn(item.isbn);
@@ -6508,8 +6511,22 @@ function scoreBookDescriptionMatch(item, expected) {
   let score = 0;
 
   if (expectedIsbn && candidateIsbn && expectedIsbn === candidateIsbn) score += 250;
-  if (expectedTitle && candidateTitle === expectedTitle) score += 110;
-  else if (expectedTitle && candidateTitle && (candidateTitle.includes(expectedTitle) || expectedTitle.includes(candidateTitle))) score += 65;
+  const titleScore = titleVariants.reduce((best, expectedTitle) => {
+    if (candidateTitle === expectedTitle) return Math.max(best,110);
+    if (candidateTitle && (candidateTitle.includes(expectedTitle) || expectedTitle.includes(candidateTitle))) {
+      return Math.max(best,65);
+    }
+    const candidateWords = new Set(candidateTitle.split(" ").filter(word => word.length > 2));
+    const expectedWords = expectedTitle.split(" ").filter(word => word.length > 2);
+    if (candidateWords.size && expectedWords.length) {
+      const matched = expectedWords.filter(word => candidateWords.has(word)).length;
+      const overlap = matched / expectedWords.length;
+      if (overlap >= .8) return Math.max(best,85);
+      if (overlap >= .6) return Math.max(best,60);
+    }
+    return best;
+  },0);
+  score += titleScore;
   if (expectedAuthor && candidateAuthors.some(author =>
     author === expectedAuthor || author.includes(expectedAuthor) || expectedAuthor.includes(author)
   )) score += 45;
@@ -6609,8 +6626,12 @@ async function findEditBookDescription() {
     }
 
     const combined = new Map();
+    let translatedTitle = "";
+    let translationWarning = "";
     for (const query of queries) {
       const data = await getMetadataFunctionData({action:"search", query});
+      if (query === expected.title && data.translatedQuery) translatedTitle = String(data.translatedQuery);
+      if (data.translationWarning) translationWarning = String(data.translationWarning);
       for (const item of (Array.isArray(data.results) ? data.results : [])) {
         const key = String(item.id || item.sourceUrl || (item.title + "|" + (item.authors || []).join(",")));
         const previous = combined.get(key);
@@ -6825,7 +6846,10 @@ async function searchPhysicalBookMetadata() {
   button.disabled = true;
   button.textContent = "ვეძებ...";
   if (resultsElement) resultsElement.innerHTML = "";
-  setPhysicalBookMetadataStatus("ვეძებ წიგნს Open Library-სა და Google Books-ში...");
+  const hasGeorgianTitle = /[\u10A0-\u10FF]/.test(expected.title);
+  setPhysicalBookMetadataStatus(hasGeorgianTitle
+    ? "ვეძებ ქართულ სათაურს და ავტომატურად ვამოწმებ მის ინგლისურ ვარიანტსაც Open Library-სა და Google Books-ში..."
+    : "ვეძებ წიგნს Open Library-სა და Google Books-ში...");
 
   try {
     const queries = [expected.title];
@@ -6835,8 +6859,12 @@ async function searchPhysicalBookMetadata() {
     }
 
     const combined = new Map();
+    let translatedTitle = "";
+    let translationWarning = "";
     for (const query of queries) {
       const data = await getMetadataFunctionData({action:"search", query});
+      if (query === expected.title && data.translatedQuery) translatedTitle = String(data.translatedQuery);
+      if (data.translationWarning) translationWarning = String(data.translationWarning);
       for (const item of (Array.isArray(data.results) ? data.results : [])) {
         const authors = Array.isArray(item.authors) ? item.authors.join(", ") : String(item.authors || "");
         const key = [
@@ -6857,8 +6885,9 @@ async function searchPhysicalBookMetadata() {
         ].filter(Boolean).length;
         if (!previous || completeness(item) > completeness(previous)) combined.set(key, item);
       }
+      const matchExpected = {...expected,titleVariants:translatedTitle ? [translatedTitle] : []};
       const rankedSoFar = [...combined.values()]
-        .map(item => ({item, score:scoreBookDescriptionMatch(item, expected) +
+        .map(item => ({item, score:scoreBookDescriptionMatch(item, matchExpected) +
           (expected.author && !(item.authors || []).some(author =>
             normalizeBookMatchText(author).includes(normalizeBookMatchText(expected.author)) ||
             normalizeBookMatchText(expected.author).includes(normalizeBookMatchText(author))
@@ -6868,8 +6897,9 @@ async function searchPhysicalBookMetadata() {
       if (rankedSoFar[0]?.score >= 100) break;
     }
 
+    const matchExpected = {...expected,titleVariants:translatedTitle ? [translatedTitle] : []};
     const ranked = [...combined.values()]
-      .map(item => ({item, score:scoreBookDescriptionMatch(item, expected) +
+      .map(item => ({item, score:scoreBookDescriptionMatch(item, matchExpected) +
         (expected.author && !(item.authors || []).some(author =>
           normalizeBookMatchText(author).includes(normalizeBookMatchText(expected.author)) ||
           normalizeBookMatchText(expected.author).includes(normalizeBookMatchText(author))
@@ -6880,7 +6910,11 @@ async function searchPhysicalBookMetadata() {
 
     if (!physicalBookMetadataMatches.length || ranked[0].score < 65) {
       renderPhysicalBookMetadataResults([]);
-      setPhysicalBookMetadataStatus("ამ სათაურით შესაბამისი წიგნი ვერ მოიძებნა. სცადე სათაურის ინგლისურად მითითება ან ავტორის დამატება.", true);
+      setPhysicalBookMetadataStatus(
+        "ამ სათაურით შესაბამისი წიგნი ვერ მოიძებნა. სცადე ავტორის დამატება ან გამოცემის წლის მითითება." +
+        (translationWarning ? " " + translationWarning : ""),
+        true
+      );
       return;
     }
 
@@ -6891,8 +6925,10 @@ async function searchPhysicalBookMetadata() {
     setPhysicalBookMetadataStatus(
       "მოიძებნა: " + (selected.title || expected.title) +
       (selected.authors?.length ? " — " + selected.authors.join(", ") : "") +
+      (translatedTitle ? ". ქართული სათაური ავტომატურად გადამოწმდა ინგლისური ვარიანტით („" + translatedTitle + "“)" : "") +
       ". ავტომატურად შეივსო: " + (filled.length ? filled.join(", ") : "ახალი ველი არ შევსებულა — არსებული მონაცემები შენარჩუნდა") +
-      ". წყარო: " + source + ". გადაამოწმე მონაცემები; ქვემოთ სხვა გამოცემის არჩევაც შეგიძლია."
+      ". წყარო: " + source + ". გადაამოწმე მონაცემები; ქვემოთ სხვა გამოცემის არჩევაც შეგიძლია." +
+      (translationWarning ? " " + translationWarning : "")
     );
   } catch (error) {
     console.error("Physical book metadata search failed:", error);
@@ -6994,7 +7030,10 @@ async function searchPhysicalBookDescription() {
   button.disabled = true;
   button.textContent = "ვეძებ...";
   if (resultsElement) resultsElement.innerHTML = "";
-  setPhysicalBookDescriptionStatus("ვეძებ წიგნის აღწერას Open Library-სა და Google Books-ში...");
+  const hasGeorgianTitle = /[\u10A0-\u10FF]/.test(expected.title);
+  setPhysicalBookDescriptionStatus(hasGeorgianTitle
+    ? "ვეძებ აღწერას ქართული სათაურით და მის ინგლისურ ვარიანტსაც ვამოწმებ..."
+    : "ვეძებ წიგნის აღწერას Open Library-სა და Google Books-ში...");
 
   try {
     const queries = [expected.title];
@@ -7010,21 +7049,26 @@ async function searchPhysicalBookDescription() {
         const previous = combined.get(key);
         if (!previous || (!previous.description && item.description)) combined.set(key, item);
       }
+      const matchExpected = {...expected,titleVariants:translatedTitle ? [translatedTitle] : []};
       const rankedSoFar = [...combined.values()]
         .filter(item => String(item.description || "").trim())
-        .map(item => ({item, score:scoreBookDescriptionMatch(item, expected)}))
+        .map(item => ({item, score:scoreBookDescriptionMatch(item, matchExpected)}))
         .sort((a,b) => b.score - a.score);
       if (rankedSoFar.some(entry => entry.score >= 100)) break;
     }
 
+    const matchExpected = {...expected,titleVariants:translatedTitle ? [translatedTitle] : []};
     const ranked = [...combined.values()]
       .filter(item => String(item.description || "").trim())
-      .map(item => ({item, score:scoreBookDescriptionMatch(item, expected)}))
+      .map(item => ({item, score:scoreBookDescriptionMatch(item, matchExpected)}))
       .sort((a,b) => b.score - a.score);
     physicalBookDescriptionMatches = ranked.slice(0, 8).map(entry => entry.item);
     renderPhysicalBookDescriptionResults(physicalBookDescriptionMatches);
     if (!physicalBookDescriptionMatches.length) {
-      setPhysicalBookDescriptionStatus("ამ სათაურით აღწერა ვერ მოიძებნა. სცადე სათაურის ინგლისურად მითითება.", true);
+      setPhysicalBookDescriptionStatus(
+        "ამ სათაურით აღწერა ვერ მოიძებნა. სცადე ავტორის დამატება." + (translationWarning ? " " + translationWarning : ""),
+        true
+      );
     } else {
       setPhysicalBookDescriptionStatus("მოიძებნა " + physicalBookDescriptionMatches.length + " აღწერა. აირჩიე შესაბამისი გამოცემა — აღწერა ქვემოთ მოცემულ ველში ჩაიწერება.");
     }
