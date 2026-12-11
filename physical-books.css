@@ -869,3 +869,78 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Pagination for the physical book collection. */
+.physical-books-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 28px 0 12px;
+}
+.physical-books-pagination.hidden {
+  display: none;
+}
+.physical-pagination-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.physical-books-pagination button {
+  display: inline-flex;
+  min-width: 36px;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 11px;
+  border: 1px solid #41444d;
+  border-radius: 6px;
+  background: #252832;
+  color: #ded7cf;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.physical-books-pagination button:hover:not(:disabled) {
+  border-color: rgba(189, 202, 134, .7);
+  color: #dce5ad;
+}
+.physical-books-pagination button.active {
+  border-color: rgba(189, 202, 134, .75);
+  background: rgba(189, 202, 134, .13);
+  color: #e1e9b6;
+}
+.physical-books-pagination button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.physical-pagination-status,
+.physical-pagination-ellipsis {
+  padding: 0 3px;
+  color: #aaa2a0;
+  font-size: 10px;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .physical-books-pagination {
+    gap: 7px;
+  }
+  .physical-pagination-pages {
+    gap: 4px;
+  }
+  .physical-books-pagination button {
+    min-width: 33px;
+    min-height: 34px;
+    padding: 6px 8px;
+    font-size: 10px;
+  }
+  .physical-pagination-status {
+    order: 5;
+    width: 100%;
+    text-align: center;
+  }
+}
