@@ -1044,25 +1044,7 @@
             <p class="muted">აქ დაამატე ან შეცვალე წიგნის მონაცემები. სრული სია მთავარ გვერდზე არსებული ღილაკიდან იხსნება.</p>
           </div>
         </div>
-        <section class="physical-publisher-manager" aria-labelledby="physicalBookPublisherHeading">
-          <div class="physical-publisher-manager-heading">
-            <div>
-              <div class="eyebrow">კატალოგის მართვა</div>
-              <h4 id="physicalBookPublisherHeading">გამომცემლობების მართვა</h4>
-              <p class="muted">დაამატე გამომცემლობა, რომ წიგნის დამატებისას ან რედაქტირებისას ჩამოსაშლელ სიაში გამოჩნდეს.</p>
-            </div>
-            <span id="physicalBookPublisherCount" class="physical-publisher-count">იტვირთება...</span>
-          </div>
-          <form id="physicalBookPublisherForm" class="physical-publisher-add-form">
-            <label for="physicalBookPublisherName">ახალი გამომცემლობის სახელი</label>
-            <div class="physical-publisher-add-row">
-              <input id="physicalBookPublisherName" name="name" type="text" required maxlength="160" placeholder="მაგ. გამომცემლობა">
-              <button class="secondary-btn" type="submit">გამომცემლობის დამატება +</button>
-            </div>
-          </form>
-          <div id="physicalBookPublisherNotice" class="notice hidden" role="status" aria-live="polite"></div>
-          <div id="physicalBookPublisherList" class="physical-publisher-list"></div>
-        </section>
+
         <div id="physicalBookFormNotice" class="notice hidden" role="status"></div>
         <form id="physicalBookForm" class="physical-book-form">
           <input name="id" type="hidden">
@@ -1209,6 +1191,25 @@
             <button id="physicalBookSubmit" class="primary-btn" type="submit">ფიზიკური წიგნის შენახვა ↗</button>
           </div>
         </form>
+        <section class="physical-publisher-manager" aria-labelledby="physicalBookPublisherHeading">
+          <div class="physical-publisher-manager-heading">
+            <div>
+              <div class="eyebrow">კატალოგის მართვა</div>
+              <h4 id="physicalBookPublisherHeading">გამომცემლობების მართვა</h4>
+              <p class="muted">დაამატე გამომცემლობა, რომ წიგნის დამატებისას ან რედაქტირებისას ჩამოსაშლელ სიაში გამოჩნდეს.</p>
+            </div>
+            <span id="physicalBookPublisherCount" class="physical-publisher-count">იტვირთება...</span>
+          </div>
+          <form id="physicalBookPublisherForm" class="physical-publisher-add-form">
+            <label for="physicalBookPublisherName">ახალი გამომცემლობის სახელი</label>
+            <div class="physical-publisher-add-row">
+              <input id="physicalBookPublisherName" name="name" type="text" required maxlength="160" placeholder="მაგ. გამომცემლობა">
+              <button class="secondary-btn" type="submit">გამომცემლობის დამატება +</button>
+            </div>
+          </form>
+          <div id="physicalBookPublisherNotice" class="notice hidden" role="status" aria-live="polite"></div>
+          <div id="physicalBookPublisherList" class="physical-publisher-list"></div>
+        </section>
       </section>
       <section id="adminSettings" class="admin-pane hidden">
         <p id="extendedSettingsHelp" class="muted hidden">ახალი კატეგორიების გასააქტიურებლად გაუშვი Supabase-ში <b>20261208_admin_controls_and_user_blocks.sql</b> მიგრაცია, შემდეგ ხელახლა გახსენი ადმინ პანელი.</p>
