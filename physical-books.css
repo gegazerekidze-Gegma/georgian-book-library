@@ -230,6 +230,37 @@
   justify-content: center;
   text-decoration: none;
 }
+.physical-book-status-editor {
+  padding: 14px;
+  border: 1px solid rgba(189, 202, 134, .28);
+  border-radius: 7px;
+  background: rgba(189, 202, 134, .045);
+}
+.physical-book-status-editor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+}
+.physical-book-status-editor-row select {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid #383b44;
+  border-radius: 6px;
+  background: #111318;
+  color: #eee9e3;
+  font: inherit;
+  font-size: 12px;
+}
+.physical-book-status-editor-row button {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .physical-book-status-editor-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 650px) {
   .physical-book-open-cover {
     width: 54px;
