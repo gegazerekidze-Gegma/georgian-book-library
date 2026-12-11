@@ -3180,10 +3180,11 @@ async function saveBookRating(bookId,rating){
 }
 
 async function loadUserReadingLists() {
+  const requestedUserId = currentUser?.id || null;
   userReadingListsReady = false;
-  userReadingLists = [];
-  userReadingListItems = [];
-  if (!db || !currentUser) {
+  if (!db || !requestedUserId) {
+    userReadingLists = [];
+    userReadingListItems = [];
     userReadingListsReady = true;
     renderUserReadingLists();
     return;
@@ -3191,20 +3192,27 @@ async function loadUserReadingLists() {
   try {
     const result = await db.from("user_reading_lists")
       .select("id,title,description,created_at,updated_at")
-      .eq("user_id", currentUser.id).order("created_at", {ascending:false});
+      .eq("user_id", requestedUserId).order("created_at", {ascending:false});
     if (result.error) throw result.error;
-    userReadingLists = result.data || [];
-    const ids = userReadingLists.map(row => row.id);
+    if (currentUser?.id !== requestedUserId) return;
+    const nextLists = result.data || [];
+    let nextItems = [];
+    const ids = nextLists.map(row => row.id);
     if (ids.length) {
       const items = await db.from("user_reading_list_items")
         .select("id,list_id,book_id,position,created_at")
         .in("list_id", ids).order("position", {ascending:true});
       if (items.error) throw items.error;
-      userReadingListItems = items.data || [];
+      if (currentUser?.id !== requestedUserId) return;
+      nextItems = items.data || [];
     }
+    if (currentUser?.id !== requestedUserId) return;
+    userReadingLists = nextLists;
+    userReadingListItems = nextItems;
     userReadingListsReady = true;
     renderUserReadingLists();
   } catch (error) {
+    if (currentUser?.id !== requestedUserId) return;
     console.warn("Personal reading lists could not be loaded:", error);
     const host = document.querySelector("#userReadingListsContent");
     if (host) host.innerHTML = '<p class="personal-feature-notice">პირადი სიების ჩატვირთვა ვერ მოხერხდა. განაახლე გვერდი და სცადე თავიდან.</p>';
@@ -3295,13 +3303,16 @@ function renderReaderAnnotationsList() {
   }).join("");
 }
 async function loadReaderAnnotations(bookId) {
+  const requestedUserId = currentUser?.id || null;
+  const requestedBookId = String(bookId || "");
   readerAnnotations = [];
-  if (!currentUser || !db || !bookId) { renderReaderAnnotationsList(); return; }
+  if (!requestedUserId || !db || !requestedBookId) { renderReaderAnnotationsList(); return; }
   const result = await db.from("user_book_annotations")
     .select("id,annotation_type,page_number,reader_cfi,quote_text,note_text,created_at,updated_at")
-    .eq("user_id",currentUser.id).eq("book_id",String(bookId))
+    .eq("user_id",requestedUserId).eq("book_id",requestedBookId)
     .order("created_at",{ascending:false});
   if (result.error) { console.warn("Reader annotations could not be loaded:",result.error); return; }
+  if (currentUser?.id !== requestedUserId || String(activeReader?.bookId || "") !== requestedBookId) return;
   readerAnnotations = result.data || [];
   renderReaderAnnotationsList();
 }
@@ -4640,6 +4651,7 @@ async function openBook(id) {
   activeBookDetailsId = String(book.id);
   if (!book.demo) void recordBookView(book.id);
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
+  if(currentUser&&!userReadingListsReady)await loadUserReadingLists();
   if(!book.demo)await loadBookRatingSummary(book.id);
   let latestDownloadRequest = null;
   if (db && currentUser && !isAdmin) {
