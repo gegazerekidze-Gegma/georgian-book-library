@@ -298,6 +298,15 @@
       physicalBooks = data || [];
       populateFilterOptions();
       renderBooks();
+
+      const requestedBookId = new URLSearchParams(window.location.search).get("openPhysical");
+      if (requestedBookId && physicalBooks.some(book => String(book.id) === String(requestedBookId))) {
+        openBookDetails(requestedBookId);
+        const returnUrl = new URL(window.location.href);
+        returnUrl.searchParams.delete("openPhysical");
+        window.history.replaceState({}, "", returnUrl.toString());
+        setPageNotice("ფიზიკური წიგნის მონაცემები განახლდა.");
+      }
     } catch (error) {
       physicalBooks = [];
       count.textContent = "ვერ ჩაიტვირთა";
