@@ -71,6 +71,7 @@ const DEFAULT_READER_PREFERENCES = Object.freeze({
 let readerPreferences = {...DEFAULT_READER_PREFERENCES};
 let readerReturnTarget = "details";
 let readerResizeTimer = null;
+let readerToastTimer = null;
 let adminUser = null;
 let isAdmin = false;
 let currentUser = null;
@@ -1963,9 +1964,23 @@ async function shareBook(bookId) {
 }
 
 function setNotice(element, message, isError = false) {
+  if (!element) return;
   element.textContent = message;
   element.classList.remove("hidden");
   element.classList.toggle("error", isError);
+}
+
+function showReaderToast(message, isError = false) {
+  const status = document.querySelector("#readerStatus");
+  if (!status) return;
+  window.clearTimeout(readerToastTimer);
+  setNotice(status, message, isError);
+  status.classList.add("reader-toast");
+  readerToastTimer = window.setTimeout(() => {
+    status.classList.add("hidden");
+    status.classList.remove("reader-toast", "error");
+    readerToastTimer = null;
+  }, 2400);
 }
 
 const bookReportTypeLabels = {
@@ -3284,9 +3299,28 @@ async function removeBookFromUserReadingList(itemId) {
   await loadUserReadingLists();
 }
 function getReaderAnnotationLocation() {
-  if (!activeReader) return null;
-  return {page_number:Math.max(1,Math.floor(Number(activeReader.page || 1))),
-    reader_cfi:activeReader.type === "epub" ? (activeReader.readerCfi || null) : null};
+  const reader = activeReader;
+  if (!reader) return null;
+
+  let readerCfi = null;
+  if (reader.type === "epub") {
+    // Read the visible location from epub.js at the instant the annotation is
+    // created. The last relocated event can lag behind a fast page turn.
+    try {
+      const liveLocation = reader.rendition?.currentLocation?.();
+      if (liveLocation?.start?.cfi) {
+        syncEpubReaderLocation(reader, liveLocation);
+      }
+    } catch (error) {
+      console.warn("Could not read the current EPUB location:", error);
+    }
+    readerCfi = reader.readerCfi || reader.lastRelocatedCfi || null;
+  }
+
+  return {
+    page_number:Math.max(1,Math.floor(Number(reader.page || 1))),
+    reader_cfi:readerCfi
+  };
 }
 function renderReaderAnnotationsList() {
   const host = document.querySelector("#readerAnnotationsList");
@@ -3320,13 +3354,30 @@ async function loadReaderAnnotations(bookId) {
 }
 async function saveReaderAnnotationRecord(type, quoteText, noteText) {
   if (!currentUser || !db || !activeReader?.bookId) { openAccountDialog(); return false; }
+  const reader = activeReader;
+
+  // If a page turn is still settling, wait for its final CFI before saving.
+  if (reader.type === "epub" && reader.pendingLocationPromise) {
+    try {
+      const settledLocation = await reader.pendingLocationPromise;
+      if (activeReader !== reader) return false;
+      if (settledLocation?.start?.cfi) syncEpubReaderLocation(reader, settledLocation);
+    } catch (error) {
+      console.warn("Could not wait for the EPUB page turn before saving:", error);
+    }
+  }
+
   const location = getReaderAnnotationLocation();
   if (!location) return false;
+  if (reader.type === "epub" && !location.reader_cfi) {
+    showReaderToast("მიმდინარე EPUB გვერდის მდებარეობა ვერ განისაზღვრა. სცადე ხელახლა.", true);
+    return false;
+  }
   if ((type === "quote" && !String(quoteText || "").trim()) || (type === "note" && !String(noteText || "").trim())) {
     setNotice(document.querySelector("#readerAnnotationNotice"), "შეავსე ჩანაწერის ტექსტი.", true);
     return false;
   }
-  const payload = {user_id:currentUser.id,book_id:activeReader.bookId,annotation_type:type,
+  const payload = {user_id:currentUser.id,book_id:reader.bookId,annotation_type:type,
     page_number:location.page_number,reader_cfi:location.reader_cfi,
     quote_text:String(quoteText || "").trim() || null,note_text:String(noteText || "").trim() || null,
     updated_at:new Date().toISOString()};
@@ -3357,8 +3408,16 @@ function openReaderAnnotationDialog(type) {
   if (!currentUser) { openAccountDialog(); return; }
   if (!activeReader) return;
   if (type === "bookmark") {
+    const button = document.querySelector('#readerPersonalTools [data-reader-annotation-type="bookmark"]');
+    if (button) button.disabled = true;
     void saveReaderAnnotationRecord("bookmark","","").then(saved => {
-      if (saved) setNotice(document.querySelector("#readerStatus"), "სანიშნე შენახულია.");
+      if (saved) {
+        showReaderToast("სანიშნე შენახულია.");
+        button?.classList.add("is-saved");
+        window.setTimeout(() => button?.classList.remove("is-saved"), 2400);
+      }
+    }).finally(() => {
+      if (button) button.disabled = false;
     });
     return;
   }
@@ -3385,20 +3444,70 @@ async function submitReaderAnnotation(event) {
   button.disabled = false;
   if (saved) {
     document.querySelector("#readerAnnotationDialog").close();
-    setNotice(document.querySelector("#readerStatus"), type === "quote" ? "ციტატა შენახულია." : "ჩანაწერი შენახულია.");
+    showReaderToast(type === "quote" ? "ციტატა შენახულია." : "ჩანაწერი შენახულია.");
   }
 }
 async function jumpToReaderAnnotation(annotationId) {
   const row = readerAnnotations.find(item => String(item.id) === String(annotationId));
-  if (!row || !activeReader) return;
+  const reader = activeReader;
+  if (!row || !reader) return;
   document.querySelector("#readerAnnotationsDialog").close();
-  if (activeReader.type === "pdf") {
-    await renderPdfPage(Math.min(activeReader.totalPages,Math.max(1,Number(row.page_number || 1))));
-  } else if (row.reader_cfi && activeReader.rendition) {
-    try { await activeReader.rendition.display(row.reader_cfi); }
-    catch (error) { console.warn("Saved EPUB location could not be restored:",error); }
+
+  try {
+    if (reader.type === "pdf") {
+      const targetPage = Math.max(1, Math.min(
+        Number(reader.totalPages || 1),
+        Math.floor(Number(row.page_number || 1))
+      ));
+      await renderPdfPage(targetPage);
+      if (activeReader !== reader) return;
+      reader.page = targetPage;
+      updateReaderControls();
+      await saveReadingProgress(reader);
+      showReaderToast("შენახულ გვერდზე დაბრუნდი.");
+      return;
+    }
+
+    if (row.reader_cfi && reader.rendition) {
+      const rendition = reader.rendition;
+      reader.isNavigating = true;
+      const settledLocationPromise = waitForStableEpubLocation(reader, rendition, 3200, 300);
+      await rendition.display(row.reader_cfi);
+      const settledLocation = await settledLocationPromise;
+      if (activeReader !== reader) return;
+
+      // Prefer epub.js's live current location once display() has completed;
+      // fall back to the final relocated event only when needed.
+      let restoredLocation = null;
+      try { restoredLocation = rendition.currentLocation?.() || null; }
+      catch (_) { /* Use the settled relocated event below. */ }
+      if (!restoredLocation?.start?.cfi) restoredLocation = settledLocation;
+      if (!restoredLocation?.start?.cfi) {
+        throw new Error("შენახული EPUB მდებარეობის აღდგენა ვერ მოხერხდა. სცადე თავიდან.");
+      }
+
+      syncEpubReaderLocation(reader, restoredLocation);
+      reader.page = Math.max(1, Math.floor(Number(row.page_number || reader.page || 1)));
+      reader.pageInitialized = true;
+      reader.isNavigating = false;
+      applyReaderFontScale(reader);
+      applyReaderTextContrast(reader);
+      updateReaderControls();
+      await saveReadingProgress(reader);
+      showReaderToast("შენახულ გვერდზე დაბრუნდი.");
+      return;
+    }
+
+    throw new Error("ამ სანიშნს ზუსტი EPUB მდებარეობა არ აქვს შენახული. ახალი სანიშნი შექმენი.");
+  } catch (error) {
+    console.error("Could not restore saved reader location:", error);
+    showReaderToast(error.message || "შენახულ გვერდზე დაბრუნება ვერ მოხერხდა.", true);
+  } finally {
+    if (activeReader === reader) {
+      reader.isNavigating = false;
+      updateReaderControls();
+    }
   }
-  updateReaderControls();
 }
 async function deleteReaderAnnotation(annotationId) {
   if (!currentUser || !db || !activeReader?.bookId) return;

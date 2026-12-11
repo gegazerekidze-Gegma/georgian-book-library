@@ -7309,6 +7309,7 @@ body.reader-window-active {
 }
 
 .reader-fullscreen-stage {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex: 1 1 auto;
@@ -8478,6 +8479,20 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
 
 /* Reader bookmarks, quotes and notes */
 .reader-personal-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px auto 22px;padding:12px;border:1px solid rgba(190,157,112,.18);border-radius:12px;background:rgba(28,27,33,.88)}
+.reader-personal-tools button.is-saved{border-color:#8fa36f;color:#e1eccb}
+.reader-personal-tools button.is-saved::after{content:" ✓";color:#c9dfa0}
+.reader-fullscreen-stage #readerStatus.reader-toast{
+  position:absolute;
+  top:8px;
+  left:50%;
+  z-index:20;
+  width:max-content;
+  max-width:calc(100% - 24px);
+  margin:0;
+  transform:translateX(-50%);
+  box-shadow:0 8px 28px rgba(0,0,0,.45);
+  pointer-events:none;
+}
 .reader-personal-tools button{font-size:12px;min-height:36px}
 .reader-annotation-form{display:grid;gap:12px;margin-top:16px}
 .reader-annotation-form label,.user-reading-list-form label{display:grid;gap:6px;font-size:12px;color:var(--muted,#aaa)}
