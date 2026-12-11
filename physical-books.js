@@ -388,7 +388,7 @@
         <h3>კითხვის სტატუსის შეცვლა</h3>
         <div class="physical-book-status-editor-row">
           <select aria-label="კითხვის სტატუსი" data-physical-status-select>${statusOptions}</select>
-          <button class="secondary-btn" type="button" data-physical-status-save="${bookId}">სტატუსის შენახვა</button>
+          <button class="secondary-btn" type="button" data-physical-status-save="${escapeHtml(book.id)}">სტატუსის შენახვა</button>
         </div>
       </section>
       ${descriptionText ? `<section class="physical-book-details-section"><h3>აღწერა</h3><p>${escapeHtml(descriptionText)}</p></section>` : ""}
