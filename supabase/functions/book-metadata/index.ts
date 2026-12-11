@@ -72,6 +72,41 @@ async function fetchJson(url: URL, headers: Record<string,string> = {}) {
   if (!response.ok) throw new Error("Provider HTTP " + response.status);
   return await response.json();
 }
+async function translateSearchText(sourceText: string, targetLanguage: string, apiKey: string): Promise<string> {
+  const params = new URLSearchParams();
+  params.set("q",sourceText);
+  params.set("target",targetLanguage);
+  params.set("format","text");
+  const response = await fetch("https://translation.googleapis.com/language/translate/v2?key=" + encodeURIComponent(apiKey),{
+    method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:params.toString(),
+    signal:AbortSignal.timeout(12000)
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    console.error("Google Translation API search error:",result?.error?.message || response.status);
+    throw new Error("Google Cloud Translation API request failed.");
+  }
+  const translatedText = result?.data?.translations?.[0]?.translatedText;
+  if (typeof translatedText !== "string" || !translatedText.trim()) {
+    throw new Error("Google Translation API returned an empty translation.");
+  }
+  return cleanText(translatedText).slice(0,200);
+}
+function metadataCompleteness(item: Record<string, unknown>): number {
+  const authors = Array.isArray(item.authors) ? item.authors.length : Boolean(item.authors);
+  return [
+    authors,
+    item.year || item.publishedDate,
+    item.publisher,
+    item.pageCount,
+    item.language,
+    item.coverUrl,
+    item.description,
+    Array.isArray(item.categories) && item.categories.length
+  ].filter(Boolean).length;
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers:corsHeaders });
@@ -102,31 +137,85 @@ Deno.serve(async (req) => {
       if (query.length < 2) return reply({error:"შეიყვანე ISBN ან წიგნის სათაური."},400);
       const compact = query.replace(/[^0-9X]/gi,"");
       const isIsbn = /^\d{10}(\d{3})?$/i.test(compact);
-      const olUrl = new URL("https://openlibrary.org/search.json");
-      if (isIsbn) olUrl.searchParams.set("isbn",compact); else olUrl.searchParams.set("q",query);
-      olUrl.searchParams.set("limit","10");
-      olUrl.searchParams.set("fields","key,title,author_name,first_publish_year,cover_i,publish_date,publisher,isbn,number_of_pages_median,language,subject,description");
-      const googleUrl = new URL("https://www.googleapis.com/books/v1/volumes");
-      googleUrl.searchParams.set("q",isIsbn ? "isbn:" + compact : query);
-      googleUrl.searchParams.set("maxResults","10"); googleUrl.searchParams.set("printType","books"); googleUrl.searchParams.set("projection","full");
-      const outcomes = await Promise.allSettled([
-        fetchJson(olUrl,{"User-Agent":"GegaEbooks/1.0 (admin book metadata lookup)"}),
-        fetchJson(googleUrl),
-      ]);
-      const results:Record<string,unknown>[] = [];
-      const providers = [{label:"Open Library",count:0,available:false},{label:"Google Books",count:0,available:false}];
-      if (outcomes[0].status === "fulfilled") {
-        const docs = Array.isArray(outcomes[0].value?.docs) ? outcomes[0].value.docs : [];
-        const normalized = docs.map(normalizeOpenLibrary).filter((entry) => entry.title);
-        results.push(...normalized); providers[0].count=normalized.length; providers[0].available=true;
-      } else console.warn("Open Library lookup failed:",outcomes[0].reason);
-      if (outcomes[1].status === "fulfilled") {
-        const items = Array.isArray(outcomes[1].value?.items) ? outcomes[1].value.items : [];
-        const normalized = items.map(normalizeGoogleBooks).filter((entry) => entry.title);
-        results.push(...normalized); providers[1].count=normalized.length; providers[1].available=true;
-      } else console.warn("Google Books lookup failed:",outcomes[1].reason);
-      if (!providers.some((entry) => entry.available)) return reply({error:"Open Library-სა და Google Books-თან დაკავშირება ვერ მოხერხდა."},502);
-      return reply({results,providers});
+      const containsGeorgian = /[\u10A0-\u10FF]/.test(query);
+      let translatedQuery = "";
+      let translationWarning = "";
+
+      // Search with the original Georgian title and, when possible, its English
+      // translation. The translation stays on the server and is never written
+      // back into the user's Georgian title field.
+      if (!isIsbn && containsGeorgian) {
+        const translateApiKey = Deno.env.get("GOOGLE_TRANSLATE_API_KEY");
+        if (!translateApiKey) {
+          translationWarning = "ქართულიდან ინგლისურად თარგმნა მიუწვდომელია; ქართულ სათაურზეც შესრულდა ძიება.";
+        } else {
+          try {
+            translatedQuery = await translateSearchText(query,"en",translateApiKey);
+          } catch (error) {
+            console.warn("Could not translate Georgian book search query:",error);
+            translationWarning = "ქართულიდან ინგლისურად თარგმნა ვერ მოხერხდა; ქართულ სათაურზეც შესრულდა ძიება.";
+          }
+        }
+      }
+
+      const searchQueries = [...new Set([query,translatedQuery].filter(Boolean))];
+      const requests = searchQueries.flatMap(searchTerm => {
+        const olUrl = new URL("https://openlibrary.org/search.json");
+        if (isIsbn) olUrl.searchParams.set("isbn",compact);
+        else olUrl.searchParams.set("q",searchTerm);
+        olUrl.searchParams.set("limit","10");
+        olUrl.searchParams.set("fields","key,title,author_name,first_publish_year,cover_i,publish_date,publisher,isbn,number_of_pages_median,language,subject,description");
+
+        const googleUrl = new URL("https://www.googleapis.com/books/v1/volumes");
+        googleUrl.searchParams.set("q",isIsbn ? "isbn:" + compact : searchTerm);
+        googleUrl.searchParams.set("maxResults","10");
+        googleUrl.searchParams.set("printType","books");
+        googleUrl.searchParams.set("projection","full");
+
+        return [
+          fetchJson(olUrl,{"User-Agent":"GegaEbooks/1.0 (admin book metadata lookup)"}).then(value => ({provider:"openlibrary",value})),
+          fetchJson(googleUrl).then(value => ({provider:"googlebooks",value}))
+        ];
+      });
+
+      const outcomes = await Promise.allSettled(requests);
+      const providers = [
+        {label:"Open Library",key:"openlibrary",count:0,available:false},
+        {label:"Google Books",key:"googlebooks",count:0,available:false}
+      ];
+      const combined = new Map<string,Record<string,unknown>>();
+
+      for (const outcome of outcomes) {
+        if (outcome.status !== "fulfilled") {
+          console.warn("Book metadata provider lookup failed:",outcome.reason);
+          continue;
+        }
+        const {provider,value} = outcome.value;
+        const providerIndex = providers.findIndex(entry => entry.key === provider);
+        if (providerIndex < 0) continue;
+        providers[providerIndex].available = true;
+
+        const normalized = provider === "openlibrary"
+          ? (Array.isArray(value?.docs) ? value.docs : []).map(normalizeOpenLibrary)
+          : (Array.isArray(value?.items) ? value.items : []).map(normalizeGoogleBooks);
+        for (const item of normalized.filter(entry => entry.title)) {
+          const key = String(item.id || item.sourceUrl || (String(item.title) + "|" + JSON.stringify(item.authors || [])));
+          const previous = combined.get(key);
+          if (!previous || metadataCompleteness(item) > metadataCompleteness(previous)) {
+            combined.set(key,item);
+          }
+        }
+      }
+
+      if (!providers.some((entry) => entry.available)) {
+        return reply({error:"Open Library-სა და Google Books-თან დაკავშირება ვერ მოხერხდა."},502);
+      }
+      const results = [...combined.values()];
+      providers.forEach(provider => {
+        provider.count = results.filter(item => item.source === provider.key).length;
+        delete (provider as Record<string,unknown>).key;
+      });
+      return reply({results,providers,translatedQuery,translationWarning,searchQueries});
     }
 
     if (action === "translate") {
