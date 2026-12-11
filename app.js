@@ -3400,7 +3400,9 @@ async function saveReaderAnnotationRecord(type, quoteText, noteText) {
     await loadReaderAnnotations(activeReader.bookId);
     return true;
   } catch (error) {
-    setNotice(document.querySelector("#readerAnnotationNotice"), "ჩანაწერის შენახვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"), true);
+    const message = "ჩანაწერის შენახვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა");
+    if (type === "bookmark") showReaderToast(message, true);
+    else setNotice(document.querySelector("#readerAnnotationNotice"), message, true);
     return false;
   }
 }
@@ -5412,6 +5414,9 @@ async function openReader(book, url) {
   const title = document.querySelector("#readerTitle");
   const mode = document.querySelector("#readerMode");
   const status = document.querySelector("#readerStatus");
+  window.clearTimeout(readerToastTimer);
+  readerToastTimer = null;
+  status.classList.remove("reader-toast");
   const pdfReader = document.querySelector("#pdfReader");
   const epubReader = document.querySelector("#epubReader");
   const controls = document.querySelector("#readerControls");
