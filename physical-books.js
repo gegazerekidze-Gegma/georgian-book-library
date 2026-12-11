@@ -13,7 +13,9 @@
   const checking = document.querySelector("#physicalPageChecking");
   const content = document.querySelector("#physicalPageContent");
   const list = document.querySelector("#physicalBooksList");
+  const pagination = document.querySelector("#physicalBooksPagination");
   const count = document.querySelector("#physicalBooksCount");
+  const BOOKS_PER_PAGE = 18;
   const notice = document.querySelector("#physicalBooksPageNotice");
   const refresh = document.querySelector("#physicalBooksRefresh");
   const searchInput = document.querySelector("#physicalBooksSearch");
@@ -46,6 +48,7 @@
   let adminUser = null;
   let physicalBooks = [];
   let activePhysicalAuthor = "";
+  let currentPhysicalPage = 1;
 
   function escapeHtml(value = "") {
     return String(value).replace(/[&<>"']/g, character => ({
@@ -236,13 +239,59 @@
     setPageNotice("სრული სარეზერვო ასლი ჩამოიტვირთა (" + physicalBooks.length + " წიგნი).");
   }
 
+  function renderPhysicalBooksPagination(totalItems) {
+    if (!pagination) return;
+    const totalPages = Math.ceil(totalItems / BOOKS_PER_PAGE);
+    if (totalPages <= 1) {
+      pagination.classList.add("hidden");
+      pagination.innerHTML = "";
+      return;
+    }
+
+    currentPhysicalPage = Math.min(Math.max(1, currentPhysicalPage), totalPages);
+    const pageSet = new Set([1, totalPages]);
+    for (let page = Math.max(1, currentPhysicalPage - 2); page <= Math.min(totalPages, currentPhysicalPage + 2); page++) {
+      pageSet.add(page);
+    }
+    const pages = [...pageSet].sort((a,b) => a - b);
+    let previous = 0;
+    let pageMarkup = "";
+    pages.forEach(page => {
+      if (previous && page - previous > 1) {
+        pageMarkup += '<span class="physical-pagination-ellipsis" aria-hidden="true">…</span>';
+      }
+      const isCurrent = page === currentPhysicalPage;
+      pageMarkup += '<button class="physical-pagination-page' + (isCurrent ? ' active' : '') +
+        '" type="button" data-physical-page="' + page + '" aria-label="გვერდი ' + page + '"' +
+        (isCurrent ? ' aria-current="page"' : '') + '>' + page + '</button>';
+      previous = page;
+    });
+
+    pagination.innerHTML =
+      '<button class="physical-pagination-control" type="button" data-physical-page="' + (currentPhysicalPage - 1) +
+        '" aria-label="წინა გვერდი" ' + (currentPhysicalPage === 1 ? "disabled" : "") + '>← წინა</button>' +
+      '<div class="physical-pagination-pages">' + pageMarkup + '</div>' +
+      '<span class="physical-pagination-status">გვერდი ' + currentPhysicalPage + ' / ' + totalPages + '</span>' +
+      '<button class="physical-pagination-control" type="button" data-physical-page="' + (currentPhysicalPage + 1) +
+        '" aria-label="შემდეგი გვერდი" ' + (currentPhysicalPage === totalPages ? "disabled" : "") + '>შემდეგი →</button>';
+    pagination.classList.remove("hidden");
+  }
+
   function renderBooks() {
     renderStatistics();
     const filteredBooks = getFilteredBooks();
+    const totalPages = Math.max(1, Math.ceil(filteredBooks.length / BOOKS_PER_PAGE));
+    currentPhysicalPage = Math.min(Math.max(1, currentPhysicalPage), totalPages);
+    const pageStart = (currentPhysicalPage - 1) * BOOKS_PER_PAGE;
+    const pageBooks = filteredBooks.slice(pageStart, pageStart + BOOKS_PER_PAGE);
     count.textContent = filteredBooks.length === physicalBooks.length
       ? physicalBooks.length + " წიგნი"
       : filteredBooks.length + " / " + physicalBooks.length + " წიგნი";
+    if (filteredBooks.length > BOOKS_PER_PAGE) {
+      count.textContent += " · გვერდი " + currentPhysicalPage + " / " + totalPages;
+    }
     updateFilterSummary(filteredBooks);
+    renderPhysicalBooksPagination(filteredBooks.length);
 
     if (!physicalBooks.length) {
       list.innerHTML = '<div class="physical-books-empty"><b>ფიზიკური წიგნები ჯერ არ დაგიმატებია.</b><span>წიგნის დასამატებლად გახსენი ადმინ პანელი და აირჩიე „ფიზიკური წიგნის დამატება“.</span></div>';
@@ -253,7 +302,7 @@
       return;
     }
 
-    list.innerHTML = filteredBooks.map(book => {
+    list.innerHTML = pageBooks.map(book => {
       let coverMarkup = '<div class="physical-book-cover-placeholder">✦</div>';
       if (book.cover_url) {
         try {
@@ -297,9 +346,14 @@
 
       physicalBooks = data || [];
       populateFilterOptions();
-      renderBooks();
 
       const requestedBookId = new URLSearchParams(window.location.search).get("openPhysical");
+      if (requestedBookId) {
+        const requestedIndex = getFilteredBooks().findIndex(book => String(book.id) === String(requestedBookId));
+        if (requestedIndex >= 0) currentPhysicalPage = Math.floor(requestedIndex / BOOKS_PER_PAGE) + 1;
+      }
+      renderBooks();
+
       if (requestedBookId && physicalBooks.some(book => String(book.id) === String(requestedBookId))) {
         openBookDetails(requestedBookId);
         const returnUrl = new URL(window.location.href);
@@ -339,6 +393,7 @@
     list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("is-expanded"));
     if (wasOpen) {
       list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("hidden"));
+      renderPhysicalBooksPagination(getFilteredBooks().length);
       return;
     }
 
@@ -407,6 +462,7 @@
       </div>
     `;
     panel.classList.remove("hidden");
+    pagination?.classList.add("hidden");
     panel.scrollIntoView({behavior:"smooth", block:"nearest"});
   }
 
@@ -506,11 +562,28 @@
   }
 
   refresh.addEventListener("click", () => void loadBooks());
-  searchInput.addEventListener("input", renderBooks);
+  searchInput.addEventListener("input", () => {
+    currentPhysicalPage = 1;
+    renderBooks();
+  });
   [statusFilter,genreFilter,yearFilter,conditionFilter,sortSelect].forEach(control => {
-    control.addEventListener("change", renderBooks);
+    control.addEventListener("change", () => {
+      currentPhysicalPage = 1;
+      renderBooks();
+    });
+  });
+  pagination?.addEventListener("click", event => {
+    const button = event.target.closest("[data-physical-page]");
+    if (!button || button.disabled) return;
+    const nextPage = Number(button.dataset.physicalPage);
+    const totalPages = Math.ceil(getFilteredBooks().length / BOOKS_PER_PAGE);
+    if (!Number.isInteger(nextPage) || nextPage < 1 || nextPage > totalPages || nextPage === currentPhysicalPage) return;
+    currentPhysicalPage = nextPage;
+    renderBooks();
+    document.querySelector(".physical-page-list-heading")?.scrollIntoView({behavior:"smooth",block:"start"});
   });
   document.querySelector("#physicalBooksClearFilters").addEventListener("click", () => {
+    currentPhysicalPage = 1;
     activePhysicalAuthor = "";
     searchInput.value = "";
     statusFilter.value = "";
@@ -533,6 +606,7 @@
   list.addEventListener("click", event => {
     const authorFilter = event.target.closest("[data-physical-author-filter]");
     if (authorFilter) {
+      currentPhysicalPage = 1;
       activePhysicalAuthor = authorFilter.dataset.physicalAuthorFilter || "";
       searchInput.value = "";
       statusFilter.value = "";
@@ -552,6 +626,7 @@
       if (panel) panel.innerHTML = "";
       row?.classList.remove("is-expanded");
       list.querySelectorAll("[data-physical-book-row]").forEach(item => item.classList.remove("hidden"));
+      renderPhysicalBooksPagination(getFilteredBooks().length);
       return;
     }
     const saveStatus = event.target.closest("[data-physical-status-save]");
