@@ -48,6 +48,7 @@
   let adminUser = null;
   let physicalBooks = [];
   let activePhysicalAuthor = "";
+  let activePhysicalSeries = "";
   let currentPhysicalPage = 1;
 
   function escapeHtml(value = "") {
@@ -124,6 +125,7 @@
 
     const filtered = physicalBooks.filter(book => {
       if (activePhysicalAuthor && normalizeSearchText(book.author) !== normalizeSearchText(activePhysicalAuthor)) return false;
+      if (activePhysicalSeries && normalizeSearchText(book.series_name) !== normalizeSearchText(activePhysicalSeries)) return false;
       if (status && String(book.status || "owned") !== status) return false;
       if (genre && String(book.genre || "") !== genre) return false;
       if (year && String(book.year || "") !== year) return false;
@@ -151,10 +153,15 @@
   function updateFilterSummary(filtered) {
     if (!filterSummary) return;
     const hasFilters = Boolean(
-      activePhysicalAuthor || searchInput?.value.trim() || statusFilter?.value || genreFilter?.value ||
+      activePhysicalAuthor || activePhysicalSeries || searchInput?.value.trim() || statusFilter?.value || genreFilter?.value ||
       yearFilter?.value || conditionFilter?.value
     );
-    if (activePhysicalAuthor) {
+    if (activePhysicalSeries) {
+      filterSummary.innerHTML =
+        '<span>სერია: <b>' + escapeHtml(activePhysicalSeries) + '</b> · ნაჩვენებია ' +
+        filtered.length + ' წიგნი</span>' +
+        '<button class="physical-author-filter-clear" type="button" data-clear-physical-series>ყველა წიგნი ×</button>';
+    } else if (activePhysicalAuthor) {
       filterSummary.innerHTML =
         '<span>ავტორი: <b>' + escapeHtml(activePhysicalAuthor) + '</b> · ნაჩვენებია ' +
         filtered.length + ' წიგნი</span>' +
@@ -316,11 +323,19 @@
       const bookId = escapeHtml(book.id);
       const editUrl = "/?admin=1&tab=physical&editPhysical=" + encodeURIComponent(String(book.id));
       const clickableCover = `<button class="physical-book-open-cover" type="button" data-physical-view="${bookId}" aria-label="გახსენი ${escapeHtml(book.title)}">${coverMarkup}</button>`;
+      const seriesName = String(book.series_name || "").trim();
+      const seriesLabel = seriesName
+        ? "სერია: " + seriesName + (book.series_number ? " · №" + String(book.series_number) : "")
+        : "";
+      const seriesMarkup = seriesName
+        ? `<button class="physical-book-series-filter" type="button" data-physical-series-filter="${escapeHtml(seriesName)}" aria-label="აჩვენე სერიის ${escapeHtml(seriesName)} წიგნები">${escapeHtml(seriesLabel)}</button>`
+        : "";
       return `<article class="physical-book-row" data-physical-book-row="${bookId}">
         ${clickableCover}
         <div class="physical-book-main">
           <button class="physical-book-open-title" type="button" data-physical-view="${bookId}"><b>${escapeHtml(book.title)}</b></button>
           <button class="physical-book-author-filter" type="button" data-physical-author-filter="${escapeHtml(book.author)}" aria-label="აჩვენე ${escapeHtml(book.author)}-ის წიგნები">${escapeHtml(book.author)}</button>
+          ${seriesMarkup}
         </div>
         <div class="physical-book-actions">
           <button type="button" data-physical-view="${bookId}">ნახვა</button>
@@ -424,7 +439,10 @@
     ].filter(([label,value]) => !/isbn/i.test(String(label)) && value !== null && value !== undefined && String(value).trim() !== "");
 
     const metaMarkup = fields.length
-      ? fields.map(([label,value]) => `<div class="physical-book-meta-item"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("")
+      ? fields.map(([label,value]) => label === "სერია"
+        ? `<div class="physical-book-meta-item"><span>${escapeHtml(label)}</span><button class="physical-book-series-filter" type="button" data-physical-series-filter="${escapeHtml(book.series_name)}" aria-label="აჩვენე სერიის ${escapeHtml(book.series_name)} წიგნები">${escapeHtml(value)}</button></div>`
+        : `<div class="physical-book-meta-item"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`
+      ).join("")
       : '<p class="muted">დამატებითი მონაცემები მითითებული არ არის.</p>';
 
     const descriptionText = String(book.description || "").trim();
@@ -584,6 +602,7 @@
   document.querySelector("#physicalBooksClearFilters").addEventListener("click", () => {
     currentPhysicalPage = 1;
     activePhysicalAuthor = "";
+    activePhysicalSeries = "";
     searchInput.value = "";
     statusFilter.value = "";
     genreFilter.value = "";
@@ -597,17 +616,35 @@
 
   filterSummary.addEventListener("click", event => {
     const clearAuthor = event.target.closest("[data-clear-physical-author]");
-    if (!clearAuthor) return;
+    const clearSeries = event.target.closest("[data-clear-physical-series]");
+    if (!clearAuthor && !clearSeries) return;
     currentPhysicalPage = 1;
     activePhysicalAuthor = "";
+    activePhysicalSeries = "";
     renderBooks();
   });
 
   list.addEventListener("click", event => {
+    const seriesFilter = event.target.closest("[data-physical-series-filter]");
+    if (seriesFilter) {
+      currentPhysicalPage = 1;
+      activePhysicalSeries = seriesFilter.dataset.physicalSeriesFilter || "";
+      activePhysicalAuthor = "";
+      searchInput.value = "";
+      statusFilter.value = "";
+      genreFilter.value = "";
+      yearFilter.value = "";
+      conditionFilter.value = "";
+      renderBooks();
+      document.querySelector(".physical-page-list-heading")?.scrollIntoView({behavior:"smooth",block:"start"});
+      return;
+    }
+
     const authorFilter = event.target.closest("[data-physical-author-filter]");
     if (authorFilter) {
       currentPhysicalPage = 1;
       activePhysicalAuthor = authorFilter.dataset.physicalAuthorFilter || "";
+      activePhysicalSeries = "";
       searchInput.value = "";
       statusFilter.value = "";
       genreFilter.value = "";
