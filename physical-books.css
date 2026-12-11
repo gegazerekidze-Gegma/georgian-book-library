@@ -944,3 +944,34 @@
     text-align: center;
   }
 }
+
+
+/* Show physical book series as clickable collection filters. */
+.physical-book-series-filter {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  padding: 3px 7px;
+  border: 1px solid rgba(189, 202, 134, .28);
+  border-radius: 5px;
+  background: rgba(189, 202, 134, .055);
+  color: #cfcda7;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.physical-book-series-filter:hover {
+  border-color: rgba(189, 202, 134, .7);
+  background: rgba(189, 202, 134, .12);
+  color: #e0e9b5;
+}
+.physical-book-meta-item .physical-book-series-filter {
+  padding: 4px 7px;
+  font-size: 12px;
+  line-height: 1.6;
+}
