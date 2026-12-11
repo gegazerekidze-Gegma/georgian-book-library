@@ -1061,9 +1061,13 @@
             </div>
             <div id="physicalBookMetadataNotice" class="metadata-lookup-status hidden physical-field-wide" role="status" aria-live="polite"></div>
             <div id="physicalBookMetadataResults" class="metadata-results physical-book-metadata-results"></div>
-            <label>ავტორი
-              <input name="author" type="text" required maxlength="180" placeholder="ავტორის სახელი">
-            </label>
+            <div class="metadata-translate-field physical-book-author-translate">
+              <label>ავტორი
+                <input name="author" type="text" required maxlength="180" placeholder="ავტორის სახელი">
+              </label>
+              <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="physicalBookForm" data-translate-field="author" data-translate-label="ავტორი">ავტორის ქართულად თარგმნა</button>
+            </div>
+            <div id="physicalBookTranslationNotice" class="metadata-lookup-status hidden physical-field-wide" role="status" aria-live="polite"></div>
             <label>ჟანრი
               <select id="physicalBookGenre" name="genre" required>
                 <optgroup label="მხატვრული ლიტერატურა">
