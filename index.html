@@ -1068,6 +1068,19 @@
               <button class="secondary-btn" type="button" data-translate-book-field data-translate-form="physicalBookForm" data-translate-field="author" data-translate-label="ავტორი">ავტორის ქართულად თარგმნა</button>
             </div>
             <div id="physicalBookTranslationNotice" class="metadata-lookup-status hidden physical-field-wide" role="status" aria-live="polite"></div>
+            <div class="physical-field-wide physical-reading-status-field">
+              <label for="physicalBookReadingStatus">კითხვის სტატუსი
+                <small>მიუთითე, ახლა კითხულობ, უკვე წაიკითხე თუ წასაკითხია.</small>
+              </label>
+              <select id="physicalBookReadingStatus" name="status">
+                <option value="owned">ჩემს თაროზეა</option>
+                <option value="to_read">წასაკითხია</option>
+                <option value="reading">ვკითხულობ</option>
+                <option value="read">წაკითხულია</option>
+                <option value="lent">სხვას ვათხოვე</option>
+                <option value="borrowed">ნათხოვარი მაქვს</option>
+              </select>
+            </div>
             <label>ჟანრი
               <select id="physicalBookGenre" name="genre" required>
                 <optgroup label="მხატვრული ლიტერატურა">
@@ -1112,16 +1125,7 @@
             <label id="physicalGenreCustomWrap" class="physical-custom-field hidden">ჟანრის სახელი
               <input name="genreCustom" type="text" maxlength="80" placeholder="ჩაწერე საკუთარი ჟანრი">
             </label>
-            <label>წიგნის სტატუსი
-              <select name="status">
-                <option value="owned">ჩემს თაროზეა</option>
-                <option value="to_read">წასაკითხია</option>
-                <option value="reading">ვკითხულობ</option>
-                <option value="read">წაკითხულია</option>
-                <option value="lent">სხვას ვათხოვე</option>
-                <option value="borrowed">ნათხოვარი მაქვს</option>
-              </select>
-            </label>
+
             <label>ფიზიკური მდგომარეობა
               <select name="condition">
                 <option value="new">ახალი</option>
