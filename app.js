@@ -7563,6 +7563,7 @@ function resetPhysicalBookForm() {
   document.querySelector("#physicalBookFormHeading").textContent = "ფიზიკური წიგნის დამატება";
   document.querySelector("#physicalBookSubmit").textContent = "ფიზიკური წიგნის შენახვა ↗";
   togglePhysicalBookCustomFields();
+  updatePhysicalBookCoverSelection();
 }
 
 function editPhysicalBook(id) {
@@ -7600,6 +7601,7 @@ function editPhysicalBook(id) {
   form.elements.seriesNumber.value = book.series_number ?? "";
 
   form.elements.coverUrl.value = book.cover_url || "";
+  updatePhysicalBookCoverSelection();
   form.elements.description.value = book.description || "";
   form.elements.notes.value = book.notes || "";
   document.querySelector("#physicalBookFormHeading").textContent = "ფიზიკური წიგნის რედაქტირება";
@@ -7636,6 +7638,91 @@ async function loadPhysicalBookForEdit(id) {
   }
 }
 
+const PHYSICAL_BOOK_COVER_MIME_TYPES = Object.freeze({
+  "image/jpeg":"jpg",
+  "image/png":"png",
+  "image/webp":"webp",
+  "image/avif":"avif"
+});
+const PHYSICAL_BOOK_COVER_MAX_SIZE = 8 * 1024 * 1024;
+let physicalBookCoverPreviewObjectUrl = "";
+
+function setPhysicalBookCoverPreview(url, isObjectUrl = false) {
+  const wrap = document.querySelector("#physicalBookCoverPreviewWrap");
+  const image = document.querySelector("#physicalBookCoverPreview");
+  if (physicalBookCoverPreviewObjectUrl) {
+    URL.revokeObjectURL(physicalBookCoverPreviewObjectUrl);
+    physicalBookCoverPreviewObjectUrl = "";
+  }
+  if (!wrap || !image) return;
+  if (!url) {
+    image.removeAttribute("src");
+    wrap.classList.add("hidden");
+    return;
+  }
+  if (isObjectUrl) physicalBookCoverPreviewObjectUrl = String(url);
+  image.src = String(url);
+  image.alt = "პოსტერის წინასწარი ხედი: " + (document.querySelector('#physicalBookForm [name="title"]')?.value || "ფიზიკური წიგნი");
+  wrap.classList.remove("hidden");
+}
+
+function setPhysicalBookCoverUploadStatus(state, message) {
+  const status = document.querySelector("#physicalBookCoverUploadStatus");
+  if (!status) return;
+  status.dataset.state = state;
+  status.textContent = message;
+}
+
+function updatePhysicalBookCoverSelection() {
+  const form = document.querySelector("#physicalBookForm");
+  if (!form) return;
+  const selected = form.elements.coverFile?.files?.[0] || null;
+  const coverUrl = String(form.elements.coverUrl?.value || "").trim();
+
+  if (selected) {
+    if (!Object.prototype.hasOwnProperty.call(PHYSICAL_BOOK_COVER_MIME_TYPES, selected.type)) {
+      setPhysicalBookCoverUploadStatus("error","აირჩიე JPG, PNG, WEBP ან AVIF ფორმატის სურათი.");
+      setPhysicalBookCoverPreview(coverUrl);
+      return;
+    }
+    if (selected.size > PHYSICAL_BOOK_COVER_MAX_SIZE) {
+      setPhysicalBookCoverUploadStatus("error","პოსტერის ზომა 8 MB-ს არ უნდა აღემატებოდეს.");
+      setPhysicalBookCoverPreview(coverUrl);
+      return;
+    }
+    setPhysicalBookCoverUploadStatus("selected","არჩეულია ახალი პოსტერი: " + selected.name + ". შენახვისას აიტვირთება.");
+    setPhysicalBookCoverPreview(URL.createObjectURL(selected),true);
+    return;
+  }
+
+  if (coverUrl) {
+    try {
+      const parsed = new URL(coverUrl);
+      if (!["http:","https:"].includes(parsed.protocol)) throw new Error("invalid protocol");
+      setPhysicalBookCoverUploadStatus("linked","პოსტერი მითითებულია ბმულით. ატვირთული ფაილი უპირატესობას მიიღებს.");
+      setPhysicalBookCoverPreview(parsed.href);
+    } catch {
+      setPhysicalBookCoverUploadStatus("error","პოსტერის ბმული უნდა იწყებოდეს http:// ან https://-ით.");
+      setPhysicalBookCoverPreview("");
+    }
+  } else {
+    setPhysicalBookCoverUploadStatus("empty","პოსტერის ფაილი ჯერ არ არის არჩეული.");
+    setPhysicalBookCoverPreview("");
+  }
+}
+
+function getPhysicalBookCoverStoragePath(publicUrl) {
+  try {
+    const parsed = new URL(String(publicUrl || ""));
+    const projectOrigin = new URL(window.SUPABASE_CONFIG?.url || "").origin;
+    const prefix = "/storage/v1/object/public/book-covers/";
+    if (parsed.origin !== projectOrigin || !parsed.pathname.startsWith(prefix)) return "";
+    return decodeURIComponent(parsed.pathname.slice(prefix.length));
+  } catch {
+    return "";
+  }
+}
+
 async function savePhysicalBook(event) {
   event.preventDefault();
   if (!isAdmin || !adminUser || !db) return;
@@ -7644,6 +7731,8 @@ async function savePhysicalBook(event) {
 
   const fd = new FormData(form);
   const id = String(fd.get("id") || "").trim();
+  const coverFile = fd.get("coverFile");
+  const hasCoverFile = coverFile instanceof File && coverFile.size > 0;
   const title = String(fd.get("title") || "").trim();
   const author = String(fd.get("author") || "").trim();
   const selectedGenre = String(fd.get("genre") || "");
@@ -7681,13 +7770,22 @@ async function savePhysicalBook(event) {
     setNotice(notice,"სერიის ნომრის მითითებისთვის სერიის სახელიც შეავსე.",true);
     return;
   }
-  const coverUrl = String(fd.get("coverUrl") || "").trim();
-  if (coverUrl) {
+  let coverUrl = String(fd.get("coverUrl") || "").trim();
+  if (hasCoverFile) {
+    if (!Object.prototype.hasOwnProperty.call(PHYSICAL_BOOK_COVER_MIME_TYPES,coverFile.type)) {
+      setNotice(notice,"აირჩიე JPG, PNG, WEBP ან AVIF ფორმატის პოსტერი.",true);
+      return;
+    }
+    if (coverFile.size > PHYSICAL_BOOK_COVER_MAX_SIZE) {
+      setNotice(notice,"პოსტერის ზომა 8 MB-ს არ უნდა აღემატებოდეს.",true);
+      return;
+    }
+  } else if (coverUrl) {
     try {
       const parsed = new URL(coverUrl);
       if (!["http:","https:"].includes(parsed.protocol)) throw new Error("invalid protocol");
     } catch {
-      setNotice(notice,"ყდის ბმული უნდა იწყებოდეს http:// ან https://-ით.",true);
+      setNotice(notice,"პოსტერის ბმული უნდა იწყებოდეს http:// ან https://-ით.",true);
       return;
     }
   }
@@ -7695,8 +7793,17 @@ async function savePhysicalBook(event) {
   const submit = document.querySelector("#physicalBookSubmit");
   const oldText = submit.textContent;
   submit.disabled = true;
-  submit.textContent = "ინახება...";
+  submit.textContent = hasCoverFile ? "პოსტერი იტვირთება..." : "ინახება...";
   notice.classList.add("hidden");
+  const oldCoverUrl = id
+    ? String(physicalBooks.find(book => String(book.id) === id)?.cover_url || "")
+    : "";
+  let uploadedCoverPath = "";
+  if (hasCoverFile) {
+    setPhysicalBookCoverUploadStatus("uploading","პოსტერი იტვირთება: " + coverFile.name);
+  } else if (coverUrl) {
+    setPhysicalBookCoverUploadStatus("linked","პოსტერის ბმული შეინახება.");
+  }
 
   const payload = {
     title,
@@ -7717,10 +7824,43 @@ async function savePhysicalBook(event) {
   };
 
   try {
+    if (hasCoverFile) {
+      submit.textContent = "პოსტერი იტვირთება...";
+      const folderId = id || (window.crypto?.randomUUID
+        ? window.crypto.randomUUID()
+        : Date.now() + "-" + Math.random().toString(16).slice(2));
+      const extension = PHYSICAL_BOOK_COVER_MIME_TYPES[coverFile.type];
+      uploadedCoverPath = "physical-books/" + folderId + "/" + Date.now() + "-" +
+        (window.crypto?.randomUUID ? window.crypto.randomUUID() : Math.random().toString(16).slice(2)) +
+        "." + extension;
+      const uploadedCover = await db.storage.from("book-covers").upload(uploadedCoverPath,coverFile,{
+        contentType:coverFile.type,
+        cacheControl:"3600",
+        upsert:false
+      });
+      if (uploadedCover.error) throw uploadedCover.error;
+      const publicCover = db.storage.from("book-covers").getPublicUrl(uploadedCoverPath);
+      coverUrl = publicCover?.data?.publicUrl || "";
+      if (!coverUrl) throw new Error("ატვირთული პოსტერის საჯარო ბმული ვერ შეიქმნა.");
+      payload.cover_url = coverUrl;
+    }
+
+    submit.textContent = "მონაცემები ინახება...";
     const result = id
       ? await db.from("physical_books").update(payload).eq("id",id)
       : await db.from("physical_books").insert({...payload,created_by:adminUser.id});
     if (result.error) throw result.error;
+
+    const oldCoverPath = getPhysicalBookCoverStoragePath(oldCoverUrl);
+    if (oldCoverPath && oldCoverUrl !== coverUrl) {
+      const removedCover = await db.storage.from("book-covers").remove([oldCoverPath]);
+      if (removedCover.error) console.warn("Old physical book poster could not be removed:",removedCover.error);
+    }
+    setPhysicalBookCoverUploadStatus(
+      hasCoverFile ? "saved" : (coverUrl ? "linked" : "empty"),
+      hasCoverFile ? "პოსტერი წარმატებით აიტვირთა და წიგნს მიება." :
+        (coverUrl ? "პოსტერის ბმული შენახულია." : "პოსტერი მითითებული არ არის.")
+    );
     if (id) {
       window.location.assign("/physical-books.html?openPhysical=" + encodeURIComponent(id));
       return;
@@ -7728,6 +7868,11 @@ async function savePhysicalBook(event) {
     window.location.assign("/physical-books.html");
     return;
   } catch (error) {
+    if (uploadedCoverPath) {
+      const rollbackCover = await db.storage.from("book-covers").remove([uploadedCoverPath]);
+      if (rollbackCover.error) console.warn("Uploaded physical book poster rollback failed:",rollbackCover.error);
+    }
+    if (hasCoverFile) setPhysicalBookCoverUploadStatus("error","პოსტერის ატვირთვა ვერ მოხერხდა: " + (error.message || "უცნობი შეცდომა"));
     const missingTable = error?.code === "42P01" || error?.code === "PGRST205" ||
       String(error?.message || "").toLowerCase().includes("physical_books");
     setNotice(notice,missingTable
@@ -8970,6 +9115,10 @@ document.querySelector("#collectionAdminList").addEventListener("click",event=>{
 
 document.querySelector("#physicalBookForm").addEventListener("submit",savePhysicalBook);
 document.querySelector("#physicalBookFormReset").addEventListener("click",resetPhysicalBookForm);
+document.querySelector("#physicalBookCoverFile").addEventListener("change",updatePhysicalBookCoverSelection);
+document.querySelector('#physicalBookForm [name="coverUrl"]').addEventListener("input",() => {
+  if (!document.querySelector("#physicalBookCoverFile").files?.length) updatePhysicalBookCoverSelection();
+});
 document.querySelector("#physicalBookPublisherForm").addEventListener("submit", addPhysicalBookPublisher);
 document.querySelector("#physicalBookPublisherList").addEventListener("click", event => {
   const button = event.target.closest("[data-physical-publisher-delete]");
