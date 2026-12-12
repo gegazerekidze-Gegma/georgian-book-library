@@ -1164,7 +1164,17 @@
             <label>სერიაში რიგითი ნომერი
               <input name="seriesNumber" type="number" min="1" step="1" placeholder="მაგ. 2">
             </label>
-            <label class="physical-field-wide">ყდის სურათის ბმული
+            <div class="physical-field-wide physical-book-cover-upload">
+              <label>პოსტერის ატვირთვა <small>JPG, PNG, WEBP ან AVIF · მაქსიმუმ 8 MB</small>
+                <input id="physicalBookCoverFile" name="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+              </label>
+              <p id="physicalBookCoverUploadStatus" class="physical-book-cover-upload-status" data-state="empty" role="status" aria-live="polite">პოსტერის ფაილი ჯერ არ არის არჩეული.</p>
+              <div id="physicalBookCoverPreviewWrap" class="physical-book-cover-preview hidden">
+                <img id="physicalBookCoverPreview" alt="წიგნის პოსტერის წინასწარი ხედი">
+                <span>პოსტერის წინასწარი ხედი</span>
+              </div>
+            </div>
+            <label class="physical-field-wide">პოსტერის ბმული <small>(არასავალდებულო — გამოიყენება მხოლოდ ფაილის ატვირთვის გარეშე)</small>
               <input name="coverUrl" type="url" maxlength="1000" placeholder="https://...">
             </label>
             <div class="physical-field-wide physical-book-description-lookup">
