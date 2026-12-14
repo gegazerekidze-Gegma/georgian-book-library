@@ -9329,6 +9329,148 @@ document.querySelector("#adminUserList").addEventListener("click", event => {
 document.querySelectorAll(".admin-tab").forEach(button =>
   button.addEventListener("click", () => showAdminTab(button.dataset.tab))
 );
+
+document.querySelector("#adminGlobalSearch")?.addEventListener("input",event=>{
+  const query=String(event.target.value||"").trim().toLocaleLowerCase("ka");
+  const hint=document.querySelector("#adminGlobalSearchHint");
+  const active=document.querySelector(".admin-tab.active")?.dataset.tab;
+  if(!query){
+    document.querySelector("#adminBookSearch").value="";
+    document.querySelector("#adminUserSearch").value="";
+    if(hint)hint.textContent="სწრაფი ძებნა მთელ მართვის პანელში";
+    if(active==="manage")renderAdminBooks();
+    if(active==="users")renderAdminUsers();
+    return;
+  }
+  const userSearch=query.includes("@") || adminUsers.some(user=>String(user.email||"").toLocaleLowerCase("ka").includes(query));
+  const target=userSearch?"users":"manage";
+  if(active!==target)showAdminTab(target);
+  if(userSearch){
+    const field=document.querySelector("#adminUserSearch");if(field)field.value=query;
+    adminUserCurrentPage=1;
+    if(hint)hint.textContent="მომხმარებლების ძებნა ელფოსტით";
+    if(adminUsers.length)renderAdminUsers();else void loadAdminUsers();
+  }else{
+    const field=document.querySelector("#adminBookSearch");if(field)field.value=query;
+    adminBookCurrentPage=1;
+    if(hint)hint.textContent="წიგნების ძებნა სათაურით, ავტორით, ჟანრით, სერიით ან ISBN-ით";
+    renderAdminBooks();
+  }
+});
+
+document.querySelectorAll("[data-admin-quick-tab]").forEach(button=>{
+  button.addEventListener("click",()=>showAdminTab(button.dataset.adminQuickTab));
+});
+document.querySelector("#adminDashboardRefresh")?.addEventListener("click",()=>void loadAdminDashboard());
+document.querySelector("#adminInboxRefresh")?.addEventListener("click",()=>void loadAdminUnifiedInbox());
+document.querySelector("#adminTrashRefresh")?.addEventListener("click",()=>void loadAdminTrash());
+document.querySelector("#adminAuditRefresh")?.addEventListener("click",()=>void loadAdminAudit());
+document.querySelector("#adminUnifiedInboxList")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-open-admin-inbox]");
+  if(button)showAdminTab(button.dataset.openAdminInbox);
+});
+document.querySelector(".admin-inbox-filters")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-admin-inbox-filter]");if(!button)return;
+  adminInboxFilter=button.dataset.adminInboxFilter;
+  document.querySelectorAll("[data-admin-inbox-filter]").forEach(item=>item.classList.toggle("active",item===button));
+  renderAdminUnifiedInbox();
+});
+document.querySelector("#adminTrashList")?.addEventListener("click",event=>{
+  const restore=event.target.closest("[data-admin-trash-restore]");
+  const remove=event.target.closest("[data-admin-trash-delete]");
+  if(restore)void restoreAdminTrashBook(restore.dataset.adminTrashRestore);
+  if(remove)void permanentlyDeleteAdminTrashBook(remove.dataset.adminTrashDelete);
+});
+document.querySelector("#adminBookStatusFilter")?.addEventListener("change",()=>{adminBookCurrentPage=1;renderAdminBooks();});
+document.querySelector("#adminBookPageSize")?.addEventListener("change",event=>{
+  ADMIN_BOOKS_PAGE_SIZE=Math.max(10,Math.min(100,Number(event.target.value)||10));
+  adminBookCurrentPage=1;renderAdminBooks();
+});
+document.querySelector("#adminBookSaveFilter")?.addEventListener("click",()=>{
+  try{
+    localStorage.setItem("gega-admin-book-filter",JSON.stringify({
+      status:document.querySelector("#adminBookStatusFilter").value,
+      pageSize:ADMIN_BOOKS_PAGE_SIZE
+    }));
+    document.querySelector("#adminBookFilterNotice").textContent="ფილტრი ამ ბრაუზერში შეინახა.";
+  }catch(error){document.querySelector("#adminBookFilterNotice").textContent="ფილტრის შენახვა ვერ მოხერხდა.";}
+});
+document.querySelector("#adminBookRestoreFilter")?.addEventListener("click",()=>{
+  try{
+    const saved=JSON.parse(localStorage.getItem("gega-admin-book-filter")||"null");
+    if(!saved)throw new Error("შენახული ფილტრი არ მოიძებნა.");
+    document.querySelector("#adminBookStatusFilter").value=saved.status||"all";
+    ADMIN_BOOKS_PAGE_SIZE=Math.max(10,Math.min(100,Number(saved.pageSize)||10));
+    adminBookCurrentPage=1;renderAdminBooks();
+    document.querySelector("#adminBookFilterNotice").textContent="შენახული ფილტრი აღდგენილია.";
+  }catch(error){document.querySelector("#adminBookFilterNotice").textContent=error.message;}
+});
+document.querySelector("#adminBooksSelectAll")?.addEventListener("change",event=>{
+  document.querySelectorAll("#adminBookList [data-admin-book-select]").forEach(input=>{
+    input.checked=event.target.checked;
+    const id=String(input.dataset.adminBookSelect);
+    if(input.checked)adminBookSelectedIds.add(id);else adminBookSelectedIds.delete(id);
+  });
+  const count=document.querySelector("#adminBooksSelectedCount");
+  if(count)count.textContent="მონიშნულია: "+adminBookSelectedIds.size;
+});
+document.querySelector("#adminBooksBulkApply")?.addEventListener("click",()=>void applyAdminBooksBulkAction());
+document.querySelector("#adminBookSearch")?.addEventListener("input",()=>{
+  pendingDeleteBookId=null;adminBookCurrentPage=1;adminBookSelectedIds.clear();renderAdminBooks();
+});
+document.querySelector("#adminBookPagination")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-admin-book-page]");
+  if(!button||button.disabled)return;
+  const nextPage=Number(button.dataset.adminBookPage);
+  if(!Number.isInteger(nextPage)||nextPage<1)return;
+  adminBookCurrentPage=nextPage;pendingDeleteBookId=null;renderAdminBooks();
+});
+document.querySelector("#adminUserSearch")?.addEventListener("input",()=>{
+  adminUserCurrentPage=1;renderAdminUsers();
+});
+document.querySelector("#adminUserSort")?.addEventListener("change",()=>{
+  adminUserCurrentPage=1;renderAdminUsers();
+});
+document.querySelector("#adminUserPageSize")?.addEventListener("change",event=>{
+  ADMIN_USERS_PAGE_SIZE=Math.max(10,Math.min(50,Number(event.target.value)||10));
+  adminUserCurrentPage=1;renderAdminUsers();
+});
+document.querySelector("#adminUserPagination")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-admin-user-page]");
+  const page=Number(button?.dataset.adminUserPage);
+  if(!Number.isInteger(page)||page<1)return;
+  adminUserCurrentPage=page;renderAdminUsers();
+});
+
+const adminUploadForm=document.querySelector("#uploadForm");
+adminUploadForm?.addEventListener("input",()=>saveAdminFormDraft(adminUploadForm));
+adminUploadForm?.addEventListener("change",()=>saveAdminFormDraft(adminUploadForm));
+const adminEditForm=document.querySelector("#editBookForm");
+adminEditForm?.addEventListener("input",()=>saveAdminFormDraft(adminEditForm,adminEditForm.elements.id?.value||""));
+adminEditForm?.addEventListener("change",()=>saveAdminFormDraft(adminEditForm,adminEditForm.elements.id?.value||""));
+
+document.querySelector("#adminBatchFiles")?.addEventListener("change",event=>{
+  addAdminBatchFiles(event.target.files);
+  event.target.value="";
+});
+document.querySelector("#adminBatchUpload")?.addEventListener("click",()=>void processAdminBatchUpload());
+document.querySelector("#adminBatchQueue")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-batch-remove]");if(!button)return;
+  adminBatchUploadQueue=adminBatchUploadQueue.filter(item=>item.id!==button.dataset.batchRemove);
+  renderAdminBatchQueue();
+});
+document.querySelector("#adminBatchDropzone")?.addEventListener("dragover",event=>{
+  event.preventDefault();event.currentTarget.classList.add("is-dragover");
+});
+document.querySelector("#adminBatchDropzone")?.addEventListener("dragleave",event=>{
+  event.currentTarget.classList.remove("is-dragover");
+});
+document.querySelector("#adminBatchDropzone")?.addEventListener("drop",event=>{
+  event.preventDefault();event.currentTarget.classList.remove("is-dragover");
+  addAdminBatchFiles(event.dataTransfer?.files||[]);
+});
+setupAdminFileDropzones();
+
 document.querySelector("#adminModerationPosts")?.addEventListener("click",event=>{
   const button=event.target.closest("[data-moderation-kind]");
   if (button) void setModerationStatus(button.dataset.moderationKind,button.dataset.moderationId,button.dataset.moderationAction);
