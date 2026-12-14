@@ -9091,3 +9091,248 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
 .registration-google-btn {
   margin-top: 0;
 }
+
+/* Premium catalog book cards: consistent posters, refined metadata, and grounded badges. */
+.catalog-results #bookGrid {
+  align-items: stretch;
+  gap: 22px 18px;
+}
+.catalog-results #bookGrid > .book-card {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 7px;
+  border: 1px solid rgba(190, 166, 130, .17);
+  border-radius: 13px;
+  background: linear-gradient(155deg, rgba(34, 31, 33, .96), rgba(18, 20, 24, .98));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .22);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.catalog-results #bookGrid > .book-card:hover,
+.catalog-results #bookGrid > .book-card:focus-within {
+  transform: translateY(-3px);
+  border-color: rgba(198, 243, 106, .42);
+  background: linear-gradient(155deg, rgba(40, 37, 38, .98), rgba(20, 22, 26, .99));
+  box-shadow: 0 15px 30px rgba(0, 0, 0, .34), 0 0 0 1px rgba(198, 243, 106, .06);
+}
+.catalog-results #bookGrid > .book-card .cover,
+.catalog-results #bookGrid > .book-card .cover:has(.book-poster) {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 2 / 3;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 8px;
+  background: #101216;
+  box-shadow: 0 8px 19px rgba(0, 0, 0, .34);
+  transform: none;
+}
+.catalog-results #bookGrid > .book-card:hover .cover {
+  transform: none;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, .4);
+}
+.catalog-results #bookGrid > .book-card .cover .book-poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  padding: 0;
+  margin: 0;
+  border-radius: 7px;
+  background: #101216;
+  box-shadow: none;
+}
+.catalog-results #bookGrid > .book-card .cover:has(.book-poster)::before,
+.catalog-results #bookGrid > .book-card .cover:has(.book-poster)::after {
+  display: none;
+}
+.catalog-results #bookGrid > .book-card .cover:not(:has(.book-poster)) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.catalog-results #bookGrid .cover .cover-title {
+  font-size: clamp(16px, 1.6vw, 23px);
+  line-height: 1.22;
+}
+.catalog-results #bookGrid .book-card-badges {
+  position: absolute;
+  z-index: 3;
+  top: 9px;
+  left: 9px;
+  right: 9px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+.catalog-results #bookGrid .book-card-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 21px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border: 1px solid rgba(230, 210, 164, .42);
+  border-radius: 5px;
+  background: rgba(18, 19, 21, .88);
+  color: #e5d0a3;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .15px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .24);
+  backdrop-filter: blur(7px);
+}
+.catalog-results #bookGrid .book-card-badge-new {
+  border-color: rgba(198, 243, 106, .5);
+  background: rgba(34, 47, 25, .91);
+  color: #d7f69c;
+}
+.catalog-results #bookGrid .book-card-badge-rated {
+  border-color: rgba(230, 190, 103, .48);
+  color: #f0d18e;
+}
+.catalog-results #bookGrid > .book-card .book-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  padding: 12px 2px 5px;
+}
+.catalog-results #bookGrid > .book-card .book-info h3 {
+  display: -webkit-box;
+  min-height: 2.7em;
+  max-height: 2.7em;
+  overflow: hidden;
+  margin: 0 0 5px;
+  color: #f2ece4;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -.12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.catalog-results #bookGrid > .book-card .book-author-filter {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: #aaa4a7;
+  font-size: 10px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catalog-results #bookGrid > .book-card .book-author-filter:hover {
+  color: #e4d1a9;
+}
+.catalog-results #bookGrid > .book-card .book-card-rating {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 18px;
+  margin-top: 7px;
+  color: #efd18b;
+  font-size: 10px;
+  line-height: 1.3;
+}
+.catalog-results #bookGrid .book-card-rating-stars {
+  color: #e9bf69;
+  font-size: 11px;
+  letter-spacing: .5px;
+  white-space: nowrap;
+}
+.catalog-results #bookGrid .book-card-rating b {
+  color: #f0d79d;
+  font-size: 10px;
+  font-weight: 700;
+}
+.catalog-results #bookGrid .book-card-rating-count {
+  color: #8f9098;
+  font-size: 9px;
+}
+.catalog-results #bookGrid > .book-card .book-tags {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 10px;
+  color: #9a9ba3;
+  font-size: 9px;
+}
+.catalog-results #bookGrid > .book-card .book-genre-filter {
+  max-width: 100%;
+  padding: 4px 7px;
+  border: 1px solid rgba(198, 243, 106, .2);
+  border-radius: 5px;
+  background: rgba(198, 243, 106, .055);
+  color: #cce99a;
+  font-size: 9px;
+  line-height: 1.35;
+}
+.catalog-results #bookGrid > .book-card .book-series-badge {
+  padding: 4px 7px;
+  border-radius: 5px;
+  font-size: 9px;
+  line-height: 1.35;
+}
+@media (max-width: 600px) {
+  .catalog-results #bookGrid {
+    gap: 15px 11px;
+  }
+  .catalog-results #bookGrid > .book-card {
+    padding: 7px 7px 5px;
+    border-radius: 10px;
+  }
+  .catalog-results #bookGrid > .book-card .cover,
+  .catalog-results #bookGrid > .book-card .cover:has(.book-poster) {
+    border-radius: 6px;
+  }
+  .catalog-results #bookGrid .book-card-badges {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+  .catalog-results #bookGrid .book-card-badge {
+    min-height: 18px;
+    padding: 3px 5px;
+    font-size: 7px;
+  }
+  .catalog-results #bookGrid > .book-card .book-info {
+    padding: 9px 1px 3px;
+  }
+  .catalog-results #bookGrid > .book-card .book-info h3 {
+    font-size: 11px;
+    min-height: 2.7em;
+    max-height: 2.7em;
+  }
+  .catalog-results #bookGrid > .book-card .book-author-filter {
+    font-size: 9px;
+  }
+  .catalog-results #bookGrid > .book-card .book-tags {
+    gap: 4px;
+    padding-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-results #bookGrid > .book-card {
+    transition: none;
+  }
+}
