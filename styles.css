@@ -8895,3 +8895,20 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
 .admin-file-dropzone input[type=file]{cursor:pointer}
 @media(max-width:900px){.admin-dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard-bottom{grid-template-columns:1fr}}
 @media(max-width:600px){.admin-dashboard-heading{flex-direction:column}.admin-dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.admin-dashboard-metrics article{padding:11px}.admin-dashboard-metrics b{font-size:21px}.admin-book-row{grid-template-columns:20px 40px minmax(0,1fr)}.admin-book-row .admin-actions{grid-column:3}.admin-book-inline-fields input{width:calc(50% - 4px)}.admin-batch-row{grid-template-columns:1fr 1fr}.admin-batch-row small{grid-column:1/-1}.admin-batch-actions{align-items:flex-start;flex-direction:column}}
+
+
+/* Admin upload feedback, duplicate warnings and drag/drop details. */
+.admin-draft-status{margin:0 0 10px;color:#a8b38f;font-size:10px;line-height:1.6}
+.admin-upload-progress-wrap{display:grid;gap:6px;margin:10px 0 16px;padding:10px 12px;border:1px solid rgba(161,141,101,.22);border-radius:8px;background:#111318}
+.admin-upload-progress-copy{display:flex;justify-content:space-between;gap:10px;color:#c6c4bd;font-size:10px}
+.admin-upload-progress-copy span{color:#b7c78f;font-variant-numeric:tabular-nums}
+.admin-upload-progress-wrap progress{display:block;width:100%;height:8px;overflow:hidden;border:0;border-radius:20px;background:#282d35;accent-color:var(--lime)}
+.admin-upload-progress-wrap progress::-webkit-progress-bar{border-radius:20px;background:#282d35}
+.admin-upload-progress-wrap progress::-webkit-progress-value{border-radius:20px;background:var(--lime)}
+.admin-upload-progress-wrap progress::-moz-progress-bar{border-radius:20px;background:var(--lime)}
+.admin-duplicate-warning,.admin-batch-duplicate-warning{margin:6px 0;padding:8px 10px;border:1px solid rgba(208,165,93,.45);border-radius:7px;background:rgba(87,62,29,.18);color:#e0bd80;font-size:10px;line-height:1.6}
+.admin-duplicate-warning:not(.hidden){display:block}
+.admin-batch-duplicate-warning{grid-column:1/-1;margin:0}
+.admin-batch-row{grid-template-columns:minmax(120px,1.1fr) repeat(3,minmax(100px,1fr)) auto}
+.admin-batch-publish{display:flex;align-items:center;gap:8px;margin:10px 0 4px;color:#c2c2ca;font-size:10px}
+.admin-batch-publish input{accent-color:var(--lime)}
