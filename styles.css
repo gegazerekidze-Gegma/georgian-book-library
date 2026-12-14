@@ -8964,3 +8964,21 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
     grid-template-columns: 1fr;
   }
 }
+
+/* Center the global-search magnifier optically inside its field. */
+.admin-global-search {
+  align-items: center;
+}
+.admin-global-search > span {
+  display: inline-flex;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  position: relative;
+  top: 2px;
+  transform: translateY(1px);
+  font-size: 23px;
+}
