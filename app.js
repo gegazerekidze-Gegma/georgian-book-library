@@ -2905,26 +2905,6 @@ async function saveMaintenanceMessage() {
   }
 }
 
-async function loadBooks() {
-  if (!db) return;
-  if (loadingBooks) return;
-  loadingBooks = true;
-  let includePageCount = true;
-  let includeOnlineReading = true;
-  let includeBookMetadata = true;
-  let includeBookSeries = true;
-  let includeDownloadPdf = true;
-  const fetchBookRows = () => {
-    const columns = [
-      "id,title,author,description,genre,year",
-      includePageCount ? "page_count" : null,
-      includeBookMetadata ? "publisher,published_date,isbn,language,metadata_source,metadata_source_url,cover_url" : null,
-      includeBookSeries ? "series_name,series_number" : null,
-      "cover_path,file_path,file_format",
-      includeDownloadPdf ? "download_file_path" : null,
-      includeOnlineReading ? "online_reading_enabled" : null,
-      "download_enabled,is_published,created_at,deleted_at,deleted_was_published"
-    ].filter(Boolean).join(",");
 async function saveAdminBookInline(id,button) {
   if (!isAdmin || !db) return;
   const row = button.closest("[data-admin-book-row]");
@@ -3339,6 +3319,26 @@ function setupAdminFileDropzones() {
   });
 }
 
+async function loadBooks() {
+  if (!db) return;
+  if (loadingBooks) return;
+  loadingBooks = true;
+  let includePageCount = true;
+  let includeOnlineReading = true;
+  let includeBookMetadata = true;
+  let includeBookSeries = true;
+  let includeDownloadPdf = true;
+  const fetchBookRows = () => {
+    const columns = [
+      "id,title,author,description,genre,year",
+      includePageCount ? "page_count" : null,
+      includeBookMetadata ? "publisher,published_date,isbn,language,metadata_source,metadata_source_url,cover_url" : null,
+      includeBookSeries ? "series_name,series_number" : null,
+      "cover_path,file_path,file_format",
+      includeDownloadPdf ? "download_file_path" : null,
+      includeOnlineReading ? "online_reading_enabled" : null,
+      "download_enabled,is_published,created_at,deleted_at,deleted_was_published"
+    ].filter(Boolean).join(",");
     return db.from("books").select(columns).is("deleted_at",null).order("created_at", {ascending:false});
   };
   let {data, error} = await fetchBookRows();
