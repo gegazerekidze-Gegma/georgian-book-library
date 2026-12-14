@@ -9028,3 +9028,66 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
   min-width: 0;
   margin: 0;
 }
+
+/* Google sign-in buttons for customer authentication. */
+.google-auth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid #d5d8de;
+  border-radius: 7px;
+  background: #fff;
+  color: #202124;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background .18s ease, box-shadow .18s ease;
+}
+.google-auth-btn:hover {
+  background: #f7f8fa;
+  box-shadow: 0 2px 7px rgba(0,0,0,.17);
+}
+.google-auth-btn:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+.google-auth-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: conic-gradient(from -45deg, #4285f4 0 25%, #34a853 25% 50%, #fbbc05 50% 75%, #ea4335 75% 100%);
+  color: #fff;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 0 2px rgba(0,0,0,.35);
+}
+.account-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.account-auth-divider::before,
+.account-auth-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.account-auth-divider + .google-auth-btn {
+  margin-top: 0;
+}
+.registration-google-btn {
+  margin-top: 0;
+}
