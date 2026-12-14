@@ -4518,6 +4518,39 @@ async function submitUserLogin(event) {
   }
 }
 
+async function submitUserGoogleLogin() {
+  const button = document.querySelector("#userGoogleLoginButton");
+  const notice = document.querySelector("#accountNotice");
+  if (!configured || !db) {
+    setNotice(notice, "Google-ით შესვლა ამჟამად მიუწვდომელია.", true);
+    return;
+  }
+  if (!button || button.disabled) return;
+
+  const originalContent = button.innerHTML;
+  button.disabled = true;
+  button.innerHTML = '<span class="google-auth-icon" aria-hidden="true">G</span><span>Google-ზე გადასვლა...</span>';
+  notice?.classList.add("hidden");
+
+  try {
+    const {error} = await db.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin + "/",
+        queryParams: {prompt: "select_account"}
+      }
+    });
+    if (error) throw error;
+  } catch (error) {
+    setNotice(notice, error?.message || "Google-ით შესვლა ვერ მოხერხდა. სცადე თავიდან.", true);
+  } finally {
+    if (button.isConnected) {
+      button.disabled = false;
+      button.innerHTML = originalContent;
+    }
+  }
+}
+
 function openUserRegistrationDialog() {
   if (!registrationEnabled) {
     setNotice(document.querySelector("#accountNotice"), "ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია.", true);
@@ -9330,6 +9363,7 @@ document.querySelector("#adminBackToSite").addEventListener("click", () => {
   window.location.assign("/");
 });
 document.querySelector("#userLoginForm").addEventListener("submit", submitUserLogin);
+document.querySelector("#userGoogleLoginButton")?.addEventListener("click", submitUserGoogleLogin);
 document.querySelector("#userRegisterButton").addEventListener("click", openUserRegistrationDialog);
 document.querySelector("#userLogoutSidebar").addEventListener("click", logoutUser);
 document.querySelector("#accountProfileForm").addEventListener("submit", saveAccountProfile);
