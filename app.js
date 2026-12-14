@@ -236,9 +236,7 @@ function renderBookCardBadges(book) {
   const badges = [];
   const createdAt = Date.parse(book.createdAt || "");
   const ageMs = Date.now() - createdAt;
-  if (Number.isFinite(createdAt) && ageMs >= 0 && ageMs <= 30 * 86400000) {
-    badges.push('<span class="book-card-badge book-card-badge-new">ახალი</span>');
-  }
+  // The "ახალი" badge has been removed from catalog cards.
 
   const rating = bookRatingSummaries.get(String(book.id));
   const averageRating = Number(rating?.averageRating) || 0;
