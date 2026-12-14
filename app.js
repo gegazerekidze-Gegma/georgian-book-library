@@ -3178,6 +3178,7 @@ function restoreAdminFormDraft(form,recordId="") {
       if(field.type==="checkbox")field.checked=Boolean(value);
       else if(field.type!=="file")field.value=value??"";
     });
+    markAdminFormDirty(form,recordId);
     const status=document.querySelector("#adminDraftStatus");
     if(status)status.textContent="აღდგენილია შენახული მონახაზი · "+(draft.savedAt?new Date(draft.savedAt).toLocaleString("ka-GE"):"");
     return true;
@@ -7618,6 +7619,7 @@ async function useBookMetadata(index) {
     if (item.coverUrl) { preview.src = item.coverUrl; previewWrap.classList.remove("hidden"); }
     else { preview.removeAttribute("src"); previewWrap.classList.add("hidden"); }
   }
+  checkAdminBookDuplicate(form);
   if (item.description) {
     form.elements.description.value = item.description;
     await translateBookDescription(true);
@@ -8458,6 +8460,7 @@ async function editBook(id) {
   form.elements.coverUrl.value = book.metadataCoverUrl || "";
   form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
   restoreAdminFormDraft(form,id);
+  checkAdminBookDuplicate(form,id);
 
   const coverPreview = document.querySelector("#editCoverPreview");
   const coverCurrent = document.querySelector("#editCoverCurrent");
@@ -9548,6 +9551,19 @@ document.querySelector("#adminBatchFiles")?.addEventListener("change",event=>{
   event.target.value="";
 });
 document.querySelector("#adminBatchUpload")?.addEventListener("click",()=>void processAdminBatchUpload());
+document.querySelector("#adminBatchQueue")?.addEventListener("input",event=>{
+  const row=event.target.closest(".admin-batch-row");if(!row)return;
+  const item=adminBatchUploadQueue.find(entry=>entry.id===row.dataset.batchId);if(!item)return;
+  const field=event.target.dataset.batchField;if(!field)return;
+  item[field]=String(event.target.value||"");
+  const duplicates=findAdminBookDuplicates({title:item.title,author:item.author});
+  const warning=row.querySelector(".admin-batch-duplicate-warning");
+  const message=duplicates.length?"მსგავსი წიგნი უკვე არის: "+duplicates.slice(0,2).map(book=>book.title).join(", "):"";
+  if(warning){warning.textContent=message;warning.classList.toggle("hidden",!message);}
+  else if(message){
+    const p=document.createElement("p");p.className="admin-batch-duplicate-warning";p.textContent=message;row.append(p);
+  }
+});
 document.querySelector("#adminBatchQueue")?.addEventListener("click",event=>{
   const button=event.target.closest("[data-batch-remove]");if(!button)return;
   adminBatchUploadQueue=adminBatchUploadQueue.filter(item=>item.id!==button.dataset.batchRemove);
