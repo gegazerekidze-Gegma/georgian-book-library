@@ -625,7 +625,17 @@
         <div><b>ადმინისტრატორის სესია</b><p class="muted" id="adminSignedInAs"></p></div>
         <button class="secondary-btn" id="adminLogout" type="button">გასვლა</button>
       </div>
+      <div class="admin-global-tools">
+        <label class="admin-global-search">
+          <span>⌕</span>
+          <input id="adminGlobalSearch" type="search" autocomplete="off" placeholder="საერთო ძებნა: წიგნი, ავტორი, მომხმარებელი...">
+        </label>
+        <span id="adminGlobalSearchHint" class="muted">სწრაფი ძებნა მთელ მართვის პანელში</span>
+      </div>
       <div class="admin-tabs">
+        <button type="button" class="admin-tab" data-tab="dashboard">მთავარი დაფა</button>
+        <button type="button" class="admin-tab" data-tab="inbox">შეტყობინებების ცენტრი <span id="adminUnifiedInboxBadge" class="admin-tab-badge hidden">0</span></button>
+
         <button type="button" class="admin-tab active" data-tab="manage">წიგნების მართვა</button>
         <button type="button" class="admin-tab" data-tab="catalog">კატალოგის კონტროლი</button>
         <button type="button" class="admin-tab" data-tab="add">ახალი წიგნი</button>
@@ -639,8 +649,55 @@
         <button type="button" class="admin-tab" data-tab="physical">ფიზიკური წიგნის დამატება</button>
         <button type="button" class="admin-tab" data-tab="settings">პარამეტრები</button>
       </div>
+      <section id="adminDashboard" class="admin-pane hidden">
+        <div class="admin-dashboard-heading">
+          <div><div class="eyebrow">GegaEbooks · მართვის ცენტრი</div><h2>მოგესალმები, ადმინისტრატორო</h2><p class="muted">ბიბლიოთეკის მთავარი მაჩვენებლები და საჭირო მოქმედებები ერთ სივრცეში.</p></div>
+          <button id="adminDashboardRefresh" class="secondary-btn" type="button">განახლება ↻</button>
+        </div>
+        <div id="adminDashboardNotice" class="notice hidden" role="status"></div>
+        <div id="adminDashboardMetrics" class="admin-dashboard-metrics">
+          <article><span>სულ წიგნი</span><b id="dashboardBooksTotal">—</b><small id="dashboardBooksPublished">გამოქვეყნებული: —</small></article>
+          <article><span>დრაფტები</span><b id="dashboardBooksDrafts">—</b><small id="dashboardBooksTrash">კალათაში: —</small></article>
+          <article><span>მომხმარებლები</span><b id="dashboardUsersTotal">—</b><small id="dashboardUsersNew">ახალი 7 დღეში: —</small></article>
+          <article><span>აქტიური მკითხველები</span><b id="dashboardUsersActive">—</b><small>ბოლო 7 დღე</small></article>
+          <article><span>მოთხოვნები</span><b id="dashboardRequests">—</b><small id="dashboardReports">შეტყობინებები: —</small></article>
+          <article><span>მოდერაცია</span><b id="dashboardModeration">—</b><small>დამალული პოსტები და კომენტარები</small></article>
+          <article><span>დაგეგმილი წიგნები</span><b id="dashboardScheduled">—</b><small>გამოქვეყნების მოლოდინში</small></article>
+          <article><span>ბიბლიოთეკის აქტივობა</span><b id="dashboardActivity">—</b><small id="dashboardActivityDetails">ნახვები · კითხვა · ჩამოტვირთვები</small></article>
+        </div>
+        <div class="admin-dashboard-quick-actions">
+          <button class="primary-btn" type="button" data-admin-quick-tab="add">+ ახალი წიგნი</button>
+          <button class="secondary-btn" type="button" data-admin-quick-tab="users">მომხმარებლები</button>
+          <button class="secondary-btn" type="button" data-admin-quick-tab="inbox">შეტყობინებები</button>
+          <button class="secondary-btn" type="button" data-admin-quick-tab="trash">წაშლილი წიგნები</button>
+          <button class="secondary-btn" type="button" data-admin-quick-tab="audit">ცვლილებების ისტორია</button>
+        </div>
+        <div class="admin-dashboard-bottom">
+          <section><div class="admin-stats-section-heading"><h3>ბოლო მოქმედებები</h3><button class="secondary-btn" type="button" data-admin-quick-tab="audit">ყველას ნახვა ↗</button></div><div id="adminDashboardRecentActivity" class="admin-audit-list"></div></section>
+          <section><div class="admin-stats-section-heading"><h3>სწრაფი ყურადღება</h3></div><div id="adminDashboardAlerts" class="admin-dashboard-alerts"></div></section>
+        </div>
+      </section>
       <section id="adminManage" class="admin-pane">
         <div id="adminBookListArea" class="admin-book-list-area">
+          <div class="admin-book-operations">
+            <label>სტატუსი<select id="adminBookStatusFilter"><option value="all">ყველა წიგნი</option><option value="published">გამოქვეყნებული</option><option value="draft">დრაფტი</option><option value="no-cover">პოსტერის გარეშე</option><option value="incomplete">არასრული მონაცემები</option></select></label>
+            <label>გვერდზე<select id="adminBookPageSize"><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
+            <button id="adminBookSaveFilter" class="secondary-btn" type="button">ფილტრის შენახვა</button>
+            <button id="adminBookRestoreFilter" class="secondary-btn" type="button">შენახული ფილტრი</button>
+            <button class="secondary-btn" type="button" data-admin-quick-tab="trash">კალათა</button>
+          </div>
+          <div class="admin-bulk-toolbar">
+            <label class="admin-select-all"><input id="adminBooksSelectAll" type="checkbox"> ყველა ამ გვერდზე</label>
+            <span id="adminBooksSelectedCount" class="muted">მონიშნულია: 0</span>
+            <select id="adminBooksBulkAction" aria-label="მასობრივი მოქმედება">
+              <option value="">მასობრივი მოქმედება...</option>
+              <option value="publish">გამოქვეყნება</option><option value="draft">დრაფტად გადატანა</option>
+              <option value="download-on">ჩამოტვირთვის ჩართვა</option><option value="download-off">ჩამოტვირთვის გამორთვა</option>
+              <option value="trash">კალათაში გადატანა</option>
+            </select>
+            <button id="adminBooksBulkApply" class="secondary-btn" type="button">შესრულება</button>
+          </div>
+          <p id="adminBookFilterNotice" class="admin-inline-status" aria-live="polite"></p>
           <div class="admin-book-search">
             <div class="admin-book-search-copy">
               <label for="adminBookSearch">წიგნის ძებნა</label>
@@ -747,18 +804,18 @@
               </div>
             </div>
 
-            <label>ახალი ყდის სურათი <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small>
+            <label class="admin-file-dropzone" data-dropzone>ახალი ყდის სურათი <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small>
               <input name="cover" type="file" accept="image/*">
             </label>
             <p id="editCurrentCoverFile" class="admin-upload-file-status" data-state="empty" role="status" aria-live="polite">ახალი ყდის სურათი არ არის არჩეული.</p>
             <label>პოსტერის ლინკი <small>(არასავალდებულო — ჩასვი სურათის პირდაპირი ბმული)</small>
               <input name="coverUrl" type="url" inputmode="url" autocomplete="url" maxlength="2000" placeholder="https://example.com/poster.jpg">
             </label>
-            <label>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
+            <label class="admin-file-dropzone" data-dropzone>ახალი წიგნის ფაილი <small>(არასავალდებულო — PDF ან EPUB; ძველი ფაილი შეიცვლება)</small>
               <input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip">
             </label>
             <p id="editCurrentFile" class="admin-upload-file-status" data-state="empty" role="status" aria-live="polite">მიმდინარე წიგნის ფაილი ჯერ არ არის მიბმული.</p>
-            <label>ახალი ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ცალკე PDF, რომელსაც მოთხოვნის დამტკიცების შემდეგ მიიღებს მომხმარებელი)</small>
+            <label class="admin-file-dropzone" data-dropzone>ახალი ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ცალკე PDF, რომელსაც მოთხოვნის დამტკიცების შემდეგ მიიღებს მომხმარებელი)</small>
               <input name="downloadPdfFile" type="file" accept=".pdf,application/pdf">
             </label>
             <p id="editCurrentDownloadPdf" class="admin-upload-file-status" data-state="empty" role="status" aria-live="polite">ჩამოსატვირთი PDF ჯერ არ არის მიბმული.</p>
@@ -786,7 +843,25 @@
           <button class="secondary-btn" id="adminUsersRefresh" type="button">განახლება ↻</button>
         </div>
         <div id="adminUsersNotice" class="notice hidden" role="status"></div>
+        <div class="admin-users-filters"><input id="adminUserSearch" type="search" placeholder="მოძებნე ელფოსტით..."><select id="adminUserSort"><option value="newest">ახლად რეგისტრირებული</option><option value="oldest">ძველი ანგარიშები</option><option value="active">ბოლოს აქტიური</option></select><label>გვერდზე <select id="adminUserPageSize"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div>
         <div id="adminUserList" class="admin-user-list"></div>
+        <nav id="adminUserPagination" class="catalog-pagination admin-book-pagination hidden" aria-label="მომხმარებლების გვერდები"></nav>
+      </section>
+      <section id="adminInbox" class="admin-pane hidden">
+        <div class="admin-dashboard-heading"><div><div class="eyebrow">შემოსული ამბები</div><h2>ერთიანი შეტყობინებების ცენტრი</h2><p class="muted">წიგნის პრობლემები, ჩამოტვირთვის მოთხოვნები და საზოგადოების მოდერაციის რიგი.</p></div><button id="adminInboxRefresh" class="secondary-btn" type="button">განახლება ↻</button></div>
+        <div id="adminUnifiedInboxNotice" class="notice hidden" role="status"></div>
+        <div class="admin-inbox-filters"><button class="active" type="button" data-admin-inbox-filter="all">ყველა</button><button type="button" data-admin-inbox-filter="reports">წიგნის შეტყობინებები</button><button type="button" data-admin-inbox-filter="downloads">PDF მოთხოვნები</button><button type="button" data-admin-inbox-filter="moderation">მოდერაცია</button></div>
+        <div id="adminUnifiedInboxList" class="admin-unified-inbox-list"></div>
+      </section>
+      <section id="adminTrash" class="admin-pane hidden">
+        <div class="admin-dashboard-heading"><div><div class="eyebrow">უსაფრთხო წაშლა</div><h2>წაშლილი წიგნების კალათა</h2><p class="muted">წიგნები კალათაში 30 დღე დარჩება. შეგიძლია აღადგინო ან სამუდამოდ წაშალო.</p></div><button id="adminTrashRefresh" class="secondary-btn" type="button">განახლება ↻</button></div>
+        <div id="adminTrashNotice" class="notice hidden" role="status"></div>
+        <div id="adminTrashList" class="admin-trash-list"></div>
+      </section>
+      <section id="adminAudit" class="admin-pane hidden">
+        <div class="admin-dashboard-heading"><div><div class="eyebrow">გამჭვირვალობა</div><h2>ცვლილებების ისტორია</h2><p class="muted">ადმინისტრატორის მიერ წიგნებსა და მართვის მონაცემებში შესრულებული მოქმედებები.</p></div><button id="adminAuditRefresh" class="secondary-btn" type="button">განახლება ↻</button></div>
+        <div id="adminAuditNotice" class="notice hidden" role="status"></div>
+        <div id="adminAuditList" class="admin-audit-list"></div>
       </section>
       <section id="adminStats" class="admin-pane hidden">
         <div class="admin-stats-toolbar">
@@ -938,12 +1013,12 @@
             <label>მოკლე აღწერა<textarea name="description" rows="4" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
             <button id="translateBookDescription" class="secondary-btn" type="button">აღწერის ქართულად თარგმნა</button>
           </div>
-          <label>წიგნის ფაილი <small>(PDF ან EPUB — ონლაინ წასაკითხად)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
+          <label class="admin-file-dropzone" data-dropzone>წიგნის ფაილი <small>(PDF ან EPUB — ონლაინ წასაკითხად)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
           <p id="addBookMainFileStatus" class="admin-upload-file-status" data-add-upload-status="file" data-state="empty" role="status" aria-live="polite">ფაილი ჯერ არჩეული არ არის.</p>
-          <label>ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ამ ფაილს ჩამოტვირთავს მომხმარებელი, როცა მის მოთხოვნას დაამტკიცებ)</small><input name="downloadPdfFile" type="file" accept=".pdf,application/pdf"></label>
+          <label class="admin-file-dropzone" data-dropzone>ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ამ ფაილს ჩამოტვირთავს მომხმარებელი, როცა მის მოთხოვნას დაამტკიცებ)</small><input name="downloadPdfFile" type="file" accept=".pdf,application/pdf"></label>
           <p id="addBookDownloadPdfStatus" class="admin-upload-file-status" data-add-upload-status="downloadPdfFile" data-state="empty" role="status" aria-live="polite">ცალკე ჩამოსატვირთი PDF ჯერ არ არის არჩეული.</p>
           <p id="addDownloadPdfHelp" class="muted hidden"></p>
-          <label>ყდის სურათის ატვირთვა <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small><input name="cover" type="file" accept="image/*"></label>
+          <label class="admin-file-dropzone" data-dropzone>ყდის სურათის ატვირთვა <small>(არასავალდებულო — ატვირთული სურათი ლინკზე უპირატესობას მიიღებს)</small><input name="cover" type="file" accept="image/*"></label>
           <p id="addBookCoverStatus" class="admin-upload-file-status" data-add-upload-status="cover" data-state="empty" role="status" aria-live="polite">ყდის სურათი ჯერ არჩეული არ არის.</p>
           <label>პოსტერის ლინკი <small>(არასავალდებულო — ჩასვი სურათის პირდაპირი ბმული)</small>
             <input name="coverUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/poster.jpg">
@@ -1339,6 +1414,13 @@
             <p class="muted">შეტყობინება გამოჩნდება ყველა ვიზიტორს Maintenance Mode-ის ჩართვისას.</p>
             <button id="maintenanceMessageSave" class="secondary-btn" type="button">შეტყობინების შენახვა</button>
           </div>
+        </section>
+        <section class="admin-batch-upload">
+          <div class="admin-stats-section-heading"><h3>რამდენიმე წიგნის ერთდროული ატვირთვა</h3><span>აირჩიე PDF/EPUB ფაილები, თითოეულს მიუთითე ავტორი და ატვირთე რიგითობით.</span></div>
+          <label class="admin-batch-dropzone" id="adminBatchDropzone">ფაილები აქ ჩააგდე ან დააჭირე ასარჩევად<input id="adminBatchFiles" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple></label>
+          <div id="adminBatchQueue" class="admin-batch-queue"></div>
+          <div class="admin-batch-actions"><span id="adminBatchProgress" class="muted" aria-live="polite">რიგი ცარიელია.</span><button id="adminBatchUpload" class="primary-btn" type="button" disabled>ყველას ატვირთვა</button></div>
+          <div id="adminBatchNotice" class="notice hidden" role="status"></div>
         </section>
       </section>
       <div id="uploadNotice" class="notice hidden" role="status"></div>
