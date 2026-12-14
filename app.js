@@ -3242,11 +3242,16 @@ function checkAdminBookDuplicate(form,excludeId="") {
 function renderAdminBatchQueue() {
   const host=document.querySelector("#adminBatchQueue"),button=document.querySelector("#adminBatchUpload");
   if(!host)return;
-  host.innerHTML=adminBatchUploadQueue.map((item,index)=>'<div class="admin-batch-row" data-batch-id="'+item.id+'"><small>'+escapeHtml(item.file.name)+' · '+formatAdminUploadFileSize(item.file.size)+
-    '<br><span>'+escapeHtml(item.status||"მზადაა")+'</span></small><input data-batch-field="title" value="'+escapeHtml(item.title)+'" placeholder="სათაური" maxlength="240">'+
-    '<input data-batch-field="author" value="'+escapeHtml(item.author||"")+'" placeholder="ავტორი" maxlength="180">'+
-    '<input data-batch-field="genre" value="'+escapeHtml(item.genre||"სხვა")+'" placeholder="ჟანრი" maxlength="100">'+
-    '<button class="secondary-btn" type="button" data-batch-remove="'+item.id+'">ამოღება</button></div>').join("");
+  host.innerHTML=adminBatchUploadQueue.map((item,index)=>{
+    const duplicate=findAdminBookDuplicates({title:item.title,author:item.author}, "");
+    const duplicateText=duplicate.length?"მსგავსი წიგნი უკვე არის: "+duplicate.slice(0,2).map(book=>book.title).join(", "):"";
+    return '<div class="admin-batch-row" data-batch-id="'+item.id+'"><small>'+escapeHtml(item.file.name)+' · '+formatAdminUploadFileSize(item.file.size)+
+      '<br><span>'+escapeHtml(item.status||"მზადაა")+'</span></small><input data-batch-field="title" value="'+escapeHtml(item.title)+'" placeholder="სათაური" maxlength="240">'+
+      '<input data-batch-field="author" value="'+escapeHtml(item.author||"")+'" placeholder="ავტორი" maxlength="180">'+
+      '<input data-batch-field="genre" value="'+escapeHtml(item.genre||"სხვა")+'" placeholder="ჟანრი" maxlength="100">'+
+      '<button class="secondary-btn" type="button" data-batch-remove="'+item.id+'">ამოღება</button>'+
+      (duplicateText?'<p class="admin-batch-duplicate-warning">'+escapeHtml(duplicateText)+'</p>':'')+'</div>';
+  }).join("");
   if(button)button.disabled=!adminBatchUploadQueue.length||adminBatchUploadQueue.some(item=>item.status==="uploading");
 }
 function addAdminBatchFiles(files) {
@@ -3259,6 +3264,8 @@ function addAdminBatchFiles(files) {
   renderAdminBatchQueue();
   const progress=document.querySelector("#adminBatchProgress");
   if(progress)progress.textContent=adminBatchUploadQueue.length+" ფაილი მზადაა.";
+  const bar=document.querySelector("#adminBatchProgressBar"),value=document.querySelector("#adminBatchProgressValue"),label=document.querySelector("#adminBatchProgressLabel");
+  if(bar)bar.value=0;if(value)value.textContent="0%";if(label)label.textContent="დასრულებული ფაილები";
 }
 async function processAdminBatchUpload() {
   if(!isAdmin||!adminUser||!db)return;
@@ -3271,6 +3278,8 @@ async function processAdminBatchUpload() {
   });
   const invalid=adminBatchUploadQueue.find(item=>!item.title||!item.author||item.file.size>50*1024*1024);
   if(invalid){setNotice(document.querySelector("#adminBatchNotice"),!invalid.title||!invalid.author?"შეავსე თითოეული წიგნის სათაური და ავტორი.":"ფაილი 50 MB-ზე დიდი არ უნდა იყოს: "+invalid.file.name,true);return;}
+  const duplicateItems=adminBatchUploadQueue.filter(item=>findAdminBookDuplicates({title:item.title,author:item.author}).length);
+  if(duplicateItems.length&&!window.confirm("ამ სიაში "+duplicateItems.length+" წიგნის მსგავსი ჩანაწერი უკვე არსებობს. მაინც ატვირთო?"))return;
   const button=document.querySelector("#adminBatchUpload"),notice=document.querySelector("#adminBatchNotice"),progress=document.querySelector("#adminBatchProgress");
   button.disabled=true;notice.classList.add("hidden");
   const total=adminBatchUploadQueue.length,completed=[];
@@ -3301,10 +3310,15 @@ async function processAdminBatchUpload() {
       item.status="შეცდომა: "+(error.message||"უცნობი შეცდომა");failed++;
     }
     renderAdminBatchQueue();
+    const percent=Math.round((index+1)/Math.max(1,total)*100);
+    const bar=document.querySelector("#adminBatchProgressBar"),value=document.querySelector("#adminBatchProgressValue"),label=document.querySelector("#adminBatchProgressLabel");
+    if(bar)bar.value=percent;if(value)value.textContent=percent+"%";if(label)label.textContent="დამუშავებულია "+(index+1)+" / "+total+" ფაილი";
   }
   adminBatchUploadQueue=adminBatchUploadQueue.filter(item=>!completed.includes(item.id));
   renderAdminBatchQueue();
   if(progress)progress.textContent="დასრულდა: "+completed.length+" / "+total+" · შეცდომა: "+failed;
+  const batchBar=document.querySelector("#adminBatchProgressBar"),batchValue=document.querySelector("#adminBatchProgressValue"),batchLabel=document.querySelector("#adminBatchProgressLabel");
+  if(batchBar)batchBar.value=100;if(batchValue)batchValue.textContent="100%";if(batchLabel)batchLabel.textContent="ატვირთვის რიგი დასრულდა";
   setNotice(notice,"ატვირთულია "+completed.length+" წიგნი."+(failed?" ვერ აიტვირთა "+failed+" ფაილი; გადაამოწმე თითოეულის სტატუსი.":""),failed>0);
   if(completed.length){await loadBooks();void loadAdminDashboard();}
   button.disabled=!adminBatchUploadQueue.length;
