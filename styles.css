@@ -8982,3 +8982,28 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
   transform: translateY(1px);
   font-size: 23px;
 }
+
+/* Align the search hint text horizontally with the magnifier icon. */
+.admin-global-search {
+  min-height: 44px;
+  align-items: center;
+}
+.admin-global-search > span {
+  position: static;
+  top: auto;
+  transform: none;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.admin-global-search input {
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  line-height: 1.2;
+  align-self: center;
+}
