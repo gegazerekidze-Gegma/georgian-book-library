@@ -8915,3 +8915,52 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
 
 @media(max-width:760px){.admin-batch-row{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-batch-row small,.admin-batch-duplicate-warning{grid-column:1/-1}}
 @media(max-width:420px){.admin-batch-row{grid-template-columns:1fr}}
+
+/* Admin tabs: show every section at once without horizontal scrolling. */
+.admin-page.admin-dialog .admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  overflow: visible;
+  flex-wrap: initial;
+  scrollbar-width: none;
+  position: static;
+  top: auto;
+  padding: 12px;
+  margin: 22px 0 18px;
+  border: 1px solid rgba(161, 141, 101, .24);
+  border-radius: 10px;
+  background: rgba(17, 19, 24, .88);
+}
+.admin-page.admin-dialog .admin-tab {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  white-space: normal;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.4;
+  padding: 9px 10px;
+}
+@media (max-width: 900px) {
+  .admin-page.admin-dialog .admin-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .admin-page.admin-dialog .admin-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    padding: 9px;
+  }
+  .admin-page.admin-dialog .admin-tab {
+    min-height: 44px;
+    padding: 8px 7px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .admin-page.admin-dialog .admin-tabs {
+    grid-template-columns: 1fr;
+  }
+}
