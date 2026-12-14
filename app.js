@@ -2203,11 +2203,14 @@ function startAdminInboxRealtime() {
 
   const refreshInbox = () => {
     void refreshAdminInboxBadge();
-    const reportsPane = document.querySelector("#adminReports");
-    if (reportsPane && !reportsPane.classList.contains("hidden")) {
-      void loadAdminReports();
-      void loadAdminDownloadRequests();
+    const reportsPane=document.querySelector("#adminReports");
+    if(reportsPane&&!reportsPane.classList.contains("hidden")){
+      void loadAdminReports();void loadAdminDownloadRequests();
     }
+    const unifiedPane=document.querySelector("#adminInbox");
+    if(unifiedPane&&!unifiedPane.classList.contains("hidden"))void loadAdminUnifiedInbox();
+    const dashboardPane=document.querySelector("#adminDashboard");
+    if(dashboardPane&&!dashboardPane.classList.contains("hidden"))void loadAdminDashboard();
   };
 
   adminInboxChannel = db.channel("gega-admin-inbox")
@@ -3017,21 +3020,19 @@ async function loadAdminTrash() {
 
 async function restoreAdminTrashBook(id) {
   if (!isAdmin || !db) return;
-  const {data,error} = await db.from("books")
-    .update({deleted_at:null,is_published:db.rpc?false:false,updated_at:new Date().toISOString()})
-    .eq("id",id).not("deleted_at","is",null).select("id,deleted_was_published").maybeSingle();
-  if (error) { setNotice(document.querySelector("#adminTrashNotice"),"აღდგენა ვერ მოხერხდა: "+error.message,true); return; }
-  if (!data) { setNotice(document.querySelector("#adminTrashNotice"),"წიგნი ვერ მოიძებნა.",true); return; }
-  // Restore the original publication state in a separate, explicit update.
-  const {error:publishError} = await db.from("books")
-    .update({is_published:Boolean(data.deleted_was_published),deleted_was_published:false,updated_at:new Date().toISOString()})
-    .eq("id",id);
-  if (publishError) { setNotice(document.querySelector("#adminTrashNotice"),"წიგნი აღდგა, მაგრამ სტატუსი ვერ აღდგა: "+publishError.message,true); return; }
-  setNotice(document.querySelector("#adminTrashNotice"),"წიგნი წარმატებით აღდგა.");
+  const notice=document.querySelector("#adminTrashNotice");
+  const {data:book,error:readError}=await db.from("books")
+    .select("id,deleted_was_published").eq("id",id).not("deleted_at","is",null).maybeSingle();
+  if(readError||!book){setNotice(notice,"წიგნის აღდგენა ვერ მოხერხდა: "+(readError?.message||"ჩანაწერი ვერ მოიძებნა."),true);return;}
+  const {data,error}=await db.from("books")
+    .update({deleted_at:null,is_published:Boolean(book.deleted_was_published),deleted_was_published:false,updated_at:new Date().toISOString()})
+    .eq("id",id).not("deleted_at","is",null).select("id").maybeSingle();
+  if(error){setNotice(notice,"აღდგენა ვერ მოხერხდა: "+error.message,true);return;}
+  if(!data){setNotice(notice,"წიგნი ვერ მოიძებნა ან უკვე აღდგენილია.",true);return;}
+  setNotice(notice,"წიგნი წარმატებით აღდგა.");
   await Promise.all([loadAdminTrash(),loadBooks()]);
   void loadAdminDashboard();
 }
-
 async function permanentlyDeleteAdminTrashBook(id) {
   if (!isAdmin || !db) return;
   const {data,error:readError} = await db.from("books")
