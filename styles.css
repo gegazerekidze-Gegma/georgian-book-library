@@ -8912,3 +8912,6 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
 .admin-batch-row{grid-template-columns:minmax(120px,1.1fr) repeat(3,minmax(100px,1fr)) auto}
 .admin-batch-publish{display:flex;align-items:center;gap:8px;margin:10px 0 4px;color:#c2c2ca;font-size:10px}
 .admin-batch-publish input{accent-color:var(--lime)}
+
+@media(max-width:760px){.admin-batch-row{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-batch-row small,.admin-batch-duplicate-warning{grid-column:1/-1}}
+@media(max-width:420px){.admin-batch-row{grid-template-columns:1fr}}
