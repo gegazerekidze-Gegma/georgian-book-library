@@ -7734,7 +7734,7 @@ function renderAdminBooks() {
     if (statusFilter === "published" && !book.isPublished) return false;
     if (statusFilter === "draft" && book.isPublished) return false;
     if (statusFilter === "no-cover" && book.coverUrl) return false;
-    if (statusFilter === "incomplete" && book.title && book.author && book.genre) return false;
+    if (statusFilter === "incomplete" && book.title && book.author && book.genre && book.year && book.pageCount && book.description && book.coverUrl) return false;
     return true;
   });
   const count = document.querySelector("#adminBookSearchCount");
@@ -9444,8 +9444,9 @@ document.querySelector("#adminGlobalSearch")?.addEventListener("input",event=>{
   }
 });
 
-document.querySelectorAll("[data-admin-quick-tab]").forEach(button=>{
-  button.addEventListener("click",()=>showAdminTab(button.dataset.adminQuickTab));
+document.querySelector("#adminWorkspace")?.addEventListener("click",event=>{
+  const button=event.target.closest("[data-admin-quick-tab]");
+  if(button)showAdminTab(button.dataset.adminQuickTab);
 });
 document.querySelector("#adminDashboardRefresh")?.addEventListener("click",()=>void loadAdminDashboard());
 document.querySelector("#adminInboxRefresh")?.addEventListener("click",()=>void loadAdminUnifiedInbox());
