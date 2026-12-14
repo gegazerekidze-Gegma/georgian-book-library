@@ -3,6 +3,7 @@
   const notice = document.querySelector("#userRegistrationNotice");
   const submit = document.querySelector("#userRegistrationSubmit");
   const emailInput = document.querySelector("#registrationEmail");
+  const googleButton = document.querySelector("#registerGoogleButton");
 
   const showNotice = (message, isError = false) => {
     notice.textContent = message;
@@ -21,6 +22,7 @@
   if (!supabaseClient) {
     showNotice("რეგისტრაცია ამჟამად მიუწვდომელია. სცადე მოგვიანებით.", true);
     submit.disabled = true;
+    if (googleButton) googleButton.disabled = true;
     return;
   }
 
@@ -43,6 +45,7 @@
     if (!registrationEnabled || maintenanceEnabled) {
       form.classList.add("hidden");
       submit.disabled = true;
+      if (googleButton) googleButton.classList.add("hidden");
       showNotice(
         maintenanceEnabled
           ? "საიტი დროებით ტექნიკურ სამუშაოებს გადის. რეგისტრაცია მოგვიანებით იქნება შესაძლებელი."
@@ -51,6 +54,41 @@
       );
     }
   })();
+
+  googleButton?.addEventListener("click", async () => {
+    await registrationReady;
+    if (!registrationEnabled || maintenanceEnabled) {
+      showNotice(
+        maintenanceEnabled
+          ? "საიტი დროებით ტექნიკურ სამუშაოებს გადის. რეგისტრაცია მოგვიანებით იქნება შესაძლებელი."
+          : "ახალი მომხმარებლების რეგისტრაცია დროებით შეჩერებულია. გთხოვ, მოგვიანებით სცადო.",
+        true
+      );
+      return;
+    }
+
+    googleButton.disabled = true;
+    const originalContent = googleButton.innerHTML;
+    googleButton.innerHTML = '<span class="google-auth-icon" aria-hidden="true">G</span><span>Google-ზე გადასვლა...</span>';
+    notice.classList.add("hidden");
+    try {
+      const {error} = await supabaseClient.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin + "/",
+          queryParams: {prompt: "select_account"}
+        }
+      });
+      if (error) throw error;
+    } catch (error) {
+      showNotice(error?.message || "Google-ით რეგისტრაცია ვერ მოხერხდა. სცადე ხელახლა.", true);
+    } finally {
+      if (googleButton.isConnected) {
+        googleButton.disabled = false;
+        googleButton.innerHTML = originalContent;
+      }
+    }
+  });
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
