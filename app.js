@@ -232,11 +232,32 @@ function mapBook(row) {
   };
 }
 
-function cover(book) {
+function renderBookCardBadges(book) {
+  const badges = [];
+  const createdAt = Date.parse(book.createdAt || "");
+  const ageMs = Date.now() - createdAt;
+  if (Number.isFinite(createdAt) && ageMs >= 0 && ageMs <= 30 * 86400000) {
+    badges.push('<span class="book-card-badge book-card-badge-new">ახალი</span>');
+  }
+
+  const rating = bookRatingSummaries.get(String(book.id));
+  const averageRating = Number(rating?.averageRating) || 0;
+  const ratingCount = Number(rating?.ratingCount) || 0;
+  if (ratingCount >= 3 && averageRating >= 4.5) {
+    badges.push('<span class="book-card-badge book-card-badge-rated">მაღალი შეფასება</span>');
+  }
+
+  return badges.length
+    ? '<div class="book-card-badges" aria-label="წიგნის ნიშნები">' + badges.join("") + '</div>'
+    : "";
+}
+
+function cover(book, options = {}) {
   const image = book.coverUrl
     ? `<img class="book-poster" src="${escapeHtml(book.coverUrl)}" alt="ყდა: ${escapeHtml(book.title)}">`
     : `<span class="cover-symbol">${escapeHtml(book.symbol || "✦")}</span><span class="cover-title">${escapeHtml(book.title)}</span><span class="cover-author">${escapeHtml(book.author)}</span>`;
-  return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}</div>`;
+  const badges = options.showBadges ? renderBookCardBadges(book) : "";
+  return `<div class="cover ${escapeHtml(book.tone || "tone1")}">${image}${badges}</div>`;
 }
 
 
@@ -514,15 +535,24 @@ function render() {
   currentCatalogPage = Math.max(1, Math.min(currentCatalogPage, Math.max(1,totalPages)));
   const pageStart = (currentCatalogPage - 1) * CATALOG_PAGE_SIZE;
   const pageBooks = filtered.slice(pageStart,pageStart + CATALOG_PAGE_SIZE);
-  grid.innerHTML = pageBooks.map(book => `
+  grid.innerHTML = pageBooks.map(book => {
+    const rating = bookRatingSummaries.get(String(book.id)) || {averageRating:0,ratingCount:0};
+    const averageRating = Number(rating.averageRating) || 0;
+    const ratingCount = Number(rating.ratingCount) || 0;
+    const filledStars = Math.max(0, Math.min(5, Math.round(averageRating)));
+    return `
     <article class="book-card" data-id="${escapeHtml(book.id)}">
-      ${cover(book)}
+      ${cover(book, {showBadges:true})}
       <div class="book-info">
         <h3>${escapeHtml(book.title)}</h3>
         <button class="book-author-filter" type="button" data-open-author="${escapeHtml(book.author)}"
           aria-label="გახსენი ${escapeHtml(book.author)}-ის გვერდი">${escapeHtml(book.author)}</button>
-        ${bookRatingSummaries.get(String(book.id))?.ratingCount
-          ? `<div class="book-card-rating">★ ${bookRatingSummaries.get(String(book.id)).averageRating.toFixed(1)} <span>(${bookRatingSummaries.get(String(book.id)).ratingCount})</span></div>`
+        ${ratingCount > 0
+          ? `<div class="book-card-rating" title="მკითხველების შეფასება: ${averageRating.toFixed(1)} / 5, სულ ${ratingCount}">
+              <span class="book-card-rating-stars" aria-hidden="true">${"★".repeat(filledStars)}${"☆".repeat(5-filledStars)}</span>
+              <b>${averageRating.toFixed(1)}</b>
+              <span class="book-card-rating-count">(${ratingCount})</span>
+            </div>`
           : ""}
         <div class="book-tags">
           <button class="book-genre-filter" type="button" data-genre-filter="${escapeHtml(book.genre)}"
@@ -530,7 +560,8 @@ function render() {
           ${book.seriesName ? `<button class="book-series-badge" type="button" data-open-series="${escapeHtml(book.seriesName)}" aria-label="სერიის გვერდის გახსნა: ${escapeHtml(book.seriesName)}">${escapeHtml(book.seriesName)}${book.seriesNumber ? " · №" + escapeHtml(book.seriesNumber) : ""}</button>` : ""}
         </div>
       </div>
-    </article>`).join("");
+    </article>`;
+  }).join("");
 
   document.querySelector("#count").textContent = `${filtered.length} წიგნი`;
   document.querySelector("#empty").classList.toggle("hidden", filtered.length !== 0);
