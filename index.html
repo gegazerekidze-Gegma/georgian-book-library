@@ -935,6 +935,7 @@
         <div id="catalogAuditList" class="catalog-audit-list"></div>
       </section>
       <section id="adminAdd" class="admin-pane hidden">
+        <p id="adminDraftStatus" class="admin-draft-status" role="status" aria-live="polite">წიგნის ტექსტური ველები ამ ბრაუზერში ავტომატურად შეინახება.</p>
         <form id="uploadForm">
           <div class="metadata-lookup-panel">
             <div class="metadata-lookup-heading"><b>წიგნის მონაცემების ავტომატური მოძიება</b><small>Open Library · Google Books</small></div>
@@ -1041,6 +1042,7 @@
           <div class="admin-stats-section-heading"><h3>რამდენიმე წიგნის ერთდროული ატვირთვა</h3><span>აირჩიე PDF/EPUB ფაილები, თითოეულს მიუთითე ავტორი და ატვირთე რიგითობით.</span></div>
           <label class="admin-batch-dropzone" id="adminBatchDropzone">ფაილები აქ ჩააგდე ან დააჭირე ასარჩევად<input id="adminBatchFiles" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple></label>
           <div id="adminBatchQueue" class="admin-batch-queue"></div>
+          <label class="admin-batch-publish"><input id="adminBatchPublish" type="checkbox"> ატვირთული წიგნები მაშინვე გამოქვეყნდეს</label>
           <div class="admin-batch-actions"><span id="adminBatchProgress" class="muted" aria-live="polite">რიგი ცარიელია.</span><button id="adminBatchUpload" class="primary-btn" type="button" disabled>ყველას ატვირთვა</button></div>
           <div id="adminBatchNotice" class="notice hidden" role="status"></div>
         </section>
