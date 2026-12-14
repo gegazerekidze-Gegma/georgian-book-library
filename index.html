@@ -843,7 +843,7 @@
           <button class="secondary-btn" id="adminUsersRefresh" type="button">განახლება ↻</button>
         </div>
         <div id="adminUsersNotice" class="notice hidden" role="status"></div>
-        <div class="admin-users-filters"><input id="adminUserSearch" type="search" placeholder="მოძებნე ელფოსტით..."><select id="adminUserSort"><option value="newest">ახლად რეგისტრირებული</option><option value="oldest">ძველი ანგარიშები</option><option value="active">ბოლოს აქტიური</option></select><label>გვერდზე <select id="adminUserPageSize"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div>
+        <div class="admin-users-filters"><input id="adminUserSearch" type="search" placeholder="მოძებნე ელფოსტით..."><select id="adminUserSort"><option value="newest">ახლად რეგისტრირებული</option><option value="oldest">ძველი ანგარიშები</option></select><label>გვერდზე <select id="adminUserPageSize"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div>
         <div id="adminUserList" class="admin-user-list"></div>
         <nav id="adminUserPagination" class="catalog-pagination admin-book-pagination hidden" aria-label="მომხმარებლების გვერდები"></nav>
       </section>
@@ -854,7 +854,7 @@
         <div id="adminUnifiedInboxList" class="admin-unified-inbox-list"></div>
       </section>
       <section id="adminTrash" class="admin-pane hidden">
-        <div class="admin-dashboard-heading"><div><div class="eyebrow">უსაფრთხო წაშლა</div><h2>წაშლილი წიგნების კალათა</h2><p class="muted">წიგნები კალათაში 30 დღე დარჩება. შეგიძლია აღადგინო ან სამუდამოდ წაშალო.</p></div><button id="adminTrashRefresh" class="secondary-btn" type="button">განახლება ↻</button></div>
+        <div class="admin-dashboard-heading"><div><div class="eyebrow">უსაფრთხო წაშლა</div><h2>წაშლილი წიგნების კალათა</h2><p class="muted">წიგნები კალათაში დარჩება შენს მიერ აღდგენამდე ან სამუდამოდ წაშლამდე.</p></div><button id="adminTrashRefresh" class="secondary-btn" type="button">განახლება ↻</button></div>
         <div id="adminTrashNotice" class="notice hidden" role="status"></div>
         <div id="adminTrashList" class="admin-trash-list"></div>
       </section>
@@ -1037,6 +1037,13 @@
           <label class="publish-label"><input name="isPublished" type="checkbox" checked> დაუყოვნებლივ გამოქვეყნება</label>
           <button class="primary-btn full" type="submit">წიგნის დამატება <span>↗</span></button>
         </form>
+        <section class="admin-batch-upload">
+          <div class="admin-stats-section-heading"><h3>რამდენიმე წიგნის ერთდროული ატვირთვა</h3><span>აირჩიე PDF/EPUB ფაილები, თითოეულს მიუთითე ავტორი და ატვირთე რიგითობით.</span></div>
+          <label class="admin-batch-dropzone" id="adminBatchDropzone">ფაილები აქ ჩააგდე ან დააჭირე ასარჩევად<input id="adminBatchFiles" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple></label>
+          <div id="adminBatchQueue" class="admin-batch-queue"></div>
+          <div class="admin-batch-actions"><span id="adminBatchProgress" class="muted" aria-live="polite">რიგი ცარიელია.</span><button id="adminBatchUpload" class="primary-btn" type="button" disabled>ყველას ატვირთვა</button></div>
+          <div id="adminBatchNotice" class="notice hidden" role="status"></div>
+        </section>
       </section>
       <section id="adminReports" class="admin-pane hidden">
         <div class="admin-stats-section-heading">
@@ -1415,13 +1422,7 @@
             <button id="maintenanceMessageSave" class="secondary-btn" type="button">შეტყობინების შენახვა</button>
           </div>
         </section>
-        <section class="admin-batch-upload">
-          <div class="admin-stats-section-heading"><h3>რამდენიმე წიგნის ერთდროული ატვირთვა</h3><span>აირჩიე PDF/EPUB ფაილები, თითოეულს მიუთითე ავტორი და ატვირთე რიგითობით.</span></div>
-          <label class="admin-batch-dropzone" id="adminBatchDropzone">ფაილები აქ ჩააგდე ან დააჭირე ასარჩევად<input id="adminBatchFiles" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple></label>
-          <div id="adminBatchQueue" class="admin-batch-queue"></div>
-          <div class="admin-batch-actions"><span id="adminBatchProgress" class="muted" aria-live="polite">რიგი ცარიელია.</span><button id="adminBatchUpload" class="primary-btn" type="button" disabled>ყველას ატვირთვა</button></div>
-          <div id="adminBatchNotice" class="notice hidden" role="status"></div>
-        </section>
+
       </section>
       <div id="uploadNotice" class="notice hidden" role="status"></div>
     </section>
