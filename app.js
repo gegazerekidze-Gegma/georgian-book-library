@@ -32,6 +32,7 @@ let ADMIN_USERS_PAGE_SIZE = 10;
 let adminInboxFilter = "all";
 let adminUnifiedInboxItems = [];
 let adminBatchUploadQueue = [];
+let adminDirtyFormKeys = new Set();
 let bookRatingSummaries = new Map();
 let authorsPanelEnabled = true;
 let registrationEnabled = true;
@@ -3182,10 +3183,60 @@ function restoreAdminFormDraft(form,recordId="") {
     return true;
   }catch(error){console.warn("Admin draft could not be restored:",error);return false;}
 }
+function getAdminDirtyFormKey(form,recordId="") { return String(form?.id||"form")+":"+String(recordId||"new"); }
+function markAdminFormDirty(form,recordId="") {
+  if(!form||!isAdmin)return;
+  adminDirtyFormKeys.add(getAdminDirtyFormKey(form,recordId));
+}
 function clearAdminFormDraft(form,recordId="") {
   if(!form||!isAdmin||!adminUser)return;
   try{localStorage.removeItem(getAdminDraftKey(form,recordId));}catch(_){}
+  adminDirtyFormKeys.delete(getAdminDirtyFormKey(form,recordId));
   const status=document.querySelector("#adminDraftStatus");if(status)status.textContent="მონახაზი გასუფთავებულია.";
+}
+function updateAdminUploadProgress(percent,label) {
+  const progress=document.querySelector("#adminUploadProgress");
+  const value=document.querySelector("#adminUploadProgressValue");
+  const text=document.querySelector("#adminUploadProgressLabel");
+  const safe=Math.max(0,Math.min(100,Number(percent)||0));
+  if(progress)progress.value=safe;
+  if(value)value.textContent=Math.round(safe)+"%";
+  if(text)text.textContent=label||"ატვირთვის პროგრესი";
+}
+function normalizeAdminDuplicateText(value) {
+  return String(value||"").toLocaleLowerCase("ka").normalize("NFKC")
+    .replace(/[\u200B-\u200D\uFEFF]/g,"")
+    .replace(/[\s\p{P}\p{S}]+/gu,"").trim();
+}
+function findAdminBookDuplicates({title,author,isbn},excludeId="") {
+  const titleKey=normalizeAdminDuplicateText(title),authorKey=normalizeAdminDuplicateText(author);
+  const isbnKey=String(isbn||"").replace(/[^0-9x]/gi,"").toUpperCase();
+  if(!titleKey&&!isbnKey)return [];
+  return books.filter(book=>{
+    if(book.demo||String(book.id)===String(excludeId)||book.deletedAt)return false;
+    const existingIsbn=String(book.isbn||"").replace(/[^0-9x]/gi,"").toUpperCase();
+    const isbnMatch=Boolean(isbnKey&&existingIsbn&&isbnKey===existingIsbn);
+    const titleMatch=Boolean(titleKey&&titleKey===normalizeAdminDuplicateText(book.title));
+    const authorMatch=Boolean(authorKey&&authorKey===normalizeAdminDuplicateText(book.author));
+    return isbnMatch||(titleMatch&&authorMatch);
+  });
+}
+function checkAdminBookDuplicate(form,excludeId="") {
+  if(!form)return [];
+  const duplicates=findAdminBookDuplicates({
+    title:form.elements.title?.value,
+    author:form.elements.author?.value,
+    isbn:form.elements.isbn?.value
+  },excludeId);
+  const selector=form.id==="editBookForm"?"#editBookDuplicateWarning":"#bookDuplicateWarning";
+  const host=document.querySelector(selector);
+  if(host){
+    if(duplicates.length){
+      host.textContent="მსგავსი ჩანაწერი უკვე არსებობს: "+duplicates.slice(0,3).map(item=>"„"+item.title+"“ — "+item.author).join("; ")+". გადაამოწმე, რომ ერთი და იგივე წიგნი მეორედ არ ატვირთო.";
+      host.classList.remove("hidden");
+    }else{host.textContent="";host.classList.add("hidden");}
+  }
+  return duplicates;
 }
 
 function renderAdminBatchQueue() {
