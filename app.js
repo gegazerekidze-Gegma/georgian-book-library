@@ -8657,6 +8657,8 @@ async function saveBookEdits(event) {
   if (!title || !author) {
     return setNotice(notice, "სათაური და ავტორი სავალდებულოა.", true);
   }
+  const duplicateBooks=findAdminBookDuplicates({title,author,isbn:fd.get("isbn")||""},id);
+  if(duplicateBooks.length&&!window.confirm("მსგავსი წიგნი უკვე არსებობს: "+duplicateBooks.slice(0,3).map(item=>"„"+item.title+"“ — "+item.author).join("; ")+". მაინც შეინახო?"))return;
   if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1 || Number(year) > 9999)) {
     return setNotice(notice, "გამოცემის წელი მიუთითე 1-დან 9999-მდე.", true);
   }
@@ -9026,11 +9028,14 @@ async function uploadBook(event) {
   if (hasDownloadPdfFile && !String(downloadPdfFile.name || "").toLowerCase().endsWith(".pdf")) return alert("ჩამოსატვირთი დამატებითი ფაილი აუცილებლად PDF უნდა იყოს.");
   if (hasDownloadPdfFile && downloadPdfFile.size > 50 * 1024 * 1024) return alert("ჩამოსატვირთი PDF 50 MB-ზე დიდი არ უნდა იყოს.");
   if (!title || !author) return alert("შეავსე სათაური და ავტორი.");
+  const duplicateBooks=findAdminBookDuplicates({title,author,isbn:fd.get("isbn")||""});
+  if(duplicateBooks.length&&!window.confirm("მსგავსი წიგნი უკვე არსებობს: "+duplicateBooks.slice(0,3).map(book=>"„"+book.title+"“ — "+book.author).join("; ")+". ნამდვილად გსურს მეორედ ატვირთვა?"))return;
 
   const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;
   const oldText = submit.textContent;
   submit.textContent = "იტვირთება...";
+  updateAdminUploadProgress(5,"მომზადება");
   setAddBookUploadStatus("file", "uploading", `იტვირთება: ${file.name}`);
   if (hasDownloadPdfFile) {
     setAddBookUploadStatus("downloadPdfFile", "uploading", `იტვირთება ჩამოსატვირთი PDF: ${downloadPdfFile.name}`);
@@ -9060,30 +9065,37 @@ async function uploadBook(event) {
       }
     }
     submit.textContent = "იტვირთება...";
+    updateAdminUploadProgress(18,"წიგნის ფაილი იტვირთება");
     const uploadFile = await db.storage.from("book-files").upload(filePath, file, {
       contentType: ext === "pdf" ? "application/pdf" : "application/epub+zip",
       upsert:false
     });
     if (uploadFile.error) throw uploadFile.error;
+    updateAdminUploadProgress(42,"წიგნის ფაილი აიტვირთა");
 
     if (hasDownloadPdfFile) {
       downloadPdfPath = `books/${id}/downloads/${Date.now()}-${crypto.randomUUID()}.pdf`;
+      updateAdminUploadProgress(58,"ჩამოსატვირთი PDF იტვირთება");
       const uploadedDownloadPdf = await db.storage.from("book-files").upload(downloadPdfPath, downloadPdfFile, {
         contentType: "application/pdf",
         upsert: false
       });
       if (uploadedDownloadPdf.error) throw uploadedDownloadPdf.error;
+      updateAdminUploadProgress(70,"ჩამოსატვირთი PDF აიტვირთა");
     }
 
     if (coverFile instanceof File && coverFile.size) {
       const coverExt = coverFile.name.toLowerCase().split(".").pop().replace(/[^a-z0-9]/g,"");
       coverPath = `covers/${id}/${Date.now()}.${coverExt || "img"}`;
+      updateAdminUploadProgress(78,"პოსტერი იტვირთება");
       const uploadedCover = await db.storage.from("book-covers").upload(coverPath, coverFile, {
         contentType:coverFile.type || "application/octet-stream", upsert:false
       });
       if (uploadedCover.error) throw uploadedCover.error;
+      updateAdminUploadProgress(86,"პოსტერი აიტვირთა");
     }
 
+    updateAdminUploadProgress(92,"მონაცემები ინახება");
     const {error} = await db.from("books").insert({
       title, author, genre:String(fd.get("genre") || "სხვა"),
       description:String(fd.get("description") || ""),
@@ -9109,6 +9121,7 @@ async function uploadBook(event) {
       is_published:fd.get("isPublished") === "on"
     });
     if (error) throw error;
+    updateAdminUploadProgress(100,"წიგნი წარმატებით აიტვირთა");
 
     form.reset();
     showLastAddedBookUploadStatuses({
@@ -9135,6 +9148,7 @@ async function uploadBook(event) {
         : "გვერდების რაოდენობა ავტომატურად ვერ განისაზღვრა; შეგიძლია მიუთითო ადმინისტრირებიდან."));
     showAdminTab("manage");
   } catch (error) {
+    updateAdminUploadProgress(0,"ატვირთვა ვერ დასრულდა");
     console.error(error);
     setAddBookUploadStatus("file", "error", `ატვირთვა ვერ დასრულდა. არჩეული ფაილი: ${file.name}`);
     if (hasDownloadPdfFile) {
@@ -9396,6 +9410,9 @@ document.querySelectorAll(".admin-tab").forEach(button =>
   button.addEventListener("click", () => showAdminTab(button.dataset.tab))
 );
 
+window.addEventListener("beforeunload",event=>{
+  if(adminDirtyFormKeys.size>0){event.preventDefault();event.returnValue="";}
+});
 document.querySelector("#adminGlobalSearch")?.addEventListener("input",event=>{
   const query=String(event.target.value||"").trim().toLocaleLowerCase("ka");
   const hint=document.querySelector("#adminGlobalSearchHint");
@@ -9509,11 +9526,22 @@ document.querySelector("#adminUserPagination")?.addEventListener("click",event=>
 });
 
 const adminUploadForm=document.querySelector("#uploadForm");
-adminUploadForm?.addEventListener("input",()=>saveAdminFormDraft(adminUploadForm));
-adminUploadForm?.addEventListener("change",()=>saveAdminFormDraft(adminUploadForm));
+const updateUploadDraft=()=>{
+  markAdminFormDirty(adminUploadForm);
+  saveAdminFormDraft(adminUploadForm);
+  checkAdminBookDuplicate(adminUploadForm);
+};
+adminUploadForm?.addEventListener("input",updateUploadDraft);
+adminUploadForm?.addEventListener("change",updateUploadDraft);
 const adminEditForm=document.querySelector("#editBookForm");
-adminEditForm?.addEventListener("input",()=>saveAdminFormDraft(adminEditForm,adminEditForm.elements.id?.value||""));
-adminEditForm?.addEventListener("change",()=>saveAdminFormDraft(adminEditForm,adminEditForm.elements.id?.value||""));
+const updateEditDraft=()=>{
+  const recordId=adminEditForm.elements.id?.value||"";
+  markAdminFormDirty(adminEditForm,recordId);
+  saveAdminFormDraft(adminEditForm,recordId);
+  checkAdminBookDuplicate(adminEditForm,recordId);
+};
+adminEditForm?.addEventListener("input",updateEditDraft);
+adminEditForm?.addEventListener("change",updateEditDraft);
 
 document.querySelector("#adminBatchFiles")?.addEventListener("change",event=>{
   addAdminBatchFiles(event.target.files);
