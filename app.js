@@ -2158,77 +2158,40 @@ async function loadAdminDownloadRequests() {
   }
 }
 
-function updateAdminInboxBadge(bookReportCount, downloadRequestCount) {
-  const badges = [
-    document.querySelector("#adminInboxBadge"),
-    document.querySelector("#adminOpenBadge")
-  ].filter(Boolean);
-
-  const reports = Math.max(0, Number(bookReportCount) || 0);
-  const requests = Math.max(0, Number(downloadRequestCount) || 0);
-  const total = reports + requests;
-  const countLabel = total > 99 ? "99+" : String(total);
-  const description = `ახალი წიგნის შეტყობინებები: ${reports} · PDF მოთხოვნები: ${requests}`;
-
-  badges.forEach(badge => {
-    badge.textContent = countLabel;
-    badge.classList.toggle("hidden", total === 0);
-    badge.dataset.bookReportsCount = String(reports);
-    badge.dataset.downloadRequestsCount = String(requests);
-    badge.setAttribute("aria-label", `${reports} ახალი წიგნის შეტყობინება და ${requests} ახალი PDF მოთხოვნა`);
-
-    const tab = badge.closest(".admin-tab");
-    if (tab) {
-      tab.title = description;
-      tab.setAttribute("aria-label", `შეტყობინებები. ${description}`);
-    }
+function updateAdminInboxBadge(bookReportCount, downloadRequestCount, moderationCount = 0) {
+  const badges=[document.querySelector("#adminInboxBadge"),document.querySelector("#adminOpenBadge")].filter(Boolean);
+  const reports=Math.max(0,Number(bookReportCount)||0),requests=Math.max(0,Number(downloadRequestCount)||0),moderation=Math.max(0,Number(moderationCount)||0);
+  const total=reports+requests,unifiedTotal=total+moderation,countLabel=total>99?"99+":String(total);
+  const unifiedBadge=document.querySelector("#adminUnifiedInboxBadge");
+  if(unifiedBadge){unifiedBadge.textContent=unifiedTotal>99?"99+":String(unifiedTotal);unifiedBadge.classList.toggle("hidden",unifiedTotal===0);}
+  const description=`ახალი წიგნის შეტყობინებები: ${reports} · PDF მოთხოვნები: ${requests} · მოდერაცია: ${moderation}`;
+  badges.forEach(badge=>{
+    badge.textContent=countLabel;badge.classList.toggle("hidden",total===0);
+    badge.dataset.bookReportsCount=String(reports);badge.dataset.downloadRequestsCount=String(requests);
+    badge.setAttribute("aria-label",description);
+    const tab=badge.closest(".admin-tab");if(tab){tab.title=description;tab.setAttribute("aria-label",`შეტყობინებები. ${description}`);}
   });
-
-  const adminButton = document.querySelector("#adminOpen");
-  if (adminButton) {
-    adminButton.title = total > 0
-      ? `${description}. დააჭირე შეტყობინებების სანახავად.`
-      : "ადმინ პანელი";
-    adminButton.setAttribute("aria-label", `ადმინ პანელი. ${description}`);
-  }
+  const adminButton=document.querySelector("#adminOpen");
+  if(adminButton){adminButton.title=unifiedTotal>0?`${description}. დააჭირე შეტყობინებების სანახავად.`:"ადმინ პანელი";adminButton.setAttribute("aria-label",`ადმინ პანელი. ${description}`);}
 }
 
 async function refreshAdminInboxBadge() {
-  if (!isAdmin || !db) return;
-  const badge = document.querySelector("#adminInboxBadge");
-  let reports = Number(badge?.dataset.bookReportsCount || 0);
-  let requests = Number(badge?.dataset.downloadRequestsCount || 0);
-
-  try {
-    const [reportsResult, requestsResult] = await Promise.all([
-      db.from("book_reports")
-        .select("id", {count:"exact", head:true})
-        .eq("status", "new"),
-      db.from("download_requests")
-        .select("id", {count:"exact", head:true})
-        .eq("status", "pending")
+  if(!isAdmin||!db)return;
+  const badge=document.querySelector("#adminInboxBadge");
+  let reports=Number(badge?.dataset.bookReportsCount||0),requests=Number(badge?.dataset.downloadRequestsCount||0),moderation=0;
+  try{
+    const [reportsResult,requestsResult,postsResult,commentsResult]=await Promise.all([
+      db.from("book_reports").select("id",{count:"exact",head:true}).eq("status","new"),
+      db.from("download_requests").select("id",{count:"exact",head:true}).eq("status","pending"),
+      db.from("community_posts").select("id",{count:"exact",head:true}).eq("moderation_status","hidden"),
+      db.from("community_comments").select("id",{count:"exact",head:true}).eq("moderation_status","hidden")
     ]);
-
-    if (reportsResult.error) {
-      console.warn("Could not count new book reports:", reportsResult.error);
-    } else {
-      reports = reportsResult.count || 0;
-    }
-
-    if (requestsResult.error) {
-      console.warn("Could not count pending download requests:", requestsResult.error);
-    } else {
-      requests = requestsResult.count || 0;
-    }
-
-    if (badge) {
-      badge.dataset.bookReportsCount = String(reports);
-      badge.dataset.downloadRequestsCount = String(requests);
-    }
-    updateAdminInboxBadge(reports, requests);
-  } catch (error) {
-    console.warn("Could not refresh admin inbox badge:", error);
-  }
+    if(!reportsResult.error)reports=reportsResult.count||0;else console.warn("Could not count new reports:",reportsResult.error);
+    if(!requestsResult.error)requests=requestsResult.count||0;else console.warn("Could not count pending requests:",requestsResult.error);
+    if(!postsResult.error&&!commentsResult.error)moderation=(postsResult.count||0)+(commentsResult.count||0);
+    if(badge){badge.dataset.bookReportsCount=String(reports);badge.dataset.downloadRequestsCount=String(requests);}
+    updateAdminInboxBadge(reports,requests,moderation);
+  }catch(error){console.warn("Could not refresh admin inbox badge:",error);}
 }
 
 function startAdminInboxRealtime() {
@@ -2253,11 +2216,9 @@ function startAdminInboxRealtime() {
       schema:"public",
       table:"book_reports"
     }, refreshInbox)
-    .on("postgres_changes", {
-      event:"*",
-      schema:"public",
-      table:"download_requests"
-    }, refreshInbox)
+    .on("postgres_changes", {event:"*",schema:"public",table:"download_requests"}, refreshInbox)
+    .on("postgres_changes", {event:"*",schema:"public",table:"community_posts"}, refreshInbox)
+    .on("postgres_changes", {event:"*",schema:"public",table:"community_comments"}, refreshInbox)
     .subscribe();
 }
 
@@ -4787,7 +4748,8 @@ function showAdminWorkspace(user) {
   document.querySelector("#adminWorkspace").classList.remove("hidden");
   document.querySelector("#adminSignedInAs").textContent = user.email || "ადმინისტრატორი";
   const requestedTab = new URLSearchParams(window.location.search).get("tab");
-  showAdminTab(requestedTab === "physical" ? "physical" : "manage");
+  const allowedTabs=["physical","manage","catalog","add","users","stats","reports","moderation","schedule","notifications","collections","settings","dashboard","inbox","trash","audit"];
+  showAdminTab(allowedTabs.includes(requestedTab)?requestedTab:"dashboard");
   void refreshAdminInboxBadge();
   startAdminInboxRealtime();
 }
@@ -8429,6 +8391,7 @@ async function editBook(id) {
   form.elements.metadataSourceUrl.value = book.metadataSourceUrl || "";
   form.elements.coverUrl.value = book.metadataCoverUrl || "";
   form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
+  restoreAdminFormDraft(form,id);
 
   const coverPreview = document.querySelector("#editCoverPreview");
   const coverCurrent = document.querySelector("#editCoverCurrent");
@@ -8817,6 +8780,7 @@ async function saveBookEdits(event) {
       }
     });
 
+    clearAdminFormDraft(form,id);
     await loadBooks();
     closeAdminBookEditor({scroll:false});
     setNotice(document.querySelector("#uploadNotice"),
@@ -9091,6 +9055,7 @@ async function uploadBook(event) {
     form.querySelector('[name="isPublished"]').checked = true;
     // Keep the default download permission off for the next new-book upload.
     form.elements.downloadEnabled.checked = false;
+    clearAdminFormDraft(form);
     const metadataPreview = document.querySelector("#addMetadataCoverPreviewWrap");
     if (metadataPreview) metadataPreview.classList.add("hidden");
     const metadataResults = document.querySelector("#bookMetadataResults");
