@@ -9007,3 +9007,24 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
   line-height: 1.2;
   align-self: center;
 }
+
+/* Keep the admin search label in one horizontal row despite generic dialog label styles. */
+.admin-page.admin-dialog label.admin-global-search {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 44px;
+}
+.admin-page.admin-dialog label.admin-global-search > span {
+  flex: 0 0 20px;
+  margin: 0;
+}
+.admin-page.admin-dialog label.admin-global-search > input {
+  display: block;
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  margin: 0;
+}
