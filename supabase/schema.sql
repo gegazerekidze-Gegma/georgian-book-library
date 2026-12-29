@@ -35,6 +35,8 @@ alter table public.books add column if not exists file_path text;
 alter table public.books add column if not exists file_format text;
 alter table public.books add column if not exists coming_soon boolean not null default false;
 alter table public.books add column if not exists coming_soon_date date;
+alter table public.books add column if not exists online_reading_schedule_enabled boolean not null default false;
+alter table public.books add column if not exists online_reading_starts_at date;
 
 
 create table if not exists public.user_access (
