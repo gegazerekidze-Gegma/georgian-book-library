@@ -262,7 +262,7 @@ function scheduleOnlineReadingAvailabilityRefresh() {
     onlineReadingScheduleRefreshTimer = null;
   }
   const nextDate = books
-    .filter(book => book.onlineReadingScheduled && !book.onlineReadingScheduleActive && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(book.onlineReadingStartsAt || "")))
+    .filter(book => book.onlineReadingScheduled && !book.onlineReadingScheduleActive && /^\d{4}-\d{2}-\d{2}$/.test(String(book.onlineReadingStartsAt || "")))
     .map(book => book.onlineReadingStartsAt)
     .sort()[0];
   if (!nextDate) return;
