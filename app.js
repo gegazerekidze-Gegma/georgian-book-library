@@ -806,6 +806,7 @@ function renderNewReleasesPanel() {
         <span class="latest-book-copy">
           <strong>${escapeHtml(book.title)}</strong>
           <small>${escapeHtml(book.author || "ავტორი უცნობია")}</small>
+          ${book.comingSoon ? `<small class="latest-book-coming-soon">მალე${formatComingSoonDate(book.comingSoonDate) ? " · " + escapeHtml(formatComingSoonDate(book.comingSoonDate)) : ""}</small>` : ""}
         </span>
       </button>`;
   }).join("");
@@ -1954,7 +1955,7 @@ function openCollectionPage(id) {
 
 function renderSimilarBooks(book) {
   const currentSeries = normalizeAuthorKey(book.seriesName);
-  const related = books.filter(item => (item.demo || item.isPublished === true) && String(item.id) !== String(book.id) &&
+  const related = books.filter(item => (item.demo || item.isPublished === true) && !item.comingSoon && String(item.id) !== String(book.id) &&
     ((currentSeries && normalizeAuthorKey(item.seriesName) === currentSeries) ||
      (book.genre && item.genre === book.genre) ||
      normalizeAuthorKey(item.author) === normalizeAuthorKey(book.author)))
@@ -7863,7 +7864,7 @@ function renderAdminBooks() {
           : `<div class="mini-cover ${escapeHtml(book.tone || "")}" style="display:grid;place-items:center;color:#fff;font-size:20px">✦</div>`}
         <div class="admin-book-main">
           <b>${escapeHtml(book.title)}</b>
-          <small>${escapeHtml(book.author)} · ${escapeHtml(book.format)}${book.year ? " · " + escapeHtml(book.year) : ""}${book.pageCount ? " · " + escapeHtml(book.pageCount) + " გვ." : ""}${book.seriesName ? " · სერია: " + escapeHtml(book.seriesName) + (book.seriesNumber ? " · №" + escapeHtml(book.seriesNumber) : "") : ""} · ჩამოტვირთვა: ${book.downloadEnabled ? "ჩართულია" : "გამორთულია"} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small>
+          <small>${escapeHtml(book.author)} · ${escapeHtml(book.format)}${book.comingSoon ? " · მალე დაემატება" + (formatComingSoonDate(book.comingSoonDate) ? " · " + escapeHtml(formatComingSoonDate(book.comingSoonDate)) : "") : ""}${book.year ? " · " + escapeHtml(book.year) : ""}${book.pageCount ? " · " + escapeHtml(book.pageCount) + " გვ." : ""}${book.seriesName ? " · სერია: " + escapeHtml(book.seriesName) + (book.seriesNumber ? " · №" + escapeHtml(book.seriesNumber) : "") : ""} · ჩამოტვირთვა: ${book.downloadEnabled ? "ჩართულია" : "გამორთულია"} · ${book.isPublished ? "გამოქვეყნებული" : "დრაფტი"}</small>
           <div class="admin-book-inline-fields">
             <input data-inline-field="title" aria-label="სათაური" value="${escapeHtml(book.title || "")}" maxlength="240">
             <input data-inline-field="author" aria-label="ავტორი" value="${escapeHtml(book.author || "")}" maxlength="180">
