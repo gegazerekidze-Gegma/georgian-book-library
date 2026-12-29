@@ -15,6 +15,21 @@ function isMissingOnlineReadingColumn(error: { code?: string; message?: string; 
       (message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find")));
 }
 
+function isMissingOnlineReadingScheduleColumn(error: { code?: string; message?: string; details?: string }) {
+  const message = String(error?.message || "").toLowerCase();
+  return ["online_reading_schedule_enabled", "online_reading_starts_at"].some(column => message.includes(column)) &&
+    (error?.code === "42703" || error?.code === "PGRST204" ||
+      message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
+}
+
+function getTbilisiDateKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone:"Asia/Tbilisi", year:"numeric", month:"2-digit", day:"2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type,part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 function isMissingPreviewColumn(error: { code?: string; message?: string; details?: string }) {
   const message = String(error?.message || "").toLowerCase();
   return error?.code === "42703" || error?.code === "PGRST204" ||
@@ -143,18 +158,22 @@ Deno.serve(async (req) => {
 
     let includeDownloadPdfPath = true;
     let includeBookOnlineReading = true;
+    let includeOnlineReadingSchedule = true;
     const fetchBook = () => admin.from("books")
       .select([
         "file_path, is_published, download_enabled",
         includeDownloadPdfPath ? "download_file_path" : null,
         includeBookOnlineReading ? "online_reading_enabled" : null,
+        includeOnlineReadingSchedule ? "online_reading_schedule_enabled, online_reading_starts_at" : null,
       ].filter(Boolean).join(","))
       .eq("id", bookId)
       .maybeSingle();
     let { data: book, error: bookError } = await fetchBook();
 
-    for (let attempt = 0; bookError && attempt < 2; attempt++) {
-      if (includeDownloadPdfPath && isMissingDownloadPdfColumn(bookError)) {
+    for (let attempt = 0; bookError && attempt < 3; attempt++) {
+      if (includeOnlineReadingSchedule && isMissingOnlineReadingScheduleColumn(bookError)) {
+        includeOnlineReadingSchedule = false;
+      } else if (includeDownloadPdfPath && isMissingDownloadPdfColumn(bookError)) {
         includeDownloadPdfPath = false;
       } else if (includeBookOnlineReading && isMissingOnlineReadingColumn(bookError)) {
         includeBookOnlineReading = false;
@@ -243,8 +262,15 @@ Deno.serve(async (req) => {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
     }
+    const scheduledOnlineReading = book.online_reading_schedule_enabled === true;
+    const scheduleStartDate = String(book.online_reading_starts_at || "").trim();
+    const scheduledOnlineReadingActive = scheduledOnlineReading &&
+      /^\\d{4}-\\d{2}-\\d{2}$/.test(scheduleStartDate) &&
+      scheduleStartDate <= getTbilisiDateKey();
+
     if (action === "read" &&
-        (settings?.online_reading_enabled === false || book.online_reading_enabled === false)) {
+        (settings?.online_reading_enabled === false ||
+          (scheduledOnlineReading ? !scheduledOnlineReadingActive : book.online_reading_enabled === false))) {
       return new Response(JSON.stringify({ error: "Online reading is disabled" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
       });
