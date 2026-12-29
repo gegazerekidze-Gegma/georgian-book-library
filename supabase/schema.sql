@@ -33,6 +33,9 @@ alter table public.books add column if not exists is_published boolean not null 
 alter table public.books add column if not exists cover_path text;
 alter table public.books add column if not exists file_path text;
 alter table public.books add column if not exists file_format text;
+alter table public.books add column if not exists coming_soon boolean not null default false;
+alter table public.books add column if not exists coming_soon_date date;
+
 
 create table if not exists public.user_access (
   user_id uuid primary key references auth.users(id) on delete cascade,
