@@ -5545,16 +5545,32 @@ async function openBook(id) {
   document.querySelector("#catalog").scrollIntoView({behavior:"smooth", block:"start"});
 }
 
+function withReaderTimeout(promise, timeoutMs, message) {
+  let timer = null;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error(message)), timeoutMs);
+    })
+  ]).finally(() => {
+    if (timer !== null) window.clearTimeout(timer);
+  });
+}
+
 async function getBookAccess(bookId, action, downloadRequestId = "") {
   const {data:sessionData, error:sessionError} = await db.auth.getSession();
   if (sessionError) throw new Error("ანგარიშის სესიის შემოწმება ვერ მოხერხდა: " + sessionError.message);
   const accessToken = sessionData?.session?.access_token;
   if (!accessToken) throw new Error("წიგნის გასახსნელად ანგარიშში ხელახლა შესვლა არის საჭირო.");
 
-  const {data, error} = await db.functions.invoke("book-access", {
-    body:{bookId, action, requestId:downloadRequestId || null},
-    headers:{Authorization:"Bearer " + accessToken}
-  });
+  const {data, error} = await withReaderTimeout(
+    db.functions.invoke("book-access", {
+      body:{bookId, action, requestId:downloadRequestId || null},
+      headers:{Authorization:"Bearer " + accessToken}
+    }),
+    25000,
+    "წიგნის ფაილის მომზადებას 25 წამზე მეტი დასჭირდა. შეამოწმე კავშირი და სცადე თავიდან."
+  );
   if (error) {
     let detail = error.message || "წიგნის სერვისთან კავშირი ვერ დამყარდა.";
     try {
@@ -5594,8 +5610,18 @@ async function launchStandaloneReaderRoute() {
 
   try {
     if (!db) throw new Error("ბიბლიოთეკასთან კავშირი ვერ დამყარდა.");
-    await ensureCurrentUserContext();
-    if (!siteSettingsLoaded) await loadSettings();
+    await withReaderTimeout(
+      ensureCurrentUserContext(),
+      15000,
+      "ანგარიშის შემოწმებას 15 წამზე მეტი დასჭირდა. განაახლე გვერდი და ხელახლა შედი ანგარიშში."
+    );
+    if (!siteSettingsLoaded) {
+      await withReaderTimeout(
+        loadSettings(),
+        10000,
+        "ბიბლიოთეკის პარამეტრები ვერ ჩაიტვირთა. სცადე გვერდის განახლება."
+      );
+    }
 
     const book = books.find(item => String(item.id) === String(bookId));
     if (!book) {
@@ -5608,7 +5634,10 @@ async function launchStandaloneReaderRoute() {
       throw new Error("წიგნის წასაკითხად ანგარიშში შესვლა არის საჭირო. დაბრუნდი ბიბლიოთეკაში და შედი ანგარიშში.");
     }
 
-    if (!personalLibraryReady) await loadPersonalLibrary();
+    // Reading must not wait indefinitely for optional shelf/rating data.
+    if (!personalLibraryReady) {
+      void loadPersonalLibrary().catch(error => console.warn("Personal shelf data did not load before reading:", error));
+    }
     const fileUrl = await getBookAccess(book.id, "read");
     await openReader(book, fileUrl);
   } catch (error) {
@@ -6090,7 +6119,14 @@ async function openReader(book, url) {
   bookView.classList.add("hidden");
   catalogBrowse.classList.add("hidden");
   readerView.classList.remove("hidden");
-  if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
+  if(currentUser&&!personalLibraryReady) {
+    // Give saved progress a short head start, but never let an optional shelf
+    // request hold the actual book file open indefinitely.
+    await Promise.race([
+      loadPersonalLibrary(),
+      new Promise(resolve => window.setTimeout(resolve, 1800))
+    ]);
+  }
   const savedProgress=currentUser?userBookShelves.get(String(book.id)):null;
   const localProgress=loadLocalReaderProgress(book.id);
   // Personal-shelf updates must never block the actual reader from opening.
@@ -6119,7 +6155,11 @@ async function openReader(book, url) {
       if (!window.pdfjsLib) throw new Error("PDF მკითხველის ჩატვირთვა ვერ მოხერხდა.");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      const pdf = await window.pdfjsLib.getDocument({url, disableRange:true, disableStream:true}).promise;
+      const pdf = await withReaderTimeout(
+        window.pdfjsLib.getDocument({url, disableRange:true, disableStream:true}).promise,
+        45000,
+        "PDF ფაილის ჩატვირთვას 45 წამზე მეტი დასჭირდა. შეამოწმე ინტერნეტკავშირი ან სცადე მოგვიანებით."
+      );
       const totalPages = previewEnabled ? Math.min(5, pdf.numPages) : pdf.numPages;
       const dbPositionTime=Date.parse(savedProgress?.updated_at||"")||0;
       const localPositionTime=Date.parse(localProgress?.updatedAt||"")||0;
@@ -10417,8 +10457,15 @@ if (!configured) {
   ]);
   const initialBookRoute = new URLSearchParams(window.location.search).has("book");
   if (initialBookRoute) {
-    // A deep-linked book must be rendered before the catalog is uncovered.
-    initialSiteReady.then(revealInitialSite);
+    // Deep-linked readers must not wait forever for the initial auth event.
+    // The reader performs its own session check before requesting a signed file URL.
+    const initialReaderFallback = new Promise(resolve => {
+      window.setTimeout(() => {
+        console.warn("Reader startup waited too long for initial auth/settings; opening the reader anyway.");
+        resolve();
+      }, 10000);
+    });
+    Promise.race([initialSiteReady, initialReaderFallback]).then(revealInitialSite);
   } else {
     const initialSiteFallback = new Promise(resolve => {
       window.setTimeout(() => {
