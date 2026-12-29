@@ -265,7 +265,7 @@ Deno.serve(async (req) => {
     const scheduledOnlineReading = book.online_reading_schedule_enabled === true;
     const scheduleStartDate = String(book.online_reading_starts_at || "").trim();
     const scheduledOnlineReadingActive = scheduledOnlineReading &&
-      /^\\d{4}-\\d{2}-\\d{2}$/.test(scheduleStartDate) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(scheduleStartDate) &&
       scheduleStartDate <= getTbilisiDateKey();
 
     if (action === "read" &&
