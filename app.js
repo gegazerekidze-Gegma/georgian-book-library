@@ -274,6 +274,14 @@ function scheduleOnlineReadingAvailabilityRefresh() {
   onlineReadingScheduleRefreshTimer = window.setTimeout(() => window.location.reload(), Math.min(delay, 2147480000));
 }
 
+function setBookDownloadSwitchHelp(selector, enabled) {
+  const help = document.querySelector(selector);
+  if (!help) return;
+  help.textContent = enabled
+    ? "ჩართულია — ამ წიგნის ჩამოტვირთვის ღილაკი გამოჩნდება იმ მკითხველებთან, ვისაც ანგარიშზე ჩამოტვირთვის უფლებაც აქვს."
+    : "გამორთულია — ამ წიგნის პირდაპირი ჩამოტვირთვა შეზღუდულია. მკითხველს შეუძლია PDF ვერსიის მოთხოვნა, თუ ეს ფუნქცია მის ანგარიშზე ხელმისაწვდომია.";
+}
+
 function formatComingSoonDate(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
@@ -3524,6 +3532,8 @@ async function loadBooks() {
   const addReadDateField = document.querySelector("#addOnlineReadingDateField");
   const editReadToggle = document.querySelector("#editOnlineReadingToggle");
   const editReadDateField = document.querySelector("#editOnlineReadingDateField");
+  const addDownloadToggle = document.querySelector("#addDownloadToggle");
+  const editDownloadToggle = document.querySelector("#editDownloadToggle");
   const syncScheduleFields = () => {
     if (addReadDateField) addReadDateField.classList.toggle("hidden", !addReadToggle?.checked);
     if (editReadDateField) editReadDateField.classList.toggle("hidden", !editReadToggle?.checked);
@@ -3531,6 +3541,14 @@ async function loadBooks() {
   syncScheduleFields();
   if (addReadToggle) addReadToggle.onchange = syncScheduleFields;
   if (editReadToggle) editReadToggle.onchange = syncScheduleFields;
+  if (addDownloadToggle) {
+    setBookDownloadSwitchHelp("#addDownloadHelp", addDownloadToggle.checked);
+    addDownloadToggle.onchange = () => setBookDownloadSwitchHelp("#addDownloadHelp", addDownloadToggle.checked);
+  }
+  if (editDownloadToggle) {
+    setBookDownloadSwitchHelp("#editDownloadHelp", editDownloadToggle.checked);
+    editDownloadToggle.onchange = () => setBookDownloadSwitchHelp("#editDownloadHelp", editDownloadToggle.checked);
+  }
   ["#addBookMetadataHelp", "#editBookMetadataHelp"].forEach(selector => {
     const help = document.querySelector(selector);
     if (!help) return;
@@ -8641,6 +8659,7 @@ async function editBook(id) {
   form.elements.metadataSourceUrl.value = book.metadataSourceUrl || "";
   form.elements.coverUrl.value = book.metadataCoverUrl || "";
   form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
+  setBookDownloadSwitchHelp("#editDownloadHelp", form.elements.downloadEnabled.checked);
   form.elements.onlineReadingScheduled.checked = Boolean(book.onlineReadingScheduled);
   form.elements.onlineReadingStartsAt.value = book.onlineReadingStartsAt || "";
   document.querySelector("#editOnlineReadingDateField")?.classList.toggle("hidden", !book.onlineReadingScheduled);
@@ -9371,6 +9390,7 @@ async function uploadBook(event) {
     document.querySelector("#addOnlineReadingDateField")?.classList.add("hidden");
     // Keep the default download permission off for the next new-book upload.
     form.elements.downloadEnabled.checked = false;
+    setBookDownloadSwitchHelp("#addDownloadHelp", false);
     clearAdminFormDraft(form);
     const metadataPreview = document.querySelector("#addMetadataCoverPreviewWrap");
     if (metadataPreview) metadataPreview.classList.add("hidden");
