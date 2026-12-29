@@ -5346,7 +5346,7 @@ async function openBook(id) {
   const approvedDownloadPdfStatus = approvedBookDownloadRequest && !book.downloadFilePath
     ? '<p class="book-download-request-status" role="status">მოთხოვნა დამტკიცებულია. ჩამოტვირთვისას სისტემა ამ წიგნის PDF ვერსიას მოძებნის.</p>'
     : "";
-  const downloadStatus = !currentUser || downloadAction || downloadRequestMarkup
+  const downloadStatus = isComingSoon || !currentUser || downloadAction || downloadRequestMarkup
     ? ""
     : !downloadsEnabled && !approvedBookDownloadRequest
       ? '<p class="muted download-status">საიტის საერთო ჩამოტვირთვის ფუნქცია გამორთულია. ჩართე ადმინ პანელი → პარამეტრები → ჩამოტვირთვის ფუნქცია.</p>'
@@ -5393,7 +5393,7 @@ async function openBook(id) {
     bookDetailVisibility.metadataSource && book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
-    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book, {showBadges:true})}${readAction || downloadAction ? `<div class="detail-actions book-cover-actions">${readAction}${downloadAction}</div>` : ""}${downloadRequestMarkup}${approvedDownloadPdfStatus}</div><div>
+    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction || downloadAction ? `<div class="detail-actions book-cover-actions">${readAction}${downloadAction}</div>` : ""}${downloadRequestMarkup}${approvedDownloadPdfStatus}</div><div>
       ${bookDetailVisibility.genre ? `<div class="eyebrow">${escapeHtml(book.genre)}</div>` : ""}
       <h2>${escapeHtml(book.title)}</h2>
       ${isComingSoon && formatComingSoonDate(book.comingSoonDate) ? `<p class="book-coming-soon-date-inline">დაემატება: ${escapeHtml(formatComingSoonDate(book.comingSoonDate))}</p>` : ""}
@@ -8767,11 +8767,8 @@ async function saveBookEdits(event) {
     return setNotice(notice, "სათაური და ავტორი სავალდებულოა.", true);
   }
   if (!comingSoonColumnsAvailable) return setNotice(notice,"„მალე დაემატება“ ფუნქციისთვის Supabase-ის მიგრაცია განაახლე.",true);
-  if (comingSoonDate && !comingSoon) return setNotice(notice,"თარიღის გამოსაჩენად ჩართე „მალე დაემატება“.",true);
-  if (comingSoonDate) {
-    const selectedDate = new Date(comingSoonDate + "T00:00:00");
-    const today = new Date(); today.setHours(0,0,0,0);
-    if (Number.isNaN(selectedDate.getTime()) || selectedDate < today) return setNotice(notice,"მალე დამატების თარიღი დღეს ან მომავალში უნდა იყოს.",true);
+  if (comingSoon && comingSoonDate && Number.isNaN(new Date(comingSoonDate + "T12:00:00").getTime())) {
+    return setNotice(notice,"მალე დამატების თარიღი სწორად მიუთითე.",true);
   }
   const duplicateBooks=findAdminBookDuplicates({title,author,isbn:fd.get("isbn")||""},id);
   if(duplicateBooks.length&&!window.confirm("მსგავსი წიგნი უკვე არსებობს: "+duplicateBooks.slice(0,3).map(item=>"„"+item.title+"“ — "+item.author).join("; ")+". მაინც შეინახო?"))return;
@@ -9125,11 +9122,8 @@ async function uploadBook(event) {
   const seriesNumberInput = String(fd.get("seriesNumber") || "").trim();
   const seriesNumber = seriesNumberInput ? Number(seriesNumberInput) : null;
   if (!comingSoonColumnsAvailable) return alert("„მალე დაემატება“ ფუნქციისთვის Supabase-ის მიგრაცია განაახლე.");
-  if (comingSoonDate && !comingSoon) return alert("თარიღის გამოსაჩენად ჩართე „მალე დაემატება“.");
-  if (comingSoonDate) {
-    const selectedDate = new Date(comingSoonDate + "T00:00:00");
-    const today = new Date(); today.setHours(0,0,0,0);
-    if (Number.isNaN(selectedDate.getTime()) || selectedDate < today) return alert("მალე დამატების თარიღი დღეს ან მომავალში უნდა იყოს.");
+  if (comingSoon && comingSoonDate && Number.isNaN(new Date(comingSoonDate + "T12:00:00").getTime())) {
+    return alert("მალე დამატების თარიღი სწორად მიუთითე.");
   }
   if (!comingSoon && !hasBookFile) return alert("აირჩიე PDF/EPUB ფაილი ან ჩართე „მალე დაემატება“.");
   if (year && (!/^[0-9]{1,4}$/.test(year) || Number(year) < 1 || Number(year) > 9999)) {
