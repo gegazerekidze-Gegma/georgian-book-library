@@ -846,10 +846,21 @@
               <input name="onlineReadingStartsAt" type="date">
             </label>
             <div class="setting-row book-download-setting-row">
+            <div><b>ამ წიგნის პირდაპირი ჩამოტვირთვის დაშვება</b><p class="muted" id="addDownloadHelp">გამორთულია — პირდაპირი ჩამოტვირთვა შეზღუდულია.</p></div>
+            <label class="switch"><input id="addDownloadToggle" name="downloadEnabled" type="checkbox" aria-label="ამ წიგნის პირდაპირი ჩამოტვირთვის დაშვება"><span class="switch-slider"></span></label>
+          </div>
+          <div class="setting-row pdf-request-setting-row">
+            <div><b>PDF ვერსიის ჩამოტვირთვის მოთხოვნის დაშვება</b><p class="muted" id="addPdfRequestHelp">ჩართულია — მკითხველს შეეძლება ადმინისტრატორს PDF ვერსიის მოთხოვნა გაუგზავნოს.</p></div>
+            <label class="switch"><input id="addPdfRequestToggle" name="pdfRequestEnabled" type="checkbox" checked aria-label="PDF ვერსიის ჩამოტვირთვის მოთხოვნის დაშვება"><span class="switch-slider"></span></label>
+          </div>
               <div>
                 <b>ამ წიგნის ჩამოტვირთვის დაშვება</b>
                 <p class="muted" id="editDownloadHelp">გამორთულია — მკითხველი ამ წიგნს პირდაპირ ვერ ჩამოტვირთავს. ჩართე, რომ ჩამოტვირთვის ღილაკი ხელმისაწვდომი იყოს.</p>
               </div>
+            <div class="setting-row pdf-request-setting-row">
+              <div><b>PDF ვერსიის ჩამოტვირთვის მოთხოვნის დაშვება</b><p class="muted" id="editPdfRequestHelp">ჩართულია — მკითხველს შეეძლება ადმინისტრატორს PDF ვერსიის მოთხოვნა გაუგზავნოს.</p></div>
+              <label class="switch"><input id="editPdfRequestToggle" name="pdfRequestEnabled" type="checkbox" checked aria-label="PDF ვერსიის ჩამოტვირთვის მოთხოვნის დაშვება"><span class="switch-slider"></span></label>
+            </div>
               <label class="switch"><input id="editDownloadToggle" name="downloadEnabled" type="checkbox" aria-label="ამ წიგნის ჩამოტვირთვის ჩართვა ან გამორთვა"><span class="switch-slider"></span></label>
             </div>
 
