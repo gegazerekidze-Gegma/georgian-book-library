@@ -53,6 +53,7 @@ let authorProfileReturnToDirectory = false;
 let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
 let comingSoonColumnsAvailable = !configured;
+let onlineReadingScheduleColumnsAvailable = !configured;
 let bookMetadataColumnsAvailable = !configured;
 let bookSeriesColumnsAvailable = !configured;
 let downloadPdfColumnAvailable = !configured;
@@ -211,6 +212,21 @@ function normalizeBookFormat(format, filePath) {
   return normalized || (pathOnly ? "PDF" : "");
 }
 
+function getTbilisiDateKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone:"Asia/Tbilisi", year:"numeric", month:"2-digit", day:"2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type,part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function isOnlineReadingScheduleActive(enabled, startsAt) {
+  if (!enabled) return true;
+  const date = String(startsAt || "").trim();
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return false;
+  return date <= getTbilisiDateKey();
+}
+
 function mapBook(row) {
   const coverUrl = row.cover_path
     ? db.storage.from("book-covers").getPublicUrl(row.cover_path).data.publicUrl
@@ -227,6 +243,9 @@ function mapBook(row) {
     coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
     comingSoon: row.coming_soon === true, comingSoonDate: row.coming_soon_date || "",
+    onlineReadingScheduled: row.online_reading_schedule_enabled === true,
+    onlineReadingStartsAt: row.online_reading_starts_at || "",
+    onlineReadingScheduleActive: isOnlineReadingScheduleActive(row.online_reading_schedule_enabled === true, row.online_reading_starts_at),
     deletedAt: row.deleted_at || null, deletedWasPublished: row.deleted_was_published === true,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
     downloadEnabled: row.download_enabled ?? true,
@@ -2534,6 +2553,13 @@ async function saveAdminReportStatus(reportId) {
 }
 
 
+function isMissingOnlineReadingScheduleColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return ["online_reading_schedule_enabled", "online_reading_starts_at"].some(column => message.includes(column)) &&
+    (error?.code === "42703" || error?.code === "PGRST204" ||
+      message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
+}
+
 function isMissingComingSoonColumn(error) {
   const message = String(error?.message || "").toLowerCase();
   return ["coming_soon", "coming_soon_date"].some(column => message.includes(column)) &&
@@ -3377,6 +3403,7 @@ async function loadBooks() {
   let includeBookSeries = true;
   let includeDownloadPdf = true;
   let includeComingSoon = true;
+  let includeOnlineReadingSchedule = true;
   const fetchBookRows = () => {
     const columns = [
       "id,title,author,description,genre,year",
@@ -3387,14 +3414,17 @@ async function loadBooks() {
       includeDownloadPdf ? "download_file_path" : null,
       includeOnlineReading ? "online_reading_enabled" : null,
       includeComingSoon ? "coming_soon,coming_soon_date" : null,
+      includeOnlineReadingSchedule ? "online_reading_schedule_enabled,online_reading_starts_at" : null,
       "download_enabled,is_published,created_at,deleted_at,deleted_was_published"
     ].filter(Boolean).join(",");
     return db.from("books").select(columns).is("deleted_at",null).order("created_at", {ascending:false});
   };
   let {data, error} = await fetchBookRows();
 
-  for (let attempt = 0; error && attempt < 6; attempt++) {
-    if (includeComingSoon && isMissingComingSoonColumn(error)) {
+  for (let attempt = 0; error && attempt < 7; attempt++) {
+    if (includeOnlineReadingSchedule && isMissingOnlineReadingScheduleColumn(error)) {
+      includeOnlineReadingSchedule = false;
+    } else if (includeComingSoon && isMissingComingSoonColumn(error)) {
       includeComingSoon = false;
     } else if (includeBookSeries && isMissingBookSeriesColumn(error)) {
       includeBookSeries = false;
@@ -3417,6 +3447,17 @@ async function loadBooks() {
   downloadPdfColumnAvailable = includeDownloadPdf;
   perBookReadingSettingAvailable = includeOnlineReading;
   comingSoonColumnsAvailable = includeComingSoon;
+  onlineReadingScheduleColumnsAvailable = includeOnlineReadingSchedule;
+  document.querySelectorAll('input[name="onlineReadingScheduled"], input[name="onlineReadingStartsAt"]').forEach(input => {
+    input.disabled = !onlineReadingScheduleColumnsAvailable;
+  });
+  ["#addOnlineReadingHelp", "#editOnlineReadingHelp"].forEach(selector => {
+    const help = document.querySelector(selector);
+    if (!help) return;
+    if (!onlineReadingScheduleColumnsAvailable) {
+      help.textContent = "დაგეგმილი ჩართვისთვის Supabase-ში განაახლე ონლაინ წაკითხვის დაგეგმვის SQL მიგრაცია.";
+    }
+  });
   document.querySelectorAll('input[name="comingSoon"], input[name="comingSoonDate"]').forEach(input => {
     input.disabled = !comingSoonColumnsAvailable;
   });
@@ -3455,6 +3496,16 @@ async function loadBooks() {
 
   const addReadToggle = document.querySelector("#addOnlineReadingToggle");
   const addReadHelp = document.querySelector("#addOnlineReadingHelp");
+  const addReadDateField = document.querySelector("#addOnlineReadingDateField");
+  const editReadToggle = document.querySelector("#editOnlineReadingToggle");
+  const editReadDateField = document.querySelector("#editOnlineReadingDateField");
+  const syncScheduleFields = () => {
+    if (addReadDateField) addReadDateField.classList.toggle("hidden", !addReadToggle?.checked);
+    if (editReadDateField) editReadDateField.classList.toggle("hidden", !editReadToggle?.checked);
+  };
+  syncScheduleFields();
+  addReadToggle?.addEventListener("change", syncScheduleFields);
+  editReadToggle?.addEventListener("change", syncScheduleFields);
   ["#addBookMetadataHelp", "#editBookMetadataHelp"].forEach(selector => {
     const help = document.querySelector(selector);
     if (!help) return;
@@ -3465,12 +3516,8 @@ async function loadBooks() {
         : "გვერდების რაოდენობის ველის ჩასართავად გაუშვი 20261203_add_book_page_count.sql მიგრაცია.";
     }
   });
-  if (addReadToggle) addReadToggle.disabled = !perBookReadingSettingAvailable;
-  if (addReadHelp && !perBookReadingSettingAvailable) {
-    addReadHelp.textContent = "ჩამრთველის გამოსაყენებლად Supabase-ში ჯერ წიგნის ონლაინ წაკითხვის SQL მიგრაცია გაუშვი.";
-  } else if (addReadHelp) {
-    addReadHelp.textContent = "ამ წიგნის ონლაინ წაკითხვა შესაძლებელი იქნება.";
-  }
+  if (addReadToggle) addReadToggle.disabled = !onlineReadingScheduleColumnsAvailable;
+  if (editReadToggle) editReadToggle.disabled = !onlineReadingScheduleColumnsAvailable;
 
   if (error) {
     console.error(error);
@@ -5292,6 +5339,8 @@ async function openBook(id) {
   if (!book) return;
   activeBookDetailsId = String(book.id);
   const isComingSoon = book.comingSoon === true;
+  const isFilelessComingSoon = isComingSoon && !book.filePath;
+  const onlineReadingScheduleLocked = book.onlineReadingScheduled && !book.onlineReadingScheduleActive;
   if (!book.demo) void recordBookView(book.id);
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   if(currentUser&&!userReadingListsReady)await loadUserReadingLists();
@@ -5314,12 +5363,12 @@ async function openBook(id) {
   const dedicatedPdfDownloadAvailable = approvedBookDownloadRequest ||
     (canDownloadBook && Boolean(book.downloadFilePath));
   const accessActions = [
-    !isComingSoon && Boolean(book.filePath) && currentUser && currentUserAccess.onlineReadingEnabled &&
+    !isFilelessComingSoon && !onlineReadingScheduleLocked && Boolean(book.filePath) && currentUser && currentUserAccess.onlineReadingEnabled &&
     onlineReadingEnabled && book.onlineReadingEnabled !== false
       ? '<button class="primary-btn" type="button" data-book-action="read" data-id="' + escapeHtml(book.id) + '">' +
           (previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗") + '</button>'
       : "",
-    !isComingSoon && Boolean(book.filePath) && currentUser && canDownloadBook && (downloadsEnabled || approvedBookDownloadRequest)
+    !isFilelessComingSoon && Boolean(book.filePath) && currentUser && canDownloadBook && (downloadsEnabled || approvedBookDownloadRequest)
       ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '"' +
           (approvedBookDownloadRequest && latestDownloadRequest?.id
             ? ' data-request-id="' + escapeHtml(latestDownloadRequest.id) + '"'
@@ -5347,7 +5396,7 @@ async function openBook(id) {
   const approvedDownloadPdfStatus = approvedBookDownloadRequest && !book.downloadFilePath
     ? '<p class="book-download-request-status" role="status">მოთხოვნა დამტკიცებულია. ჩამოტვირთვისას სისტემა ამ წიგნის PDF ვერსიას მოძებნის.</p>'
     : "";
-  const downloadStatus = isComingSoon || !currentUser || downloadAction || downloadRequestMarkup
+  const downloadStatus = isFilelessComingSoon || !currentUser || downloadAction || downloadRequestMarkup
     ? ""
     : !downloadsEnabled && !approvedBookDownloadRequest
       ? '<p class="muted download-status">საიტის საერთო ჩამოტვირთვის ფუნქცია გამორთულია. ჩართე ადმინ პანელი → პარამეტრები → ჩამოტვირთვის ფუნქცია.</p>'
@@ -5357,12 +5406,16 @@ async function openBook(id) {
           ? ""
           : "";
 
-  const actions = isComingSoon
+  const actions = isFilelessComingSoon
     ? '<div class="book-coming-soon-detail" role="status"><b>მალე დაემატება</b><span>' +
         (formatComingSoonDate(book.comingSoonDate)
           ? 'დამატების თარიღი: ' + escapeHtml(formatComingSoonDate(book.comingSoonDate))
           : 'დამატების თარიღი დაზუსტდება.') +
       '</span><small>წიგნის ონლაინ კითხვა და ჩამოტვირთვა ხელმისაწვდომი გახდება დამატების შემდეგ.</small></div>'
+    : onlineReadingScheduleLocked
+      ? '<div class="book-coming-soon-detail" role="status"><b>ონლაინ კითხვა დაგეგმილია</b><span>' +
+          'გაიხსნება: ' + escapeHtml(formatComingSoonDate(book.onlineReadingStartsAt)) +
+        '</span><small>მითითებულ დღეს ონლაინ კითხვა ავტომატურად გააქტიურდება.</small></div>'
     : book.demo
     ? '<p class="muted">დემო ჩანაწერია და ფაილი ატვირთული არ არის.</p>'
     : !currentUser
@@ -5407,8 +5460,8 @@ async function openBook(id) {
         ${bookDetailVisibility.series && book.seriesName ? `<button class="secondary-btn" type="button" data-open-series="${escapeHtml(book.seriesName)}">სერიის ყველა წიგნი</button>` : ""}
         ${book.demo ? "" : `<button class="secondary-btn" type="button" data-report-book="${escapeHtml(book.id)}">შეცდომის შეტყობინება</button>`}
       </div>
-      ${book.demo || isComingSoon ? "" : renderBookPersonalControls(book)}
-      ${book.demo || isComingSoon ? "" : renderUserListPicker(book)}
+      ${book.demo || isFilelessComingSoon ? "" : renderBookPersonalControls(book)}
+      ${book.demo || isFilelessComingSoon ? "" : renderUserListPicker(book)}
       ${renderSimilarBooks(book)}
     </div></div>`;
   const shelfDialog = document.querySelector("#myShelfDialog");
@@ -8562,6 +8615,9 @@ async function editBook(id) {
   form.elements.metadataSourceUrl.value = book.metadataSourceUrl || "";
   form.elements.coverUrl.value = book.metadataCoverUrl || "";
   form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
+  form.elements.onlineReadingScheduled.checked = Boolean(book.onlineReadingScheduled);
+  form.elements.onlineReadingStartsAt.value = book.onlineReadingStartsAt || "";
+  document.querySelector("#editOnlineReadingDateField")?.classList.toggle("hidden", !book.onlineReadingScheduled);
   form.elements.comingSoon.checked = Boolean(book.comingSoon);
   form.elements.comingSoonDate.value = book.comingSoonDate || "";
   restoreAdminFormDraft(form,id);
@@ -8755,6 +8811,8 @@ async function saveBookEdits(event) {
   const allowDownload = fd.get("downloadEnabled") === "on";
   const comingSoon = fd.get("comingSoon") === "on";
   const comingSoonDate = String(fd.get("comingSoonDate") || "").trim();
+  const scheduleOnlineReading = fd.get("onlineReadingScheduled") === "on";
+  const onlineReadingStartsAt = String(fd.get("onlineReadingStartsAt") || "").trim();
   const newFile = fd.get("file");
   const newCover = fd.get("cover");
   const newDownloadPdf = fd.get("downloadPdfFile");
@@ -8768,6 +8826,9 @@ async function saveBookEdits(event) {
     return setNotice(notice, "სათაური და ავტორი სავალდებულოა.", true);
   }
   if (!comingSoonColumnsAvailable) return setNotice(notice,"„მალე დაემატება“ ფუნქციისთვის Supabase-ის მიგრაცია განაახლე.",true);
+  if (!onlineReadingScheduleColumnsAvailable) return setNotice(notice,"დაგეგმილი ჩართვის ფუნქციისთვის Supabase-ის მიგრაცია განაახლე.",true);
+  if (scheduleOnlineReading && !onlineReadingStartsAt) return setNotice(notice,"მიუთითე ონლაინ წაკითხვის ჩართვის თარიღი.",true);
+  if (onlineReadingStartsAt && Number.isNaN(new Date(onlineReadingStartsAt + "T12:00:00").getTime())) return setNotice(notice,"ონლაინ წაკითხვის თარიღი სწორად მიუთითე.",true);
   if (comingSoon && comingSoonDate && Number.isNaN(new Date(comingSoonDate + "T12:00:00").getTime())) {
     return setNotice(notice,"მალე დამატების თარიღი სწორად მიუთითე.",true);
   }
@@ -8904,7 +8965,9 @@ async function saveBookEdits(event) {
       download_enabled: comingSoon ? false : allowDownload,
       coming_soon: comingSoon,
       coming_soon_date: comingSoon ? (comingSoonDate || null) : null,
-      online_reading_enabled: comingSoon ? false : (book.comingSoon ? true : book.onlineReadingEnabled !== false),
+      online_reading_enabled:!scheduleOnlineReading || isOnlineReadingScheduleActive(true,onlineReadingStartsAt),
+      online_reading_schedule_enabled:scheduleOnlineReading,
+      online_reading_starts_at:scheduleOnlineReading ? onlineReadingStartsAt : null,
       updated_at: new Date().toISOString()
     };
     if (pageCountColumnAvailable) changes.page_count = detectedPageCount;
@@ -9153,7 +9216,11 @@ async function uploadBook(event) {
       return alert("პოსტერის ლინკის შესანახად ჯერ წიგნის მეტამონაცემების SQL მიგრაცია უნდა გაუშვა.");
     }
   }
-  const allowOnlineReading = fd.get("onlineReadingEnabled") === "on";
+  const scheduleOnlineReading = fd.get("onlineReadingScheduled") === "on";
+  const onlineReadingStartsAt = String(fd.get("onlineReadingStartsAt") || "").trim();
+  if (!onlineReadingScheduleColumnsAvailable) return alert("დაგეგმილი ჩართვის ფუნქციისთვის Supabase-ის მიგრაცია განაახლე.");
+  if (scheduleOnlineReading && !onlineReadingStartsAt) return alert("მიუთითე ონლაინ წაკითხვის ჩართვის თარიღი.");
+  if (onlineReadingStartsAt && Number.isNaN(new Date(onlineReadingStartsAt + "T12:00:00").getTime())) return alert("ონლაინ წაკითხვის თარიღი სწორად მიუთითე.");
   const allowDownload = fd.get("downloadEnabled") === "on";
   const ext = hasBookFile ? file.name.toLowerCase().split(".").pop() : null;
   if (hasBookFile && !["pdf","epub"].includes(ext)) return alert("მხოლოდ PDF და EPUB ფორმატებია დაშვებული.");
@@ -9256,7 +9323,9 @@ async function uploadBook(event) {
       cover_path:coverPath, file_path:filePath, file_format:hasBookFile ? ext.toUpperCase() : null,
       coming_soon:comingSoon, coming_soon_date:comingSoon ? (comingSoonDate || null) : null,
       ...(downloadPdfColumnAvailable ? {download_file_path:downloadPdfPath} : {}),
-      online_reading_enabled:comingSoon ? false : allowOnlineReading,
+      online_reading_enabled:!scheduleOnlineReading || isOnlineReadingScheduleActive(true,onlineReadingStartsAt),
+      online_reading_schedule_enabled:scheduleOnlineReading,
+      online_reading_starts_at:scheduleOnlineReading ? onlineReadingStartsAt : null,
       download_enabled:comingSoon ? false : allowDownload,
       is_published:fd.get("isPublished") === "on"
     });
