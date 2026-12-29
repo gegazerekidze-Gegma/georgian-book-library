@@ -831,6 +831,13 @@
               არსებული ჩამოსატვირთი PDF ვერსიის წაშლა
             </label>
             <p id="editDownloadPdfHelp" class="muted hidden"></p>
+            <div class="setting-row coming-soon-setting-row">
+              <div><b>მალე დაემატება</b><p class="muted">წიგნი კატალოგში გამოჩნდება „მალე“ ნიშნულით. ამ სტატუსის დროს კითხვა და ჩამოტვირთვა გამორთულია.</p></div>
+              <label class="switch"><input name="comingSoon" type="checkbox" aria-label="მალე დაემატება"><span class="switch-slider"></span></label>
+            </div>
+            <label class="coming-soon-date-field">დამატების თარიღი <small>(არასავალდებულო)</small>
+              <input name="comingSoonDate" type="date">
+            </label>
             <label class="publish-label">
               <input name="downloadEnabled" type="checkbox">
               ჩვეულებრივი მომხმარებლებისთვის ამ წიგნის ჩამოტვირთვის დაშვება
@@ -1023,7 +1030,7 @@
             <label>მოკლე აღწერა<textarea name="description" rows="4" placeholder="რამდენიმე სიტყვა წიგნის შესახებ"></textarea></label>
             <button id="translateBookDescription" class="secondary-btn" type="button">აღწერის ქართულად თარგმნა</button>
           </div>
-          <label class="admin-file-dropzone" data-dropzone>წიგნის ფაილი <small>(PDF ან EPUB — ონლაინ წასაკითხად)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></label>
+          <label class="admin-file-dropzone" data-dropzone>წიგნის ფაილი <small>(PDF ან EPUB — ონლაინ წასაკითხად; „მალე დაემატება“ ჩანაწერზე საჭირო არ არის)</small><input name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip"></label>
           <p id="addBookMainFileStatus" class="admin-upload-file-status" data-add-upload-status="file" data-state="empty" role="status" aria-live="polite">ფაილი ჯერ არჩეული არ არის.</p>
           <label class="admin-file-dropzone" data-dropzone>ჩამოსატვირთი PDF ვერსია <small>(არასავალდებულო — ამ ფაილს ჩამოტვირთავს მომხმარებელი, როცა მის მოთხოვნას დაამტკიცებ)</small><input name="downloadPdfFile" type="file" accept=".pdf,application/pdf"></label>
           <p id="addBookDownloadPdfStatus" class="admin-upload-file-status" data-add-upload-status="downloadPdfFile" data-state="empty" role="status" aria-live="polite">ცალკე ჩამოსატვირთი PDF ჯერ არ არის არჩეული.</p>
@@ -1044,6 +1051,13 @@
             <div><b>ჩამოტვირთვის დაშვება</b><p class="muted">ახალი წიგნისთვის ნაგულისხმევად გამორთულია. ჩართე მხოლოდ მაშინ, როცა ამ წიგნის ჩამოტვირთვის დაშვება გინდა. ეს პარამეტრი ჩვეულებრივ მომხმარებლებზე მოქმედებს.</p></div>
             <label class="switch"><input name="downloadEnabled" type="checkbox" aria-label="ჩამოტვირთვის დაშვება"><span class="switch-slider"></span></label>
           </div>
+          <div class="setting-row coming-soon-setting-row">
+            <div><b>მალე დაემატება</b><p class="muted">ჩართვისას წიგნი კატალოგში გამოჩნდება „მალე“ ნიშნულით; PDF/EPUB ფაილის ატვირთვა მოგვიანებითაც შეგიძლია.</p></div>
+            <label class="switch"><input name="comingSoon" type="checkbox" aria-label="მალე დაემატება"><span class="switch-slider"></span></label>
+          </div>
+          <label class="coming-soon-date-field">დამატების თარიღი <small>(არასავალდებულო — თუ თარიღი ჯერ უცნობია, ცარიელი დატოვე)</small>
+            <input name="comingSoonDate" type="date">
+          </label>
           <label class="publish-label"><input name="isPublished" type="checkbox" checked> დაუყოვნებლივ გამოქვეყნება</label>
           <button class="primary-btn full" type="submit">წიგნის დამატება <span>↗</span></button>
         </form>
