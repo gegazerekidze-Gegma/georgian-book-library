@@ -247,7 +247,9 @@ function mapBook(row) {
     onlineReadingStartsAt: row.online_reading_starts_at || "",
     onlineReadingScheduleActive: isOnlineReadingScheduleActive(row.online_reading_schedule_enabled === true, row.online_reading_starts_at),
     deletedAt: row.deleted_at || null, deletedWasPublished: row.deleted_was_published === true,
-    onlineReadingEnabled: row.online_reading_enabled ?? true,
+    onlineReadingEnabled: row.online_reading_schedule_enabled === true
+      ? isOnlineReadingScheduleActive(true,row.online_reading_starts_at)
+      : (row.online_reading_enabled ?? true),
     downloadEnabled: row.download_enabled ?? true,
     demo: false
   };
@@ -3504,8 +3506,8 @@ async function loadBooks() {
     if (editReadDateField) editReadDateField.classList.toggle("hidden", !editReadToggle?.checked);
   };
   syncScheduleFields();
-  addReadToggle?.addEventListener("change", syncScheduleFields);
-  editReadToggle?.addEventListener("change", syncScheduleFields);
+  if (addReadToggle) addReadToggle.onchange = syncScheduleFields;
+  if (editReadToggle) editReadToggle.onchange = syncScheduleFields;
   ["#addBookMetadataHelp", "#editBookMetadataHelp"].forEach(selector => {
     const help = document.querySelector(selector);
     if (!help) return;
@@ -9342,6 +9344,7 @@ async function uploadBook(event) {
       comingSoon
     });
     form.querySelector('[name="isPublished"]').checked = true;
+    document.querySelector("#addOnlineReadingDateField")?.classList.add("hidden");
     // Keep the default download permission off for the next new-book upload.
     form.elements.downloadEnabled.checked = false;
     clearAdminFormDraft(form);
