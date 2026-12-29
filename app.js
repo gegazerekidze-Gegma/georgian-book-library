@@ -54,6 +54,7 @@ let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
 let comingSoonColumnsAvailable = !configured;
 let onlineReadingScheduleColumnsAvailable = !configured;
+let onlineReadingScheduleRefreshTimer = null;
 let bookMetadataColumnsAvailable = !configured;
 let bookSeriesColumnsAvailable = !configured;
 let downloadPdfColumnAvailable = !configured;
@@ -223,7 +224,7 @@ function getTbilisiDateKey(date = new Date()) {
 function isOnlineReadingScheduleActive(enabled, startsAt) {
   if (!enabled) return true;
   const date = String(startsAt || "").trim();
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   return date <= getTbilisiDateKey();
 }
 
@@ -255,6 +256,24 @@ function mapBook(row) {
   };
 }
 
+function scheduleOnlineReadingAvailabilityRefresh() {
+  if (onlineReadingScheduleRefreshTimer !== null) {
+    window.clearTimeout(onlineReadingScheduleRefreshTimer);
+    onlineReadingScheduleRefreshTimer = null;
+  }
+  const nextDate = books
+    .filter(book => book.onlineReadingScheduled && !book.onlineReadingScheduleActive && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(book.onlineReadingStartsAt || "")))
+    .map(book => book.onlineReadingStartsAt)
+    .sort()[0];
+  if (!nextDate) return;
+  // Georgia uses UTC+4. Refresh at the start of the selected calendar day
+  // so an already-open catalogue also reveals its reading action automatically.
+  const startsAt = new Date(nextDate + "T00:00:00+04:00").getTime();
+  const delay = startsAt - Date.now() + 1200;
+  if (delay <= 0) return;
+  onlineReadingScheduleRefreshTimer = window.setTimeout(() => window.location.reload(), Math.min(delay, 2147480000));
+}
+
 function formatComingSoonDate(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
@@ -272,6 +291,9 @@ function renderBookCardBadges(book) {
   const rating = bookRatingSummaries.get(String(book.id));
   const averageRating = Number(rating?.averageRating) || 0;
   const ratingCount = Number(rating?.ratingCount) || 0;
+  if (book.onlineReadingScheduled && !book.onlineReadingScheduleActive) {
+    badges.push('<span class="book-card-badge book-card-badge-coming-soon">კითხვის გახსნა დაგეგმილია</span>');
+  }
   if (ratingCount >= 3 && averageRating >= 4.5) {
     badges.push('<span class="book-card-badge book-card-badge-rated">მაღალი შეფასება</span>');
   }
@@ -577,6 +599,7 @@ function render() {
         <button class="book-author-filter" type="button" data-open-author="${escapeHtml(book.author)}"
           aria-label="გახსენი ${escapeHtml(book.author)}-ის გვერდი">${escapeHtml(book.author)}</button>
         ${book.comingSoon ? `<div class="book-card-coming-date">${formatComingSoonDate(book.comingSoonDate) ? "დაემატება: " + escapeHtml(formatComingSoonDate(book.comingSoonDate)) : "დამატების თარიღი დაზუსტდება"}</div>` : ""}
+        ${book.onlineReadingScheduled && !book.onlineReadingScheduleActive ? `<div class="book-card-coming-date">ონლაინ კითხვა: ${escapeHtml(formatComingSoonDate(book.onlineReadingStartsAt))}-დან</div>` : ""}
         ${ratingCount > 0
           ? `<div class="book-card-rating" title="მკითხველების შეფასება: ${averageRating.toFixed(1)} / 5, სულ ${ratingCount}">
               <span class="book-card-rating-stars" aria-hidden="true">${"★".repeat(filledStars)}${"☆".repeat(5-filledStars)}</span>
@@ -3529,6 +3552,7 @@ async function loadBooks() {
     return;
   }
   books = (data || []).map(mapBook);
+  scheduleOnlineReadingAvailabilityRefresh();
   await loadBookRatingSummaries();
   await loadCollections();
   render();
@@ -5348,7 +5372,7 @@ async function openBook(id) {
   if(currentUser&&!userReadingListsReady)await loadUserReadingLists();
   if(!book.demo)await loadBookRatingSummary(book.id);
   let latestDownloadRequest = null;
-  if (db && currentUser && !isAdmin && !isComingSoon) {
+  if (db && currentUser && !isAdmin && !isFilelessComingSoon) {
     try {
       latestDownloadRequest = await loadMyDownloadRequest(book.id);
     } catch (error) {
