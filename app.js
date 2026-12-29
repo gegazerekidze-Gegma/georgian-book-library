@@ -8752,6 +8752,8 @@ async function saveBookEdits(event) {
   const seriesNumberInput = String(fd.get("seriesNumber") || "").trim();
   const seriesNumber = seriesNumberInput ? Number(seriesNumberInput) : null;
   const allowDownload = fd.get("downloadEnabled") === "on";
+  const comingSoon = fd.get("comingSoon") === "on";
+  const comingSoonDate = String(fd.get("comingSoonDate") || "").trim();
   const newFile = fd.get("file");
   const newCover = fd.get("cover");
   const newDownloadPdf = fd.get("downloadPdfFile");
@@ -8763,6 +8765,13 @@ async function saveBookEdits(event) {
 
   if (!title || !author) {
     return setNotice(notice, "სათაური და ავტორი სავალდებულოა.", true);
+  }
+  if (!comingSoonColumnsAvailable) return setNotice(notice,"„მალე დაემატება“ ფუნქციისთვის Supabase-ის მიგრაცია განაახლე.",true);
+  if (comingSoonDate && !comingSoon) return setNotice(notice,"თარიღის გამოსაჩენად ჩართე „მალე დაემატება“.",true);
+  if (comingSoonDate) {
+    const selectedDate = new Date(comingSoonDate + "T00:00:00");
+    const today = new Date(); today.setHours(0,0,0,0);
+    if (Number.isNaN(selectedDate.getTime()) || selectedDate < today) return setNotice(notice,"მალე დამატების თარიღი დღეს ან მომავალში უნდა იყოს.",true);
   }
   const duplicateBooks=findAdminBookDuplicates({title,author,isbn:fd.get("isbn")||""},id);
   if(duplicateBooks.length&&!window.confirm("მსგავსი წიგნი უკვე არსებობს: "+duplicateBooks.slice(0,3).map(item=>"„"+item.title+"“ — "+item.author).join("; ")+". მაინც შეინახო?"))return;
@@ -8791,6 +8800,9 @@ async function saveBookEdits(event) {
   }
 
   let fileExt = null;
+  if (!comingSoon && !book.filePath && !(newFile instanceof File && newFile.size)) {
+    return setNotice(notice,"ჩართე „მალე დაემატება“ ან ატვირთე წიგნის PDF/EPUB ფაილი.",true);
+  }
   if (newFile instanceof File && newFile.size) {
     fileExt = newFile.name.toLowerCase().split(".").pop();
     if (!["pdf", "epub"].includes(fileExt)) {
@@ -8891,7 +8903,10 @@ async function saveBookEdits(event) {
       genre,
       description,
       year: year || null,
-      download_enabled: allowDownload,
+      download_enabled: comingSoon ? false : allowDownload,
+      coming_soon: comingSoon,
+      coming_soon_date: comingSoon ? (comingSoonDate || null) : null,
+      online_reading_enabled: comingSoon ? false : (book.comingSoon ? true : book.onlineReadingEnabled !== false),
       updated_at: new Date().toISOString()
     };
     if (pageCountColumnAvailable) changes.page_count = detectedPageCount;
@@ -8959,9 +8974,11 @@ async function saveBookEdits(event) {
     await loadBooks();
     closeAdminBookEditor({scroll:false});
     setNotice(document.querySelector("#uploadNotice"),
-      newFilePath && detectedPageCount
-        ? `წიგნის ცვლილებები შეინახა. ფაილის გვერდების რაოდენობა: ${detectedPageCount}${fileExt === "epub" ? " (დაახლოებით)" : ""}.`
-        : "წიგნის ცვლილებები წარმატებით შეინახა.");
+      comingSoon
+        ? `წიგნის მონაცემები შენახულია. სტატუსი: „მალე დაემატება“.${comingSoonDate ? " თარიღი: " + formatComingSoonDate(comingSoonDate) + "." : ""}`
+        : newFilePath && detectedPageCount
+          ? `წიგნის ცვლილებები შეინახა. ფაილის გვერდების რაოდენობა: ${detectedPageCount}${fileExt === "epub" ? " (დაახლოებით)" : ""}.`
+          : "წიგნის ცვლილებები წარმატებით შეინახა.");
     showAdminTab("manage");
   } catch (error) {
     console.error("Book edit failed:", error);
