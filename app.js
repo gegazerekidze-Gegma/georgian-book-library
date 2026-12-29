@@ -5406,8 +5406,8 @@ async function openBook(id) {
         ${bookDetailVisibility.series && book.seriesName ? `<button class="secondary-btn" type="button" data-open-series="${escapeHtml(book.seriesName)}">სერიის ყველა წიგნი</button>` : ""}
         ${book.demo ? "" : `<button class="secondary-btn" type="button" data-report-book="${escapeHtml(book.id)}">შეცდომის შეტყობინება</button>`}
       </div>
-      ${book.demo ? "" : renderBookPersonalControls(book)}
-      ${book.demo ? "" : renderUserListPicker(book)}
+      ${book.demo || isComingSoon ? "" : renderBookPersonalControls(book)}
+      ${book.demo || isComingSoon ? "" : renderUserListPicker(book)}
       ${renderSimilarBooks(book)}
     </div></div>`;
   const shelfDialog = document.querySelector("#myShelfDialog");
