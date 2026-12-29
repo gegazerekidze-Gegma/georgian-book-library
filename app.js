@@ -5634,10 +5634,6 @@ async function launchStandaloneReaderRoute() {
       throw new Error("წიგნის წასაკითხად ანგარიშში შესვლა არის საჭირო. დაბრუნდი ბიბლიოთეკაში და შედი ანგარიშში.");
     }
 
-    // Reading must not wait indefinitely for optional shelf/rating data.
-    if (!personalLibraryReady) {
-      void loadPersonalLibrary().catch(error => console.warn("Personal shelf data did not load before reading:", error));
-    }
     const fileUrl = await getBookAccess(book.id, "read");
     await openReader(book, fileUrl);
   } catch (error) {
