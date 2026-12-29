@@ -52,6 +52,7 @@ let authorDirectoryOpen = false;
 let authorProfileReturnToDirectory = false;
 let authorsPanelSettingAvailable = true;
 let pageCountColumnAvailable = !configured;
+let comingSoonColumnsAvailable = !configured;
 let bookMetadataColumnsAvailable = !configured;
 let bookSeriesColumnsAvailable = !configured;
 let downloadPdfColumnAvailable = !configured;
@@ -207,7 +208,7 @@ function normalizeBookFormat(format, filePath) {
   const normalized = String(format || "").trim().toUpperCase();
   if (normalized.includes("EPUB")) return "EPUB";
   if (normalized.includes("PDF")) return "PDF";
-  return normalized || "PDF";
+  return normalized || (pathOnly ? "PDF" : "");
 }
 
 function mapBook(row) {
@@ -225,6 +226,7 @@ function mapBook(row) {
     filePath: row.file_path, downloadFilePath: row.download_file_path || null,
     coverPath: row.cover_path, coverUrl, tone: "tone1", symbol: "✦",
     createdAt: row.created_at, isPublished: row.is_published,
+    comingSoon: row.coming_soon === true, comingSoonDate: row.coming_soon_date || "",
     deletedAt: row.deleted_at || null, deletedWasPublished: row.deleted_was_published === true,
     onlineReadingEnabled: row.online_reading_enabled ?? true,
     downloadEnabled: row.download_enabled ?? true,
@@ -232,11 +234,19 @@ function mapBook(row) {
   };
 }
 
+function formatComingSoonDate(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const date = new Date(raw + "T12:00:00");
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("ka-GE", {day:"numeric", month:"long", year:"numeric"});
+}
+
 function renderBookCardBadges(book) {
   const badges = [];
-  const createdAt = Date.parse(book.createdAt || "");
-  const ageMs = Date.now() - createdAt;
-  // The "ახალი" badge has been removed from catalog cards.
+  if (book.comingSoon) {
+    badges.push('<span class="book-card-badge book-card-badge-coming-soon">მალე</span>');
+  }
 
   const rating = bookRatingSummaries.get(String(book.id));
   const averageRating = Number(rating?.averageRating) || 0;
@@ -443,7 +453,7 @@ function renderSmartRecommendations() {
   const host=document.querySelector("#smartRecommendations");
   const note=document.querySelector("#smartRecommendationsNote");
   if (!section||!host) return;
-  const candidates=books.filter(book=>!book.demo&&book.isPublished===true);
+  const candidates=books.filter(book=>!book.demo&&book.isPublished===true&&!book.comingSoon);
   if (!candidates.length) { section.classList.add("hidden"); return; }
   const genres=new Map(), authors=new Set(), exclude=new Set();
   if (currentUser&&personalLibraryReady) {
@@ -545,6 +555,7 @@ function render() {
         <h3>${escapeHtml(book.title)}</h3>
         <button class="book-author-filter" type="button" data-open-author="${escapeHtml(book.author)}"
           aria-label="გახსენი ${escapeHtml(book.author)}-ის გვერდი">${escapeHtml(book.author)}</button>
+        ${book.comingSoon ? `<div class="book-card-coming-date">${formatComingSoonDate(book.comingSoonDate) ? "დაემატება: " + escapeHtml(formatComingSoonDate(book.comingSoonDate)) : "დამატების თარიღი დაზუსტდება"}</div>` : ""}
         ${ratingCount > 0
           ? `<div class="book-card-rating" title="მკითხველების შეფასება: ${averageRating.toFixed(1)} / 5, სულ ${ratingCount}">
               <span class="book-card-rating-stars" aria-hidden="true">${"★".repeat(filledStars)}${"☆".repeat(5-filledStars)}</span>
@@ -602,7 +613,7 @@ const discoveryMoodOptions = [
 ];
 
 function getPublishedDiscoveryBooks() {
-  return books.filter(book => book.demo || book.isPublished === true);
+  return books.filter(book => (book.demo || book.isPublished === true) && !book.comingSoon);
 }
 
 function getDiscoveryRating(book) {
@@ -2522,6 +2533,13 @@ async function saveAdminReportStatus(reportId) {
 }
 
 
+function isMissingComingSoonColumn(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return ["coming_soon", "coming_soon_date"].some(column => message.includes(column)) &&
+    (error?.code === "42703" || error?.code === "PGRST204" ||
+      message.includes("does not exist") || message.includes("schema cache") || message.includes("could not find"));
+}
+
 function isMissingOnlineReadingColumn(error) {
   const message = String(error?.message || "").toLowerCase();
   return error?.code === "42703" || error?.code === "PGRST204" ||
@@ -3357,6 +3375,7 @@ async function loadBooks() {
   let includeBookMetadata = true;
   let includeBookSeries = true;
   let includeDownloadPdf = true;
+  let includeComingSoon = true;
   const fetchBookRows = () => {
     const columns = [
       "id,title,author,description,genre,year",
@@ -3366,14 +3385,17 @@ async function loadBooks() {
       "cover_path,file_path,file_format",
       includeDownloadPdf ? "download_file_path" : null,
       includeOnlineReading ? "online_reading_enabled" : null,
+      includeComingSoon ? "coming_soon,coming_soon_date" : null,
       "download_enabled,is_published,created_at,deleted_at,deleted_was_published"
     ].filter(Boolean).join(",");
     return db.from("books").select(columns).is("deleted_at",null).order("created_at", {ascending:false});
   };
   let {data, error} = await fetchBookRows();
 
-  for (let attempt = 0; error && attempt < 5; attempt++) {
-    if (includeBookSeries && isMissingBookSeriesColumn(error)) {
+  for (let attempt = 0; error && attempt < 6; attempt++) {
+    if (includeComingSoon && isMissingComingSoonColumn(error)) {
+      includeComingSoon = false;
+    } else if (includeBookSeries && isMissingBookSeriesColumn(error)) {
       includeBookSeries = false;
     } else if (includeBookMetadata && isMissingBookMetadataColumn(error)) {
       includeBookMetadata = false;
@@ -3393,6 +3415,16 @@ async function loadBooks() {
   bookSeriesColumnsAvailable = includeBookSeries;
   downloadPdfColumnAvailable = includeDownloadPdf;
   perBookReadingSettingAvailable = includeOnlineReading;
+  comingSoonColumnsAvailable = includeComingSoon;
+  document.querySelectorAll('input[name="comingSoon"], input[name="comingSoonDate"]').forEach(input => {
+    input.disabled = !comingSoonColumnsAvailable;
+  });
+  ["#addComingSoonHelp", "#editComingSoonHelp"].forEach(selector => {
+    const help = document.querySelector(selector);
+    if (!help) return;
+    help.classList.toggle("hidden", comingSoonColumnsAvailable);
+    if (!comingSoonColumnsAvailable) help.textContent = "„მალე დაემატება“ ფუნქციისთვის Supabase-ში განაახლე coming_soon SQL მიგრაცია.";
+  });
   document.querySelectorAll('input[name="pageCount"]').forEach(input => {
     input.disabled = !pageCountColumnAvailable;
   });
@@ -5258,12 +5290,13 @@ async function openBook(id) {
   const book = books.find(item => String(item.id) === String(id));
   if (!book) return;
   activeBookDetailsId = String(book.id);
+  const isComingSoon = book.comingSoon === true;
   if (!book.demo) void recordBookView(book.id);
   if(currentUser&&!personalLibraryReady)await loadPersonalLibrary();
   if(currentUser&&!userReadingListsReady)await loadUserReadingLists();
   if(!book.demo)await loadBookRatingSummary(book.id);
   let latestDownloadRequest = null;
-  if (db && currentUser && !isAdmin) {
+  if (db && currentUser && !isAdmin && !isComingSoon) {
     try {
       latestDownloadRequest = await loadMyDownloadRequest(book.id);
     } catch (error) {
@@ -5280,12 +5313,12 @@ async function openBook(id) {
   const dedicatedPdfDownloadAvailable = approvedBookDownloadRequest ||
     (canDownloadBook && Boolean(book.downloadFilePath));
   const accessActions = [
-    currentUser && currentUserAccess.onlineReadingEnabled &&
+    !isComingSoon && Boolean(book.filePath) && currentUser && currentUserAccess.onlineReadingEnabled &&
     onlineReadingEnabled && book.onlineReadingEnabled !== false
       ? '<button class="primary-btn" type="button" data-book-action="read" data-id="' + escapeHtml(book.id) + '">' +
           (previewEnabled ? "გადახედვა (5 გვერდი) ↗" : "ონლაინ წაკითხვა ↗") + '</button>'
       : "",
-    currentUser && canDownloadBook && (downloadsEnabled || approvedBookDownloadRequest)
+    !isComingSoon && Boolean(book.filePath) && currentUser && canDownloadBook && (downloadsEnabled || approvedBookDownloadRequest)
       ? '<button class="secondary-btn" type="button" data-book-action="download" data-id="' + escapeHtml(book.id) + '"' +
           (approvedBookDownloadRequest && latestDownloadRequest?.id
             ? ' data-request-id="' + escapeHtml(latestDownloadRequest.id) + '"'
@@ -5323,7 +5356,13 @@ async function openBook(id) {
           ? ""
           : "";
 
-  const actions = book.demo
+  const actions = isComingSoon
+    ? '<div class="book-coming-soon-detail" role="status"><b>მალე დაემატება</b><span>' +
+        (formatComingSoonDate(book.comingSoonDate)
+          ? 'დამატების თარიღი: ' + escapeHtml(formatComingSoonDate(book.comingSoonDate))
+          : 'დამატების თარიღი დაზუსტდება.') +
+      '</span><small>წიგნის ონლაინ კითხვა და ჩამოტვირთვა ხელმისაწვდომი გახდება დამატების შემდეგ.</small></div>'
+    : book.demo
     ? '<p class="muted">დემო ჩანაწერია და ფაილი ატვირთული არ არის.</p>'
     : !currentUser
       ? '<p class="muted">წიგნის წასაკითხად ან ჩამოსატვირთად შედი ანგარიშში ან გაიარე რეგისტრაცია.</p>' +
@@ -5354,9 +5393,10 @@ async function openBook(id) {
     bookDetailVisibility.metadataSource && book.metadataSourceUrl ? `<div class="book-detail-meta-item book-detail-meta-source"><span>მონაცემების წყარო</span><b><a href="${escapeHtml(book.metadataSourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(book.metadataSource || "წყაროს ნახვა")} ↗</a></b></div>` : ""
   ].filter(Boolean).join("");
   details.innerHTML = `
-    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book)}${readAction || downloadAction ? `<div class="detail-actions book-cover-actions">${readAction}${downloadAction}</div>` : ""}${downloadRequestMarkup}${approvedDownloadPdfStatus}</div><div>
+    <div class="detail-layout"><div class="book-detail-cover-column">${cover(book, {showBadges:true})}${readAction || downloadAction ? `<div class="detail-actions book-cover-actions">${readAction}${downloadAction}</div>` : ""}${downloadRequestMarkup}${approvedDownloadPdfStatus}</div><div>
       ${bookDetailVisibility.genre ? `<div class="eyebrow">${escapeHtml(book.genre)}</div>` : ""}
       <h2>${escapeHtml(book.title)}</h2>
+      ${isComingSoon && formatComingSoonDate(book.comingSoonDate) ? `<p class="book-coming-soon-date-inline">დაემატება: ${escapeHtml(formatComingSoonDate(book.comingSoonDate))}</p>` : ""}
       ${bookDetailVisibility.author ? `<div class="book-author-line"><button class="book-author-page-link" type="button" data-open-author="${escapeHtml(book.author)}">${escapeHtml(book.author)}</button>${book.demo ? "" : `<button class="favorite-author-toggle" type="button" data-favorite-author="${escapeHtml(book.author)}">${favoriteAuthors.has(normalizeAuthorKey(book.author)) ? "★ საყვარელი ავტორია" : "♡ საყვარელ ავტორებში დამატება"}</button>`}</div>` : ""}
       ${detailMetadata ? `<div class="book-detail-meta">${detailMetadata}</div>` : ""}
       ${bookDetailVisibility.description ? `<p>${escapeHtml(book.description || "აღწერა ჯერ დამატებული არ არის.")}</p>` : ""}${actions}${downloadStatus}
@@ -8521,6 +8561,8 @@ async function editBook(id) {
   form.elements.metadataSourceUrl.value = book.metadataSourceUrl || "";
   form.elements.coverUrl.value = book.metadataCoverUrl || "";
   form.elements.downloadEnabled.checked = Boolean(book.downloadEnabled);
+  form.elements.comingSoon.checked = Boolean(book.comingSoon);
+  form.elements.comingSoonDate.value = book.comingSoonDate || "";
   restoreAdminFormDraft(form,id);
   checkAdminBookDuplicate(form,id);
 
