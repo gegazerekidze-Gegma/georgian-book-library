@@ -10065,9 +10065,9 @@ document.querySelector("#collectionAdminList").addEventListener("click",event=>{
 
 document.querySelector("#physicalBookForm").addEventListener("submit",savePhysicalBook);
 document.querySelector("#physicalBookFormReset").addEventListener("click",resetPhysicalBookForm);
-document.querySelector("#physicalBookCoverFile").addEventListener("change",updatePhysicalBookCoverSelection);
+document.querySelector("#physicalBookCoverFile")?.addEventListener("change",updatePhysicalBookCoverSelection);
 document.querySelector('#physicalBookForm [name="coverUrl"]').addEventListener("input",() => {
-  if (!document.querySelector("#physicalBookCoverFile").files?.length) updatePhysicalBookCoverSelection();
+  if (!document.querySelector("#physicalBookCoverFile")?.files?.length) updatePhysicalBookCoverSelection();
 });
 document.querySelector("#physicalBookPublisherForm").addEventListener("submit", addPhysicalBookPublisher);
 document.querySelector("#physicalBookPublisherList").addEventListener("click", event => {
