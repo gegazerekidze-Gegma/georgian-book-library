@@ -9455,3 +9455,22 @@ html.reader-page #readerMinimizedDock:not(.hidden) {
   font-size: 10px;
   line-height: 1.55;
 }
+
+/* Per-book PDF request permission control in admin add/edit forms. */
+.pdf-request-setting-row {
+  margin: 12px 0;
+  padding: 12px 13px;
+  border: 1px solid rgba(202, 169, 111, .25);
+  border-radius: 8px;
+  background: rgba(151, 111, 50, .075);
+}
+.pdf-request-setting-row b {
+  color: #e8d6b7;
+  font-size: 11px;
+}
+.pdf-request-setting-row .muted {
+  margin: 4px 0 0;
+  max-width: 560px;
+  font-size: 10px;
+  line-height: 1.55;
+}
